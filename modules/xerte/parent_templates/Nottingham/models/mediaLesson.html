@@ -126,7 +126,7 @@
 			$(".popcornMedia video").each(function(i) {
 				var	$this = $(this),
 					$popcornMedia = $this.closest(".popcornMedia");
-				var titleHeight = $(".panelTitle").outerHeight(true);
+				var titleHeight = $(".panelTitle").outerHeight(true) || 0;
 				
 				var tempW = $popcornMedia.data("max-width");
 				var tempH = $popcornMedia.data("max-height") - titleHeight;

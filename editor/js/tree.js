@@ -98,8 +98,9 @@ var EDITOR = (function ($, parent) {
     },
 
     unloadFunction = function() {
-        //save my data
-        savepreviewasync(false);
+        // Browsers block synchronous XHR during close/refresh. The lightbox
+        // saves synchronously before removing its iframe, outside this event.
+        savepreviewasync(true);
         bunload();
 
     },
@@ -396,6 +397,12 @@ var EDITOR = (function ($, parent) {
 
 
     build_json = function (node_id) {
+        // Preview, publish and save all serialize from lo_data. Commit pending
+        // Source edits through the normal change handlers before copying it.
+        if (node_id === 'treeroot' && window.XerteCKEditor5Facade &&
+            typeof window.XerteCKEditor5Facade.syncSourceData === 'function') {
+            window.XerteCKEditor5Facade.syncSourceData();
+        }
         var tree = $.jstree.reference("#treeview");
         var node = tree.get_node(node_id, false);
         var obj = {};
@@ -423,7 +430,7 @@ var EDITOR = (function ($, parent) {
         // ***************** TEMPORARY ****************
 
         var json = build_json("treeroot");
-        var clickevent = e || window.event;
+        var clickevent = e || window.event || {};
         var urlparam = "";
         if (clickevent.shiftKey)
         {
@@ -433,7 +440,9 @@ var EDITOR = (function ($, parent) {
                 urlparam = '&linkID='+id;
             }
         }
-        var new_tab = clickevent.ctrlKey;
+        var previewOpenMode = getPreviewOpenModePreference(clickevent);
+        // Reserve the tab during the click so saving asynchronously does not block it.
+        var previewTab = previewOpenMode === '_blank' ? window.open('', '_blank') : null;
         var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
         var ajax_call = $.ajax({
                 url: apiBase + "?route=learning-objects/save",
@@ -459,15 +468,17 @@ var EDITOR = (function ($, parent) {
             // We would also launch the preview window from here
             preview_url ??= "preview.php?template_id="
             $('#loader').hide();
-            if (new_tab)
-            {
-                window.open(preview_url + template_id + urlparam, "_blank");
-            }
-            else {
-                window.open(preview_url + template_id + urlparam, "previewwindow" + template_id, "height=" + template_height + ", width=" + template_width + ", resizable=yes, scrollbars=1");
+            var url = preview_url + template_id + urlparam;
+            if (previewTab && !previewTab.closed) {
+                previewTab.location = url;
+            } else {
+                openPreviewWindow(url, "previewwindow" + template_id, "height=" + template_height + ", width=" + template_width + ", resizable=yes, scrollbars=1", previewOpenMode);
             }
         })
         .fail(function(data, status, error) {
+            if (previewTab && !previewTab.closed) {
+                previewTab.close();
+            }
             $('#loader').hide();
 			// alert from play button click
 			var sessionError = language.Alert.sessionError;

@@ -7,6 +7,8 @@
 	var bridgeScript = document.currentScript;
 	var languageAssetBase = bridgeScript && bridgeScript.src ?
 		bridgeScript.src.replace(/xerte-ckeditor5\.js(?:\?.*)?$/, '') : 'editor/js/vendor/ckeditor5/';
+	var languageAssetQuery = bridgeScript && bridgeScript.src.indexOf('?') !== -1 ?
+		'?' + bridgeScript.src.split('?').slice(1).join('?') : '';
 
 	window.__xerteCke5Instances = window.__xerteCke5Instances || {};
 	window.__xerteCke5Shims = window.__xerteCke5Shims || {};
@@ -176,10 +178,10 @@
 			return Promise.resolve({ requestedLanguage: lang, uiLanguage: lang });
 		}
 		return loadOptionalLanguageScript('ckeditor:' + lang,
-			languageAssetBase + 'translations/' + lang + '.js').then(function (coreLoaded) {
+			languageAssetBase + 'translations/' + lang + '.js' + languageAssetQuery).then(function (coreLoaded) {
 			// Load Xerte translations last so local overrides win over upstream entries.
 			return loadOptionalLanguageScript('xerte:' + lang,
-				languageAssetBase + 'lang/' + lang + '.js').then(function () {
+				languageAssetBase + 'lang/' + lang + '.js' + languageAssetQuery).then(function () {
 				return {
 					requestedLanguage: lang,
 					uiLanguage: coreLoaded ? lang : 'en'
@@ -227,6 +229,8 @@
 			Autocolumns: 'autocolumns',
 			oembed: 'mediaEmbed',
 			Oembed: 'mediaEmbed',
+			Iframe: 'xerteIframe',
+			iframe: 'xerteIframe',
 			Emoji: 'emoji',
 			ShowBlocks: 'showBlocks',
 			Maximize: 'fullscreen',
@@ -253,7 +257,7 @@
 			underline: 1, strikethrough: 1, subscript: 1, superscript: 1, code: 1, removeFormat: 1,
 			specialCharacters: 1, emoji: 1, fontAwesome: 1, horizontalLine: 1, xerteMathJax: 1,
 			xerteRubyText: 1, xerteLink: 1, xotlink: 1, xerteBrowseImage: 1, xerteBrowseMedia: 1,
-			xerteAudio: 1, xerteRecorder: 1, mediaEmbed: 1, insertTable: 1, autocolumns: 1,
+			xerteAudio: 1, xerteRecorder: 1, mediaEmbed: 1, xerteIframe: 1, insertTable: 1, autocolumns: 1,
 			blockQuote: 1, codeBlock: 1, alignment: 1, bulletedList: 1, numberedList: 1,
 			outdent: 1, indent: 1, markTag: 1
 		};
@@ -356,7 +360,7 @@
 			links: [ 'xerteLink', 'xotlink' ],
 			styles: [ 'heading', 'style', 'fontFamily', 'fontSize' ],
 			colors: [ 'fontColor', 'fontBackgroundColor' ],
-			insert: [ 'xerteBrowseImage', 'xerteBrowseMedia', 'xerteAudio', 'xerteRecorder', 'mediaEmbed',
+			insert: [ 'xerteBrowseImage', 'xerteBrowseMedia', 'xerteAudio', 'xerteRecorder', 'mediaEmbed', 'xerteIframe',
 				'insertTable', 'specialCharacters', 'fontAwesome', 'horizontalLine', 'xerteMathJax' ],
 			list: [ 'bulletedList', 'numberedList' ],
 			indent: [ 'outdent', 'indent' ],
@@ -433,7 +437,7 @@
 			base.height = user.height;
 		}
 		if (user.editorplaceholder) {
-			base.placeholder = user.editorplaceholder;
+			base.root = { placeholder: user.editorplaceholder };
 		}
 		if (user.inlineEditor) {
 			base.menuBar = { isVisible: false };
@@ -460,6 +464,14 @@
 				base[k] = user[k];
 			}
 		}
+		// Modern CKEditor builds receive dictionaries explicitly. Keep local
+		// overrides loaded by the existing language scripts after the upstream data.
+		var translations = window.CKEDITOR_TRANSLATIONS || {};
+		var selectedTranslations = {};
+		if (translations.en) selectedTranslations.en = translations.en;
+		if (translations[lang]) selectedTranslations[lang] = translations[lang];
+		base.translations = (Array.isArray(base.translations) ? base.translations :
+			(base.translations ? [base.translations] : [])).concat(selectedTranslations);
 		return base;
 	}
 
@@ -813,12 +825,24 @@
 			+ '.ck.ck-toolbar .xerte-toolbar-collapser{position:absolute;right:4px;bottom:4px;width:22px;height:22px;padding:0;border:0;border-radius:2px;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;}'
 			+ '.ck.ck-toolbar .xerte-toolbar-collapser:before{content:"";display:block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:5px solid currentColor;}'
 			+ '.ck.ck-toolbar.xerte-fixed-toolbar--collapsed .xerte-toolbar-collapser:before{border-top:5px solid currentColor;border-bottom:0;}'
-			+ '.ck.ck-toolbar .xerte-toolbar-collapser:hover,.ck.ck-toolbar .xerte-toolbar-collapser:focus{background:var(--ck-color-button-default-hover-background);outline:none;}';
+			+ '.ck.ck-toolbar .xerte-toolbar-collapser:hover,.ck.ck-toolbar .xerte-toolbar-collapser:focus{background:var(--ck-color-button-default-hover-background, var(--ck-button-default-hover-background-color));outline:none;}';
 		var style = document.createElement('style');
 		style.type = 'text/css';
 		style.appendChild(document.createTextNode(css));
 		document.head.appendChild(style);
 		window.__xerteCke5UiCssInjected = true;
+	}
+
+	function syncSourceData(editor) {
+		if (editor.state !== 'ready') return;
+		if (editor.plugins.has('SourceEditing')) {
+			var source = editor.plugins.get('SourceEditing');
+			if (source.isSourceEditingMode) {
+				// This fires change:data so the wizard receives the pending HTML,
+				// while leaving the Source textarea and its selection untouched.
+				source.updateEditorData();
+			}
+		}
 	}
 
 	function apiShim(editor, domEl) {
@@ -898,7 +922,13 @@
 		var lang = selectedLanguageCode();
 		return loadSelectedLanguages(lang).then(function (loadedLanguages) {
 			var cfg = mergeEditorConfig(userConfig || {}, loadedLanguages);
-			return Editor.create(domEl, cfg);
+			cfg.root = Object.assign({}, cfg.root);
+			if (wantsInline) {
+				cfg.root.element = domEl;
+			} else {
+				cfg.attachTo = domEl;
+			}
+			return Editor.create(cfg);
 		}).then(function (editor) {
 			var id = domEl.id;
 			editor.__xerteIsInline = !!(userConfig && userConfig.inlineEditor);
@@ -933,6 +963,18 @@
 			} else if (!(userConfig && userConfig.inlineEditor)) {
 				setupFixedToolbar(editor);
 			}
+			if (editor.plugins.has('SourceEditing')) {
+				var source = editor.plugins.get('SourceEditing');
+				editor.listenTo(source, 'change:isSourceEditingMode', function () {
+					if (!source.isSourceEditingMode) return;
+					for (var root of editor.model.document.roots) {
+						var textarea = editor.ui.getEditableElement('sourceEditing:' + root.rootName);
+						if (textarea) {
+							textarea.addEventListener('blur', function () { syncSourceData(editor); });
+						}
+					}
+				}, { priority: 'low' });
+			}
 			if (userConfig && userConfig.startupMode === 'source') {
 				try {
 					editor.execute('sourceEditing');
@@ -955,6 +997,11 @@
 		create: createInstance,
 		getInstance: function (id) {
 			return window.__xerteCke5Instances[id] || null;
+		},
+		syncSourceData: function () {
+			Object.keys(window.__xerteCke5Instances).forEach(function (id) {
+				syncSourceData(window.__xerteCke5Instances[id]);
+			});
 		},
 		destroyById: function (id) {
 			var shim = window.__xerteCke5Shims[id];
