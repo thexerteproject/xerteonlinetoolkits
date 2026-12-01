@@ -1524,7 +1524,9 @@ function x_continueSetUp1() {
 
 						const $introHolder = $('<div id="x_pageIntroHolder"><div id="x_pageIntroTxt"><div id="x_pageIntroTxtInner"></div></div></div>');
 
-						$introHolder.find('#x_pageIntroTxtInner').html(introInfo.info);
+						introInfoTxt = x_insertVariables(introInfo.info);
+
+						$introHolder.find('#x_pageIntroTxtInner').html(introInfoTxt);
 
 						// include project title
 						if (x_params.introTitle == 'true') {
@@ -1691,7 +1693,9 @@ function x_continueSetUp1() {
 
 						const $introHolder = $('<div id="x_pageIntroHolder"><div id="x_pageIntroTxt"><div id="x_pageIntroTxtInner"></div></div></div>');
 
-						$introHolder.find('#x_pageIntroTxtInner').html(thisPageIntro.info);
+						let introInfoTxt = x_insertVariables(thisPageIntro.info);
+
+						$introHolder.find('#x_pageIntroTxtInner').html(introInfoTxt);
 
 						// include page title
 						if (x_currentPageXML.getAttribute('introTitle') == 'true') {
@@ -1767,13 +1771,14 @@ function x_continueSetUp1() {
 
 		XENITH.ACCESSIBILITY.buildBtn();
 
+		let h1Title = x_insertVariables(x_params.name);
 
 		// ignores x_params.allpagestitlesize if added as optional property as the header bar will resize to fit any title
 		// add link to LO title?
 		if (x_params.homePageLink != undefined && x_params.homePageLink === 'true') {
 			$("#x_headerBlock h1").prepend(
 				$("<a>")
-					.html(x_params.name)
+					.html(h1Title)
 					.attr("href", "#")
 					.addClass("x_homePageLink")
 					.attr("title", x_getLangInfo(x_languageData.find("homeLink")[0], "description", "Go to Home page"))
@@ -1782,11 +1787,11 @@ function x_continueSetUp1() {
 				);
 		}
 		else {
-			$("#x_headerBlock h1").prepend(x_params.name);
+			$("#x_headerBlock h1").prepend(h1Title);
 		}
 
 		// strips code out of page title
-		var div = $("<div>").html(x_params.name);
+		var div = $("<div>").html(h1Title);
 		var strippedText = div.text();
 		if (strippedText != "") {
 			document.title = strippedText;
@@ -2104,7 +2109,10 @@ function x_continueSetUp1() {
 			}
 		}
 
-		$x_window.resize(function() {
+		$x_window.resize(function(e) {
+			if (e.target !== window && e.target !== document) { // stop this being triggered by events such as resizing dialog boxes
+				return;
+			}
 			if (x_fillWindow == true) {
 				if (this.resizeTo) {
 					clearTimeout(this.resizeTo);
@@ -3027,7 +3035,7 @@ function x_changePageStep2(x_gotoPage) {
 			extraTitle = ' <span class="alert">' + str + '</span>';
 		}
 
-		pageTitle = pageTitle + extraTitle;
+		pageTitle = x_insertVariables(pageTitle + extraTitle);
 
 		// is page password protected? if so, don't finish page setup until after a valid password entered
 		var pswds = [];
@@ -4036,7 +4044,7 @@ function x_loadPageBg(loadModel) {
 	$("#x_mainBg").hide();
 }
 
-// function sorts out css that's dependant on screensize
+// function sorts out css that's dependent on screensize
 function x_updateCss(updatePage, updateSidebar) {
 	if (updatePage != false) {
 
@@ -4142,11 +4150,15 @@ function x_openDialog(type, title, close, position, load, onclose) {
                         	if (onclose && typeof onclose == 'function')  onclose();
                         },
 						create: function(event, ui) {
-							$(this).parent(".ui-dialog").find(".ui-dialog-titlebar-close .ui-icon")
+							var $dialog = $(this).parent(".ui-dialog");
+							$dialog.find(".ui-dialog-titlebar-close .ui-icon")
 								.removeClass("ui-icon-closethick")
 								.addClass("fa fa-x-close");
-							}
-                        })
+							$dialog.find(".ui-dialog-titlebar-close").on("touchstart", function(e) {
+								e.stopPropagation();
+							});
+						}
+					})
                     .parent().hide();
 
                 if (load == undefined) { // load dialog contents from a file in the models folder called [type].html
@@ -4317,16 +4329,13 @@ function x_insertText(node, exclude, list, data) {
 
 	// if exclude == true then we don't look at those in list - if exclude == false then we only look at those in list
 	list = list == undefined ? [] : list;
-	
-	// check text for variables - if found replace with variable value
-	// also handle case where comma decimal separator has been requested
-	if (XENITH.VARIABLES && XENITH.VARIABLES.exist() && (exclude == undefined || (exclude == false && list.indexOf("variables") > -1) || (exclude == true && list.indexOf("variables") == -1))) {
-		tempText = XENITH.VARIABLES.replaceVariables(tempText, x_params.decimalseparator, data);
+
+	if (exclude == undefined || (exclude == false && list.indexOf("variables") > -1) || (exclude == true && list.indexOf("variables") == -1)) {
+		tempText = x_insertVariables(tempText, "variables");
 	}
-	
-	// check text for global variables - if found replace with variable value
-	if (x_params.globalVars == 'true' && (exclude == undefined || (exclude == false && list.indexOf("globalVars") > -1) || (exclude == true && list.indexOf("globalVars") == -1))) {
-		tempText = XENITH.GLOBALVARS.replaceGlobalVars(tempText);
+
+	if (exclude == undefined || (exclude == false && list.indexOf("globalVars") > -1) || (exclude == true && list.indexOf("globalVars") == -1)) {
+		tempText = x_insertVariables(tempText, "globalVariables");
 	}
 
 	// if project is being viewed as https then force iframe src to be https too
@@ -4364,6 +4373,22 @@ function x_insertText(node, exclude, list, data) {
             return 'href="#" onclick="x_navigateToPage(false, {type:\'linkID\',ID:\''+ p1 +'\'}); return false;">';
     });
     node.nodeValue = tempText;
+}
+
+// returns string with placeholders replaced by variables & global variables
+function x_insertVariables(txt, type) {
+	// check text for variables - if found replace with variable value
+	// also handle case where comma decimal separator has been requested
+	if (XENITH.VARIABLES && XENITH.VARIABLES.exist() && (type === undefined || type === "variables")) {
+		txt = XENITH.VARIABLES.replaceVariables(txt, x_params.decimalseparator);
+	}
+
+	// check text for global variables - if found replace with variable value
+	if (x_params.globalVars == 'true' && (type === undefined || type === "globalVariables")) {
+		txt = XENITH.GLOBALVARS.replaceGlobalVars(txt);
+	}
+
+	return txt;
 }
 
 // function maximises LO size to fit window
@@ -5376,7 +5401,12 @@ var XENITH = (function ($, parent) { var self = parent.VARIABLES = {};
 					var thisTag = tags[p];
 
 					if (tempText.indexOf('[' + variables[k].name + ']') != -1) {
-						var $tempText = $(tempText).length == 0 ? $('<span>' + tempText + '</span>') : $(tempText);
+						let $tempText;
+						try {
+							$tempText = $(tempText).length == 0 ? $('<span>' + tempText + '</span>') : $(tempText);
+						} catch (e) {
+							$tempText = $('<span>' + tempText + '</span>');
+						}
 						for (var m=0; m<$tempText.find(thisTag).length; m++){
 							var tempTag = $tempText.find(thisTag)[m].outerHTML,
 								regExp2 = new RegExp('\\[' + variables[k].name + '\\]', 'g');
@@ -5728,11 +5758,13 @@ var XENITH = (function ($, parent) { var self = parent.GLOSSARY = {};
 			let index = 'textContent' in document.body ? 'textContent' : 'innerText';
 			for (var k=0, len=x_glossary.length; k<len; k++) {
 				nodes.some(function(node) { // .some exits after true is returned - after first find unless multiple terms selected
-					let term = ignore_space ? x_glossary[k].word.replace(/\s/g, '(?:\\s|&nbsp;)+') : x_glossary[k].word;
-					let regExp = new RegExp('\\b(' + term + ')\\b', multiple_terms ? 'ig' : 'i');
+					let raw = x_glossary[k].word;
+					let escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+					let term = ignore_space ? escaped.replace(/\s/g, '(?:\\s|&nbsp;)+') : escaped;
+					let regExp = new RegExp('(^|\\W)(' + term + ')(?=\\W|$)', multiple_terms ? 'ig' : 'i');
 					let found = regExp.test(node[index]);
-
-					node[index] = node[index].replace(regExp, '{|{'+k+'::$1}|}');
+					regExp.lastIndex = 0;
+					node[index] = node[index].replace(regExp, '$1{|{'+k+'::$2}|}');
 					return found && !multiple_terms;
 				});
 			}
@@ -5910,7 +5942,10 @@ var XENITH = (function ($, parent) { var self = parent.PAGEMENU = {};
 				}
 			}
 			$thisItem.data("pageIndex", i);
-			$thisItem.html(tickBefore + pageNum + x_pages[x_normalPages[i+pageNumOffset]].getAttribute("name") + tickAfter);
+
+			let menuPageTitle = x_insertVariables(x_pages[x_normalPages[i+pageNumOffset]].getAttribute("name"));
+
+			$thisItem.html(tickBefore + pageNum + menuPageTitle + tickAfter);
 		}
 
 		if (x_params.pageTickPostion == "before") {
@@ -7722,7 +7757,9 @@ var XENITH = (function ($, parent) { var self = parent.RESOURCES = {};
 			$resourceHolder.append("<h1 id='x_resourceHeader'>" + x_params.resourceTitle + "</h1>");
 		}
 		if (x_params.resourceText != undefined && x_params.resourceText.trim() != "") {
-			$resourceHolder.append("<div id='x_resourceTxt'>" + x_params.resourceText + "</div>");
+			let resourceTxt = x_insertVariables(x_params.resourceText);
+
+			$resourceHolder.append("<div id='x_resourceTxt'>" + resourceTxt + "</div>");
 		}
 		if (trackCompletion && x_params.resourceCompletionTxt != undefined && x_params.resourceCompletionTxt.trim() != "") {
 			$resourceHolder.append("<div id='x_resourcePercentage'><p>" + x_params.resourceCompletionTxt.replace("{x}", "<span class='resourcePercentage'>" + 0 + "</span>") + "</p></div>");
