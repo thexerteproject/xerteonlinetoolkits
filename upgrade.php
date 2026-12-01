@@ -1677,10 +1677,10 @@ function upgrade_53()
 function upgrade_54()
 {
     $message = "";
-    if (!_table_exists("management_helper")) {
-        $table = table_by_key('management_helper');
+    $table = table_by_key('management_helper');
+    if (!_table_exists($table)) {
 
-        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS $table (
+        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS `$table` (
         `interaction_id` int(11) NOT NULL AUTO_INCREMENT,
         `vendor` VARCHAR(16) NOT NULL,
         `label` VARCHAR(34) NOT NULL,
@@ -1694,6 +1694,10 @@ function upgrade_54()
         );
 
         $message .= "Creating management helper table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+        if ($ok === false) {
+            echo $message;
+            return false;
+        }
 
         if ($ok) {
             $ok = db_query("INSERT INTO $table VALUES 
@@ -1713,6 +1717,10 @@ function upgrade_54()
                                     (14, 'openaienc', 'OpenAI (Encoding)', 'encoding', 1, 0, '{}', '')
                                     ");
             $message .= "Populating management helper table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+            if ($ok === false) {
+                echo $message;
+                return false;
+            }
         }
 
 
@@ -1727,10 +1735,10 @@ function upgrade_54()
 function upgrade_55()
 {
     $message = "";
-    if (!_table_exists("ai_request_logs")) {
-        $table = table_by_key('ai_request_logs');
+    $table = table_by_key('ai_request_logs');
+    if (!_table_exists($table)) {
 
-        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS $table (
+        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS `$table` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `schema_version` VARCHAR(16) NOT NULL DEFAULT '1.0',
 
@@ -1766,6 +1774,10 @@ function upgrade_55()
 );");
 
         $message .= "Creating ai_request_logs table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+        if ($ok === false) {
+            echo $message;
+            return false;
+        }
     } else {
         $message .= "Table ai_request_logs already exists - ok ? true<br>";
     }
@@ -1794,10 +1806,10 @@ function upgrade_56(){
 function upgrade_57()
 {
     $message = "";
-    if (!_table_exists("ai_settings")) {
-        $table = table_by_key('ai_settings');
+    $table = table_by_key('ai_settings');
+    if (!_table_exists($table)) {
 
-        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS $table (
+        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS `$table` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `scope_type` ENUM('global','user') NOT NULL DEFAULT 'global',
   `scope_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -1812,6 +1824,10 @@ function upgrade_57()
 );");
 
         $message .= "Creating ai_settings table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+        if ($ok === false) {
+            echo $message;
+            return false;
+        }
 
         if ($ok) {
             $insert_ok = _upgrade_db_query("INSERT INTO $table
@@ -1820,6 +1836,10 @@ VALUES
   ('global', 0, 'Mistral AI', 'intermediate_b1', 'vocational', 'semi_formal');");
 
             $message .= "Inserting default global ai_settings row - ok ? " . ($insert_ok ? 'true' : 'false') . "<br>";
+            if ($insert_ok === false) {
+                echo $message;
+                return false;
+            }
         }
     } else {
         $message .= "Table ai_settings already exists - ok ? true<br>";
@@ -1831,10 +1851,10 @@ VALUES
 function upgrade_58()
 {
     $message = "";
-    if (!_table_exists("ai_settings_options")) {
-        $table = table_by_key('ai_settings_options');
+    $table = table_by_key('ai_settings_options');
+    if (!_table_exists($table)) {
 
-        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS $table (
+        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS `$table` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `setting_key` VARCHAR(64) NOT NULL,
   `option_values` TEXT DEFAULT NULL,
@@ -1844,6 +1864,10 @@ function upgrade_58()
 );");
 
         $message .= "Creating ai_settings_options table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+        if ($ok === false) {
+            echo $message;
+            return false;
+        }
 
         if ($ok) {
             $insert_ok = _upgrade_db_query("INSERT INTO $table
@@ -1853,6 +1877,10 @@ function upgrade_58()
   ('tone_and_style', 'formal,semi_formal,informal,active,passive');");
 
             $message .= "Inserting default ai_settings_options rows - ok ? " . ($insert_ok ? 'true' : 'false') . "<br>";
+            if ($insert_ok === false) {
+                echo $message;
+                return false;
+            }
         }
     } else {
         $message .= "Table ai_settings_options already exists - ok ? true<br>";
@@ -1871,7 +1899,12 @@ function upgrade_59()
         WHERE `vendor` = 'gpt1'
     ");
 
-    return "Updating gpt1 label to GPT Image - ok ? " . ($ok ? 'true' : 'false') . "<br>";
+    if ($ok === false) {
+        echo "Updating gpt1 label to GPT Image - ok ? false<br>";
+        return false;
+    }
+
+    return "Updating gpt1 label to GPT Image - ok ? true<br>";
 }
 
 function upgrade_60()
@@ -1880,22 +1913,37 @@ function upgrade_60()
 
     // Older beta installations may have the helper table without this column.
     if (!_db_field_exists('management_helper', 'preferred_model')) {
-        $ok = _upgrade_db_query("ALTER TABLE `$table` ADD COLUMN `preferred_model` TEXT NULL");
+        $ok = _db_add_field('management_helper', 'preferred_model', 'text', null, null);
         if ($ok === false) {
+            echo "Creating preferred_model field in management_helper - ok ? false<br>";
             return false;
         }
+    }
+
+    // Older MySQL versions reject an INSERT with a subquery reading its
+    // target table. Check separately before inserting the default vendor.
+    $existing = db_query("SELECT interaction_id FROM $table WHERE vendor = ? AND type = ? LIMIT 1",
+        array('gemini', 'ai'));
+    if ($existing === false) {
+        echo "Checking Gemini in management_helper - ok ? false<br>";
+        return false;
+    }
+    if (!empty($existing)) {
+        return "Gemini already exists in management_helper - ok ? true<br>";
     }
 
     $ok = db_query("
         INSERT INTO $table
             (`vendor`, `label`, `type`, `needs_key`, `enabled`, `sub_options`, `preferred_model`)
-        SELECT 'gemini', 'Gemini (Google)', 'ai', 1, 0, '{}', 'gemini-3.6-flash'
-        WHERE NOT EXISTS (
-            SELECT 1 FROM $table WHERE `vendor` = 'gemini' AND `type` = 'ai'
-        )
+        VALUES ('gemini', 'Gemini (Google)', 'ai', 1, 0, '{}', 'gemini-3.6-flash')
     ");
 
-    return "Adding Gemini to management_helper - ok ? " . ($ok !== false ? 'true' : 'false') . "<br>";
+    if ($ok === false) {
+        echo "Adding Gemini to management_helper - ok ? false<br>";
+        return false;
+    }
+
+    return "Adding Gemini to management_helper - ok ? true<br>";
 }
 
 function upgrade_61()
