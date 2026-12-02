@@ -70,12 +70,12 @@ var x_languageData  = [],
 		{name: 'pageIntro',			defaultIconClass:'fas fa-info',						custom: 'pageIntroIc',		defaultFA: 'fas fa-info'}					// page introduction
 	],
 	// the page models that contribute to the score - this is used when the score is calculated based on the entire project rather than just viewed pages
-	x_scoredModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "modelAnswer", "modify", "textHighlight", "topXQ", "quiz",
-		"hotSpotQuestion", "interactiveTable", "interactiveText", "interactiveVideo", "opinion", "grid",
-		"textMatch", "mcq", "textCorrection", "timeline"],
+	x_scoredModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "modelAnswer", "modify", "textCorrection", "textHighlight", "topXQ", "quiz", "mcq", "hotSpotQuestion",
+		"interactiveTable", "interactiveText", "interactiveVideo", "opinion", "grid", "textMatch", "timeline"],
+	// ** after I have gone through all of these & added trackingWeight & judge - look at the top of the html models for additional notes re. other things that need to be done
 	x_opinionOnlyModels = ["textHighlight", "modelAnswer", "modify"],
 	x_scoredPages = []; // will contain info about all pages in project that are of a type in x_scoredModels
-	// ** missing model types? documentation, mediaLesson, youtube, results
+	// ** missing model types? documentation, mediaLesson, youtube, results (why have I put results in this list?)
 
 // Determine whether offline mode or not
 var xot_offline = !(typeof modelfilestrs === 'undefined');
@@ -618,9 +618,10 @@ x_projectDataLoaded = function(xmlData) {
 				}
 			}
 
-			/* ** TODO this is all stil WIP and not working yet */
+			/* ** TODO this is all still WIP and not working yet */
 			// ** this will change existing projects - document this (defaults used to be opinion included and viewed only)
 			// ** should there also be an option to calculate completion only on the pages that have been viewed (makes more sense when completion is on attempt rather than view but could confuse / lock tracked projects) complicates things in tracked projects as they lock on completion
+			const forTestingDeleteLater = []; // ** delete later - this is just here for testing
 
 			// by default, all scored pages in the project will contribute to the score calculations
 			// if scoreScope == "false", only viewed pages are counted
@@ -636,11 +637,6 @@ x_projectDataLoaded = function(xmlData) {
 
 							// if page has a tracking weight of zero then the page does not contribute to the score
 							if (x_pages[i].getAttribute("trackingWeight") === null || Number(x_pages[i].getAttribute("trackingWeight")) !== 0) {
-								// ** need to finish work on all the page models before I can finish this as I need to know that they all have trackingWeight & judge properties
-
-								// default tracking weight is 1 when no trackingWeight property added
-								const thisWeight = x_pages[i].getAttribute("trackingWeight") !== null ? Number(x_pages[i].getAttribute("trackingWeight")) : 1.0;
-								// ** use the x_calculateWeight function here instead?
 
 								// now check whether each page is being judged or not
 								let pageJudge;
@@ -659,33 +655,44 @@ x_projectDataLoaded = function(xmlData) {
 									if (x_pages[i].nodeName === "dictation") {
 										judgeProperty = "showCorrectness";
 										judgeDefault = false;
-									} else if (x_pages[i].nodeName === "mcq") {
-										// mcq pages can also be unjudged if non of the answer options are marked as correct
+
+									} else if (x_pages[i].nodeName === "mcq" || x_pages[i].nodeName === "hotSpotQuestion") {
+										// these pages can also not be judged if none of the answer options are set as correct
 										// this should take precedence over judge property
+										// ** are there any other pages that need this applying to them?
+
+										let correctProperty = "correct";
+										if (x_pages[i].nodeName === "hotSpotQuestion") {
+											correctProperty = "truth";
+										}
+
 										let hasCorrectOption = false;
 										$(x_pages[i]).children().each(function () {
-											if (this.getAttribute("correct") === "true") {
+											if (this.getAttribute(correctProperty) === "true") {
 												hasCorrectOption = true;
-												return;
+												return false;
 											}
 										});
 
 										if (!hasCorrectOption) {
 											judgeOverride = false;
 										} else {
-											judgeProperty = "markFeedback";
+											if (x_pages[i].nodeName === "mcq") {
+												judgeProperty = "markFeedback";
+											}
 										}
-
-										// ** should we do something similar with the quiz page too? if there are no correct answer options across any of the questions
 
 									} else if (x_pages[i].nodeName === "gapFill") {
 										// ** judge only applies in some modes
-									} /* else if (x_pages[i].nodeName === "quiz") {
-										// ** should this look at whether questions have correct answers too?
-									} */
+
+									} else if (x_pages[i].nodeName === "quiz") {
+										// ** turn judge off if none of the questions have a true answer? need to add to model file too
+									}
 
 									pageJudge = judgeOverride !== undefined ? judgeOverride : x_checkIfJudged(x_pages[i].getAttribute(judgeProperty), judgeDefault);
 								}
+
+								const thisWeight = x_calculateWeight(x_pages[i].getAttribute("trackingWeight"), pageJudge);
 
 								// ** other ones to look at edge cases:
 								// ** interactive video child - judge
@@ -699,6 +706,16 @@ x_projectDataLoaded = function(xmlData) {
 									};
 									x_scoredPages.push(scoreData);
 								}
+
+								// ** this is just here for testing - can delete later
+								const scoreData = {
+									index: i,
+									type: x_pages[i].nodeName,
+									judge: pageJudge,
+									weight: thisWeight
+								};
+								forTestingDeleteLater.push(scoreData);
+								// ** to here
 							}
 						}
 					}
@@ -707,10 +724,14 @@ x_projectDataLoaded = function(xmlData) {
 				// ** what about results page tailored feedback - if viewed midway through a project this will be different to currently
 				console.log("score based on whole project");
 				console.log(x_scoredPages);
+				// ** need to finish work on all the page models before I can do something with x_scoredPages as I need to know that they all have trackingWeight & judge properties
+
+				console.log(forTestingDeleteLater);
+
 			} else {
 				// only viewed pages are included in score calculations
 				console.log("score viewed pages only");
-				console.log("include opinion type tasks: " + x_params.scoreTasks === "all"); // **
+				console.log("include opinion type tasks: " + x_params.scoreTasks === "all");
 			}
 
 			// will a sidebar need to be built?
@@ -3195,10 +3216,10 @@ function x_closeStandAlonePage(event) {
 
 // function returns the tracking weight for a page
 function x_calculateWeight(weight, judge) {
-	let fallback = 1.0; // default
+	let fallback = 1.0; // default tracking weight is normally 1 when no trackingWeight property added
 	if (weight !== null && typeof weight === 'object') {
 		if (weight.fallback != undefined) {
-			fallback = weight.fallback; // some pages might have a different fallback value
+			fallback = weight.fallback; // some pages might have a different fallback value (if weight is zero by default)
 		}
 		weight = weight.value;
 	}
@@ -3212,6 +3233,7 @@ function x_calculateWeight(weight, judge) {
 		}
 		judge = judge.value;
 	}
+
 	if (!x_checkIfJudged(judge, judgeFallback) && x_params.scoreTasks !== "all") {
 		pageWeight = 0.0;
 
@@ -3224,16 +3246,14 @@ function x_calculateWeight(weight, judge) {
 
 // are submitted answers going to be judged against correct answers or is it collecting opinions only?
 function x_checkIfJudged(judge, fallback) {
-	// judge is true by default but some pages might have a different fallback value
-	let pageJudge = fallback !== undefined ? fallback : true;
-	if (pageJudge) {
-		if (judge === "false" || judge === false) {
-			pageJudge = false;
-		}
+	let pageJudge;
+	if (judge === "false" || judge === false) {
+		pageJudge = false;
+	} else if (judge === "true" || judge === true) {
+		pageJudge = true;
 	} else {
-		if (judge === "true" || judge === true) {
-			pageJudge = true;
-		}
+		// judge is normally true by default but some pages might have a different fallback value
+		pageJudge = fallback !== undefined ? fallback : true;
 	}
 	return pageJudge;
 }

@@ -18,6 +18,11 @@
  * limitations under the License.
  */
 
+/* TODO **
+- attempts allowed clashes with new single / multiple attempt?
+- no require answer option - you are always prevented from submitting if no selection made (this may be right)
+ */
+
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
 	var hotSpotQuestion = new function() {
@@ -28,6 +33,8 @@
 			highlightsArray = [],
 			allHighlightsArray = [];
 
+		let judge;
+
 		const itemSelectedLabel = x_getLangInfo(x_languageData.find("interactions").find("draggableItem")[0], "selected", "Item Selected");
 		const itemNotSelectedLabel = x_getLangInfo(x_languageData.find("interactions").find("draggableItem")[0], "noSelect", "Not selected");
 		const tickLabel = x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct");
@@ -35,6 +42,8 @@
 
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
+			this.checkIfJudged();
+
 			$pageContents = $('#pageContents');
 			$img = $("#image");
 			allHighlightsArray = [];
@@ -78,7 +87,7 @@
 						}
 					}
 					
-					var $markIcon = $("<div class='" + (highlight.getAttribute("truth") === "true" ? "correct" : "incorrect") + "'><span></span></div>")
+					var $markIcon = $("<div class='" + (highlight.getAttribute("truth") === "true" ? "correct" : "incorrect") + "'><span></span></div>"),
 						resize = $img.width() / $img.data("origSize")[0];
 					
 					$markIcon
@@ -91,11 +100,11 @@
 		this.init = function() {
 			
 			$pageContents = $('#pageContents');
-			
-			var weighting = 1.0;
-			if(x_currentPageXML.getAttribute("trackingWeight") != null){
-				weighting = x_currentPageXML.getAttribute("trackingWeight");
-			}
+
+			this.checkIfJudged();
+
+			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
+
 			XTSetPageType(x_currentPage, 'numeric', 1, weighting);
 			
 			var $textHolder = $('#textHolder');
@@ -153,7 +162,7 @@
 					if (x_currentPageXML.getAttribute("hs_fillOpacity") != undefined && x_currentPageXML.getAttribute("hs_fillOpacity") != "") {
 						fillOpacity = parseFloat(x_currentPageXML.getAttribute("hs_fillOpacity"));
 					}
-					optionsCorrect = {
+					const optionsCorrect = {
 						render_select:
 								{
 									fill: fill,
@@ -168,61 +177,67 @@
 						clickNavigate: true
 					};
 					
-					if (x_currentPageXML.getAttribute("answers") == "true") {
+					if (x_currentPageXML.getAttribute("answers") == "true" && judge) {
 						$('img').mapster('set_options', optionsCorrect);
 					} else {
 						$("#pageContents .hotspot.selected").mapster("select");
 					}
-					
-					var amountOfCorrectOptions = 0; // total number of correct hotspots available
-					
-					allHighlightsArray.forEach((highlight)=>{
-						if(highlight.getAttribute("truth") === "true"){
-							amountOfCorrectOptions++;
-						}
-					})
 
 					var amountOfCorrect = 0, // number of correct hotspots selected
-						amountOfWrong = 0; // number of incorrect hotspots selected
-					
-					highlightsArray.forEach((highlight)=>{
-						if(highlight.getAttribute("truth") === "true"){
-							amountOfCorrect++;
-						}else{
-							amountOfWrong++
-						}
-					})
+						amountOfWrong = 0, // number of incorrect hotspots selected
+						amountOfCorrectOptions = 0; // total number of correct hotspots available
 
+					if (judge) {
+
+						allHighlightsArray.forEach((highlight)=>{
+							if(highlight.getAttribute("truth") === "true"){
+								amountOfCorrectOptions++;
+							}
+						})
+
+						highlightsArray.forEach((highlight)=>{
+							if(highlight.getAttribute("truth") === "true"){
+								amountOfCorrect++;
+							}else{
+								amountOfWrong++
+							}
+						})
+					}
+
+					// limit no. attempts allowed
 					attempts++;
-					var maxAttempts = parseInt(x_currentPageXML.getAttribute("attempts")),
+					var maxAttempts = judge ? $.isNumeric(x_currentPageXML.getAttribute("attempts")) ? parseInt(x_currentPageXML.getAttribute("attempts")) : 1 : null,
 						remainingAttempts = maxAttempts - attempts;
-					
-					// activity is complete - either because max attempts reached (even if some still incorrect) or all correct & no incorrect have been found
-					if((attempts >= maxAttempts || (amountOfCorrect === amountOfCorrectOptions && amountOfWrong === 0)) && amountOfCorrect+amountOfWrong > 0){
-						
-						if (x_currentPageXML.getAttribute("answers") == "true"){
 
-							highlightsArray.forEach((highlight)=>{
+					$("#score").html("");
+
+					// activity is complete - either it's not judged, because max attempts reached (even if some still incorrect) or all correct & no incorrect have been found
+					if((!judge && highlightsArray.length > 0) || (judge && (attempts >= maxAttempts || (amountOfCorrect === amountOfCorrectOptions && amountOfWrong === 0)) && amountOfCorrect+amountOfWrong > 0)) {
+
+						// correct answers should be shown (highlight colour & tick / cross icon)
+						if (x_currentPageXML.getAttribute("answers") == "true" && judge) {
+
+							highlightsArray.forEach((highlight) => {
 								var points = JSON.parse(highlight.getAttribute("points")),
 									lowestPoint = points[0];
-								for (var i=0; i<points.length; i++) {
+								for (var i = 0; i < points.length; i++) {
 									if (points[i].y > lowestPoint.y) {
 										lowestPoint = points[i];
 									} else if (points[i].y == lowestPoint.y && points[i].x > lowestPoint.x) {
 										lowestPoint = points[i];
 									}
 								}
-								
-								var $markIcon = $("<div class='" + (highlight.getAttribute("truth") === "true" ? "correct" : "incorrect") + "'><span></span></div>")
+
+								var $markIcon = $("<div class='" + (highlight.getAttribute("truth") === "true" ? "correct" : "incorrect") + "'><span></span></div>"),
 									resize = $img.width() / $img.data("origSize")[0];
-								
+
 								$markIcon
-									.css({top: lowestPoint.y * resize, left: lowestPoint.x * resize})
-									.appendTo("#markingIcons");
+										.css({top: lowestPoint.y * resize, left: lowestPoint.x * resize})
+										.appendTo("#markingIcons");
 							})
 
-							allHighlightsArray.forEach((highlight, index)=>{
-								if(highlight.getAttribute('truth') === "true") {
+							allHighlightsArray.forEach((highlight, index) => {
+								if (highlight.getAttribute('truth') === "true") {
 									if ($.inArray(highlight, highlightsArray) == -1) {
 										// highlight any unselected correct answers label with "Correct: not selected"
 										$('area[data-key="' + index + '"]').mapster('deselect')
@@ -239,104 +254,79 @@
 								}
 							})
 						}
-						
-						var scoreLabel;
-						// all correct
-						if (amountOfCorrect === amountOfCorrectOptions && amountOfWrong === 0) {
-							scoreLabel = x_currentPageXML.getAttribute("allGood") != undefined ? x_currentPageXML.getAttribute("allGood") : "Well done, you have selected all of the correct answers.";
-							
-						// all incorrect
-						}else if (amountOfCorrect == 0){
-							scoreLabel = x_currentPageXML.getAttribute("allWrong") != undefined ? x_currentPageXML.getAttribute("allWrong") : "You have not selected any of the /c correct answers."
-							scoreLabel = scoreLabel.replace("/c", amountOfCorrectOptions);
-							
-						// some correct, some incorrect
-						} else {
-							scoreLabel = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r answer(s) right (out of /c) and /w wrong.";
-							scoreLabel = scoreLabel.replace("/r", amountOfCorrect);
-							scoreLabel = scoreLabel.replace("/w", amountOfWrong);
-							scoreLabel = scoreLabel.replace("/c", amountOfCorrectOptions);
+
+						if (judge) {
+							// add the relevant correct / incorrect feedback text
+							var scoreLabel;
+							// all correct
+							if (amountOfCorrect === amountOfCorrectOptions && amountOfWrong === 0) {
+								scoreLabel = x_currentPageXML.getAttribute("allGood") != undefined ? x_currentPageXML.getAttribute("allGood") : "Well done, you have selected all of the correct answers.";
+
+								// all incorrect
+							} else if (amountOfCorrect == 0) {
+								scoreLabel = x_currentPageXML.getAttribute("allWrong") != undefined ? x_currentPageXML.getAttribute("allWrong") : "You have not selected any correct answers."
+								scoreLabel = scoreLabel.replace("/c", amountOfCorrectOptions); // for backwards compatibility - allWrong string no longer includes the no. of correct answers but keep this for older pages that do
+
+								// some correct, some incorrect
+							} else {
+								scoreLabel = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r out of /c correct and /w wrong.";
+								scoreLabel = scoreLabel.replace("/r", amountOfCorrect);
+								scoreLabel = scoreLabel.replace("/w", amountOfWrong);
+								scoreLabel = scoreLabel.replace("/c", amountOfCorrectOptions);
+							}
+
+							var p = $('<p>').append(scoreLabel);
+							$("#score").html(p);
 						}
 
-						highlightsArray.forEach((highlight) =>{
-							$("area").off('click')
-						})
-						
-						$('#hsHolder').addClass('complete');
-						
-						$("#checkButton").hide();
-						var p = $('<p>').append(scoreLabel);
-						$("#score").html(p);
+						// prevent changes to selections
+						if (judge) {
+							highlightsArray.forEach((highlight) =>{
+								$("area").off('click')
+							})
+
+							$('#hsHolder').addClass('complete');
+
+							$("#checkButton").hide();
+						}
+
+						// add general feedback
 						if (x_currentPageXML.getAttribute("generalFeedback") != undefined && x_currentPageXML.getAttribute("generalFeedback") != "" ) {
 							$("#generalFeedback").html('<hr/>' + x_currentPageXML.getAttribute("generalFeedback"));
 						}
 
-						// score tracking
-						var setScore = 0;
-						if (amountOfCorrect == highlightsArray.length){
-							setScore = 100.0;
-						}
-						var correct = true,
-							l_options = [],
-							l_answers = [],
-							l_feedbacks = [];
-						
-						highlightsArray.forEach((highlight, index)=> {
-							var currCorrect = highlight.getAttribute("truth")==="true",
-								answerTxt;
-							correct = correct && currCorrect;
-							if (highlight.getAttribute("name") != undefined) {
-								answerTxt = highlight.getAttribute("name");
-							} else {
-								answerTxt = 'Hotspot ' + highlight.getAttribute("id") + 1;
-							}
-							l_options.push({
-								id :highlight.getAttribute("id")+1+"",
-								answer: answerTxt,
-								result: currCorrect
-							});
-							l_answers.push(answerTxt);
-							l_feedbacks.push(x_GetTrackingTextFromHTML(highlight.text, ""));
-						});
-						
-						var result = {
-							success: correct,
-							score: setScore
-						}
-						XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, l_feedbacks, x_currentPageXML.getAttribute("trackinglabel"));
-						XTSetPageScore(x_currentPage, setScore);
-
 					// activity is incomplete - some incorrect are selected or not all correct are selected (& max attempts not made)
-					}else{
+					} else {
 
-						if(amountOfCorrect > 0 || amountOfWrong > 0){
+						// add the relevant correct / incorrect feedback text (if judged)
+						if (amountOfCorrect > 0 || amountOfWrong > 0) {
 							var scoreTxt;
 							
 							if (amountOfCorrect == 0) {
 								// all wrong
-								scoreTxt = x_currentPageXML.getAttribute("allWrong") != undefined ? x_currentPageXML.getAttribute("allWrong") : "You have not selected any of the /c correct answers."
-								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Try again, you have /a attempt(s) left.';
-								scoreTxt = scoreTxt.replace("/c", amountOfCorrectOptions);
+								scoreTxt = x_currentPageXML.getAttribute("allWrong") != undefined ? x_currentPageXML.getAttribute("allWrong") : "You have not selected any correct answers."
+								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Attempts remaining: /a';
+								scoreTxt = scoreTxt.replace("/c", amountOfCorrectOptions); // for backwards compatibility - allWrong string no longer includes the no. of correct answers but keep this for older pages that do
 								scoreTxt = scoreTxt.replace("/a", remainingAttempts);
 								
 							} else if (amountOfWrong == 0) {
 								// all correct
 								if (x_currentPageXML.getAttribute("allGood2") == undefined) {
 									// for projects made before allGood2 added to xwd
-									scoreTxt = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r answer(s) right (out of /c) and /w wrong.";
+									scoreTxt = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r out of /c correct and /w wrong.";
 								} else {
-									scoreTxt = x_currentPageXML.getAttribute("allGood2") != undefined ? x_currentPageXML.getAttribute("allGood2") : "You have not selected all of the /c correct answers."
+									scoreTxt = x_currentPageXML.getAttribute("allGood2") != undefined ? x_currentPageXML.getAttribute("allGood2") : "You have not selected all of the correct answers."
 								}
-								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Try again, you have /a attempt(s) left.';
+								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Attempts remaining: /a';
 								scoreTxt = scoreTxt.replace("/r", amountOfCorrect);
 								scoreTxt = scoreTxt.replace("/w", amountOfWrong);
-								scoreTxt = scoreTxt.replace("/c", amountOfCorrectOptions);
+								scoreTxt = scoreTxt.replace("/c", amountOfCorrectOptions); // for backwards compatibility - allGood2 string no longer includes the no. of correct answers but keep this for older pages that do
 								scoreTxt = scoreTxt.replace("/a", remainingAttempts);
 							
 							} else {
 								// some correct, some incorrect
-								scoreTxt = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r answer(s) right (out of /c) and /w wrong.";
-								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Try again, you have /a attempt(s) left.';
+								scoreTxt = x_currentPageXML.getAttribute("scoreTxt") != undefined ? x_currentPageXML.getAttribute("scoreTxt") : "You have /r out of /c correct and /w wrong.";
+								scoreTxt += x_currentPageXML.getAttribute("again") != undefined ? (x_currentPageXML.getAttribute("again") != '' ? '<br/>' + x_currentPageXML.getAttribute("again") : '') : '<br/>Attempts remaining: /a';
 								scoreTxt = scoreTxt.replace("/r", amountOfCorrect);
 								scoreTxt = scoreTxt.replace("/w", amountOfWrong);
 								scoreTxt = scoreTxt.replace("/c", amountOfCorrectOptions);
@@ -346,14 +336,58 @@
 							var p = $('<p>').append(scoreTxt);
 							$("#score").html(p);
 							
-						}else{
+						} else {
 							// no attempt was made
 							var warning = x_currentPageXML.getAttribute("warning") != undefined ? x_currentPageXML.getAttribute("warning") : "You have not selected anything";
 							var p = $('<p>').append(warning)
 							$("#score").html(p);
 							attempts--;
 						}
+					}
 
+					// score tracking
+					if (highlightsArray.length > 0) {
+						var setScore;
+						if (!judge) {
+							setScore = 100.0;
+						} else {
+							if (amountOfCorrect + amountOfWrong === amountOfCorrectOptions) {
+								setScore =  100.0 * amountOfCorrect / amountOfCorrectOptions;
+							} else {
+								setScore =  100.0 * amountOfCorrect / (amountOfCorrectOptions + amountOfWrong);
+							}
+						}
+
+						var correct = true,
+								l_options = [],
+								l_answers = [],
+								l_feedbacks = [];
+
+						highlightsArray.forEach((highlight, index)=> {
+							var currCorrect = highlight.getAttribute("truth") === "true",
+								answerTxt;
+							correct = correct && currCorrect;
+							if (highlight.getAttribute("name") != undefined) {
+								answerTxt = highlight.getAttribute("name");
+							} else {
+								answerTxt = 'Hotspot ' + (Number(highlight.getAttribute("id")) + 1);
+							}
+							l_options.push({
+								id : (Number(highlight.getAttribute("id")) + 1) + "",
+								answer: answerTxt,
+								result: currCorrect
+							});
+							l_answers.push(answerTxt);
+							l_feedbacks.push(x_GetTrackingTextFromHTML(currCorrect ? "correct" : "incorrect", ""));
+						});
+
+						var result = {
+							success: setScore === 100,
+							score: setScore,
+							judge: judge
+						};
+						XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, l_feedbacks, x_currentPageXML.getAttribute("trackinglabel"));
+						XTSetPageScore(x_currentPage, setScore);
 					}
 					
 					$pageContents.data('attempts', attempts);
@@ -422,10 +456,10 @@
 				'max-width' : $img.width() + 'px',
 			});
 
-			this.createHS();
+			this.createHS(firstLoad);
 		};
 
-		this.createHS = function() {
+		this.createHS = function(firstLoad) {
 			// create hotspots - taking scale of image into account
 			var scale = $img.width() / $img.data("origSize")[0],
 				correctOptions = [],
@@ -444,14 +478,14 @@
 				}
 				else
 				{
-					var answerTxt = 'Hotspot ' + i + 1;
+					var answerTxt = 'Hotspot ' + (i + 1);
 				}
 				correctOptions.push({
 					id: (i+1)+"",
 					answer: answerTxt,
-					result: this.getAttribute('truth') == 'true'
+					result: this.getAttribute('truth') === 'true'
 				});
-				if (this.getAttribute('truth') == 'true') {
+				if (this.getAttribute('truth') === 'true') {
 					correctAnswer.push(answerTxt);
 				}
 				correctFeedback.push(x_GetTrackingTextFromHTML(this.getAttribute('text'), ""));
@@ -551,7 +585,10 @@
 			if (x_currentPageXML.getAttribute("trackinglabel") != undefined && x_currentPageXML.getAttribute("trackinglabel") != "") {
 				label = x_currentPageXML.getAttribute("trackinglabel");
 			}
-			XTEnterInteraction(x_currentPage, 0, 'multiplechoice', label, correctOptions, correctAnswer, correctFeedback, x_currentPageXML.getAttribute("grouping"));
+
+			if (firstLoad) {
+				XTEnterInteraction(x_currentPage, 0, 'multiplechoice', label, correctOptions, correctAnswer, correctFeedback, x_currentPageXML.getAttribute("grouping"));
+			}
 
 			var stroke = true;
 			var highlightColour = "#ffff00";
@@ -583,7 +620,7 @@
 				fillOpacity = parseFloat(x_currentPageXML.getAttribute("hs_fillOpacity"));
 			}
 
-			options = {
+			const options = {
 				render_highlight:
 						{
 							fill: false,
@@ -612,7 +649,7 @@
 			// Make sure focus is ALWAYS visible, even if strokewidth is set to 0
 			tabfocusoptions.render_highlight.stroke = true;
 			tabfocusoptions.render_highlight.strokeWidth = (strokeWidth == 0? 1 : strokeWidth * 2);
-			
+
 			$('img').mapster(options);
 
 			for (var i=0; i<highlightsIndexArray.length; i++) {
@@ -624,6 +661,26 @@
 				highlightsArray.forEach((highlight) =>{
 					$("area").off('click')
 				})
+			}
+		};
+
+		// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+		this.checkIfJudged = function() {
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+
+			if (judge) {
+				// may also be unjudged as no correct answers set
+				let judgeOverride = true;
+				$(x_currentPageXML).children().each(function () {
+					if (this.getAttribute('truth') == 'true') {
+						judgeOverride = false;
+						return false;
+					}
+				});
+
+				if (judgeOverride) {
+					judge = false;
+				}
 			}
 		};
 	};
