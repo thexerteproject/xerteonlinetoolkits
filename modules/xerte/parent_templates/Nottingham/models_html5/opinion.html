@@ -17,6 +17,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/* TODO **
+- multiple attempts always allowed
+ */
 	
 	var opinion = new function() {
 		let $pageContents,
@@ -147,47 +151,45 @@
 
 			$pageContents.data('currentQuestion', 0);
 
-			const questions = []; // array of questions to use (index)
-			let numberOfQuestions = $(x_currentPageXML).children().children('opinionQuestion').length;
-			$(x_currentPageXML).children().children('opinionQuestion').each(function() {
-				if ($(this).children().length === 0) {
-					// don't count questions with no answer options
-					numberOfQuestions -= 1;
+			let questions = []; // array of questions to use (index)
+			$(x_currentPageXML).children().children('opinionQuestion').each(function(i) {
+				// don't count questions with no answer options
+				if ($(this).children().length > 0) {
+					questions.push(i);
 				}
 			});
 
-			if (numberOfQuestions === 0) {
+			if (questions.length === 0) {
 				$("#qNo").html('<span class="alert">' + x_getLangInfo(x_languageData.find("errorQuestions")[0], "noQ", "No questions have been added") + '</span>');
 				$("#mainPanel fieldset").remove();
 
 			} else {
-				for (let i=0; i<$(x_currentPageXML).children().length; i++) {
-					$(x_currentPageXML).children()[i].classId = i;
-				}
+				// don't count classes with no questions or with just questions with no answer options
+				let classId = 0;
+				$(x_currentPageXML).children().each(function() {
+					let hasQsAndAs = false;
+					$(this).children('opinionQuestion').each(function() {
+						if ($(this).children().length > 0) {
+							hasQsAndAs = true;
+							return false;
+						}
+					});
+					if (hasQsAndAs) {
+						this.classId = classId;
+						classId++;
+					}
+				});
 
 				if (x_currentPageXML.getAttribute("order") == "random") {
-					const questionNumbers = [];
-
-					for (let i=0; i<numberOfQuestions; i++) {
-						questionNumbers.push(i);
-					}
-
-					for (let i=0; i<numberOfQuestions; i++) {
-						const questionNumber = Math.floor(Math.random() * questionNumbers.length);
-						questions.push(questionNumbers[questionNumber]);
-						questionNumbers.splice(questionNumber, 1);
-					}
-				} else {
-					for (let i = 0; i < numberOfQuestions; i++) {
-						questions.push(i);
-					}
+					x_shuffleArray(questions)
 				}
 
 				$pageContents.data('questions', questions);
 
-				const weighting = x_currentPageXML.getAttribute("trackingWeight") != undefined ? x_currentPageXML.getAttribute("trackingWeight") : 1.0;
-
-				XTSetPageType(x_currentPage, 'numeric', numberOfQuestions, weighting);
+				// as there is no correct answer, the score weight will always be zero unless the project level 'scoreTasks' is set to 'all' (by default non-judged tasks do not contribute to the score)
+				// default is zero even if 'scoreTasks' is 'all' as the score is calculated from the opinion answers (makes no sense for a low opinion to have a low score)
+				const weighting = x_calculateWeight({ value: x_currentPageXML.getAttribute("trackingWeight"), fallback: 0 }, false);
+				XTSetPageType(x_currentPage, 'numeric', questions.length, weighting);
 
 				this.loadQuestions();
 			}
@@ -277,7 +279,7 @@
 				if ($thisQ.getAttribute("caption") != undefined && $thisQ.getAttribute("caption") != "") {
 					newString += '<figure>';
 				}
-				newString += '<img class="qImg" src="' + x_evalURL(url) + '" class="opinionImg"';
+				newString += '<img class="qImg opinionImg" src="' + x_evalURL(url) + '" ';
 				if ($thisQ.getAttribute("tip") != undefined && $thisQ.getAttribute("tip") != "") {
 					newString += 'alt="' + $thisQ.getAttribute("tip") + '"';
 				}
@@ -313,12 +315,7 @@
 
 					const currentAnswers = [];
 					$($thisQ).children().each(function () {
-						currentAnswers.push(
-							{
-								text: this.getAttribute("text"),
-								correct: this.getAttribute("correct")
-							}
-						);
+						currentAnswers.push({ text: this.getAttribute("text") });
 					});
 
 					let answers = $pageContents.data('answeredValues');
@@ -427,7 +424,7 @@
 					}
 
 					const cellWidth = 100.0/numberOfOptions;
-					$("td.labelCell").css("width", cellWidth + "%");
+					$("#slider" + currentQuestion + " td.labelCell").css("width", cellWidth + "%");
 					$("#slider" + currentQuestion).css("width", 100-cellWidth + 2 +"%");
 					$("#slider" + currentQuestion).css("margin-left", cellWidth/2 - 1 + "%");
 
@@ -452,34 +449,34 @@
 			}
 		};
 
-		this.trackQuestions = function(goingBack = false) {
+		this.trackQuestions = function() {
 			const pageSize = $pageContents.data('pageSize'),
-				currentQuestion = $pageContents.data('currentQuestion'),
-				questions = $pageContents.data('questions');
+					currentQuestion = $pageContents.data('currentQuestion'),
+					questions = $pageContents.data('questions');
 
 			if (pageSize > 1) {
 				// track all questions on this page
 				if (pageSize === questions.length) {
 					for (let i=currentQuestion; i<questions.length; i++) {
-						this.trackQuestion(i, goingBack);
+						this.trackQuestion(i);
 					}
 				} else {
-                    for (let i=currentQuestion; i<Math.min(currentQuestion + pageSize, questions.length); i++) {
-                        this.trackQuestion(i, goingBack);
-                    }
-                }
-            } else {
+					for (let i=currentQuestion; i<Math.min(currentQuestion + pageSize, questions.length); i++) {
+						this.trackQuestion(i);
+					}
+				}
+			} else {
 				// only one question shown
-                this.trackQuestion(currentQuestion, goingBack);
-            }
-            if (!goingBack && $pageContents.data('resultShown') == false) {
-			    this.loadQuestions();
+				this.trackQuestion(currentQuestion);
+			}
+			if ($pageContents.data('resultShown') == false) {
+				this.loadQuestions();
 			} else {
 				$("#backBtn").button("enable");
 			}
 		};
 
-		this.trackQuestion = function(currentQuestion, goingBack) {
+		this.trackQuestion = function(currentQuestion) {
 			const questions = $pageContents.data('questions'),
 					currentQ = $(x_currentPageXML).children().children('opinionQuestion')[questions[currentQuestion]],
 					options = $(currentQ).children(),
@@ -533,36 +530,35 @@
 
 				const result = {
 					success: true,
-					score: Math.round(currentQuestionValue * 10.0) / 10.0
+					score: Math.round(currentQuestionValue * 10.0) / 10.0,
+					judge: false
 				};
 
 				XTExitInteraction(x_currentPage, questions[currentQuestion], result, l_options, l_answer, null, x_currentPageXML.getAttribute("trackinglabel"));
 			}
 
-			if (!goingBack) {
-				// Continue to next question
-				$pageContents.data('currentQuestion', $pageContents.data('currentQuestion') + 1);
+			// Continue to next question
+			$pageContents.data('currentQuestion', $pageContents.data('currentQuestion') + 1);
 
-				// If last question has been answered - show results, else continue
-				if ($pageContents.data('currentQuestion') == questions.length) {
-					this.trackOpinion();
-					$pageContents.data('resultShown', true);
-					opinion.showPrintButton();
-				}
-				x_pageContentsUpdated();
+			// If last question has been answered - show results, else continue
+			if ($pageContents.data('currentQuestion') == questions.length) {
+				this.trackOpinion();
+				$pageContents.data('resultShown', true);
+				opinion.showPrintButton();
 			}
+			x_pageContentsUpdated();
 		};
 
 		this.trackOpinion = function() {
 			// Last question answered - show results
 			$("#qNo").html($pageContents.data("onCompletionText"));
 
-            let myScore = 0;
+			let myScore = 0;
 			const answeredValues = $pageContents.data('answeredValues');
-            for (let key in answeredValues) {
-            	myScore += answeredValues[key];
-            }
-            myScore = Math.round(10 * myScore / Object.keys(answeredValues).length) / 10;
+			for (let key in answeredValues) {
+				myScore += answeredValues[key];
+			}
+			myScore = Math.round(10 * myScore / Object.keys(answeredValues).length) / 10;
 
 			$("#questionAudio, #feedback").empty();
 
@@ -594,14 +590,6 @@
 
 			if ($('#feedback .fbBlock').length == 0) {
 				$('#feedback').hide();
-				if (x_currentPageXML.getAttribute("diagram") !== "true") {
-					// Show default text if no graph and no feedback
-					let noFeedback = "<p>You have completed all the questions.</p>";
-					if (x_currentPageXML.getAttribute("noFeedbackNoGraph") != undefined) {
-						noFeedback = x_currentPageXML.getAttribute("noFeedbackNoGraph");
-					}
-					$('#feedback').html(noFeedback);
-				}
 			}
 
             $("#qHolder").hide();
@@ -609,6 +597,7 @@
 
 			this.drawGraph();
 
+			// if this isn't xAPI, this just calls XTSetPageScore(x_currentPage, myScore) & does nothing with the other info
             XTSetPageScoreJSON(x_currentPage, myScore, JSON.stringify(JSONGraph), x_currentPageXML.getAttribute("trackinglabel"));
             $pageContents.data('checked', true);
 		};
@@ -648,12 +637,17 @@
                 } else {
                     classTitles[q.parentNode.classId] = classNames[q.parentNode.classId];
                 }
+
+				let weight = Number(q.getAttribute("classWeight"));
+				if (q.getAttribute("classWeight") === "" || !$.isNumeric(weight)) {
+					weight = 1;
+				}
                 if (classValues[q.parentNode.classId] != undefined) {
-                    classValues[q.parentNode.classId] = classValues[q.parentNode.classId] + (diagramAnswers[i]* diagramLabels[i].getAttribute("classWeight"));
-                    classWeighting[q.parentNode.classId] = parseInt(classWeighting[q.parentNode.classId]) + parseInt(diagramLabels[i].getAttribute("classWeight"));
+                    classValues[q.parentNode.classId] = classValues[q.parentNode.classId] + (diagramAnswers[i] * weight);
+                    classWeighting[q.parentNode.classId] = classWeighting[q.parentNode.classId] + weight;
                 } else {
-                    classValues[q.parentNode.classId] =(diagramAnswers[i]* diagramLabels[i].getAttribute("classWeight"));
-                    classWeighting[q.parentNode.classId] = diagramLabels[i].getAttribute("classWeight");
+                    classValues[q.parentNode.classId] = diagramAnswers[i]* weight;
+                    classWeighting[q.parentNode.classId] = weight;
                 }
             }
             for (let j=0; j<classValues.length;j++) {
@@ -824,7 +818,7 @@
 				}
 				newString += ' />';
 				if (x_currentPageXML.getAttribute("caption") != undefined && x_currentPageXML.getAttribute("caption") != "") {
-					newString += '<figcaption>' + x_currentPageXML.getAttribute("caption") + '</figcaption><figure>';
+					newString += '<figcaption>' + x_currentPageXML.getAttribute("caption") + '</figcaption></figure>';
 				}
 				txtString += newString;
 			}
@@ -866,10 +860,6 @@
 							$("#qHolder").show();
 							$("#checkBtn").show();
 							$pageContents.data('resultShown', false);
-						} else {
-							if ($("#checkBtn").is(":enabled")) {
-								opinion.trackQuestions(true);
-							}
 						}
 
 						if (!pageMode) {
