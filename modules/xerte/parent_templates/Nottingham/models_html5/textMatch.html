@@ -18,12 +18,19 @@
  * limitations under the License.
  */
 
+/* TODO **
+- maxAttempts / maxAttempts2 - clash with new single / multiple attempt?
+- multiple attempts always allowed when not judged
+- require answer does not prevent partial answers being submitted when not judged
+ */
+
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
 	var textMatch = new function() {
 		const tickTxt = x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct");
 		const crossTxt = x_getLangInfo(x_languageData.find("cross")[0], "title", "Incorrect");
 
+		let judge;
 		let $pageContents;
 		let numAttempts;
 
@@ -31,6 +38,8 @@
 		this.pageChanged = function() {
 			$pageContents = $("#pageContents");
 			numAttempts = $pageContents.data("numAttempts");
+
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 		}
 		
 		// function called every time the size of the LO is changed
@@ -39,7 +48,7 @@
 			XENITH.SPLITSCREEN.resizePanel();
 
 			// when panel is a fills space rather than fits content the labels only stay in correct place on scroll if panel has position relative
-			if ($("#panel")[0].style.height !== "" && $(".splitScreen_B").css("flex-basis") !== "100%") {
+			if ($("#panel").length > 0 && $("#panel")[0].style.height !== "" && $(".splitScreen_B").css("flex-basis") !== "100%") {
 				$("#panel").addClass("scrollable");
 			} else {
 				$("#panel").removeClass("scrollable");
@@ -47,7 +56,10 @@
 
 			// scroll up so recaculations of label position are correct
 			$("#x_pageHolder")[0].scrollTo(0,0);
-			$("#panel")[0].scrollTo(0,0);
+
+			if ($("#panel").length > 0) {
+				$("#panel")[0].scrollTo(0,0);
+			}
 
 			// label width should be same width as part 1 of sentence and target height should fit largest label
 			const $target = $("#targetHolder .target");
@@ -108,6 +120,9 @@
         }
 		
 		this.init = function() {
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+
 			$pageContents = $("#pageContents");
 
 			$("#mainTextHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("pageText")));
@@ -134,7 +149,7 @@
 			// set up submit answers button
 			// button label will be different if judged (check answers) vs. not judged (submit answers)
 			let btnLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined ? x_currentPageXML.getAttribute("submitBtnTxt") : "Check Answers";
-			btnLabel = x_currentPageXML.getAttribute("judge") == "false" && x_currentPageXML.getAttribute("submitBtnTxtNoJudge") != undefined && x_currentPageXML.getAttribute("submitBtnTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("submitBtnTxtNoJudge") : btnLabel;
+			btnLabel = !judge && x_currentPageXML.getAttribute("submitBtnTxtNoJudge") != undefined && x_currentPageXML.getAttribute("submitBtnTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("submitBtnTxtNoJudge") : btnLabel;
 
 			$("#button")
 				.button({
@@ -144,8 +159,8 @@
 					// ** does attemptsAllowed work well with these maxAttemptsHint & maxAttempts options?
 					// max no. attempts before hint & before correct answers & feedback shown
 					// if no maxAttempts is set, it's an older project that only has max no. before hint - these will always allow you to keep trying until all correct, unless in tracking mode
-					const maxAttemptsHint = x_currentPageXML.getAttribute("maxAttempts") ? x_currentPageXML.getAttribute("maxAttempts") : 2;
-					let maxAttempts = x_currentPageXML.getAttribute("maxAttempts2") ? x_currentPageXML.getAttribute("maxAttempts2") : undefined;
+					const maxAttemptsHint = x_currentPageXML.getAttribute("maxAttempts") != undefined && x_currentPageXML.getAttribute("maxAttempts") !== "" ? x_currentPageXML.getAttribute("maxAttempts") : 2;
+					let maxAttempts = x_currentPageXML.getAttribute("maxAttempts2") != undefined && x_currentPageXML.getAttribute("maxAttempts2") !== "" ? x_currentPageXML.getAttribute("maxAttempts2") : undefined;
 
 					let allCorrect = true;
 
@@ -165,7 +180,7 @@
 
 					const $feedback = $("#feedback");
 
-					if (x_currentPageXML.getAttribute("judge") == "false") {
+					if (!judge) {
 						// activity is not being judged
 						if (labelOffTarget == $("#labelHolder .label").length) {
 							// no labels moved - don't submit answers
@@ -311,7 +326,7 @@
 							$feedback.html(wrongFeedback != undefined ? "<div class='fbS'><p>" + wrongFeedback + "</p></div>" : "");
 						} else if (allCorrect == false) {
 							// some incorrect score text
-							$feedback.html(scoreFeedback != undefined ? "<div class='fbS'><p>" + scoreFeedback.replace("{i}", correct).replace("{n}", $("#labelHolder .label").length) + "</div></p>" : "");
+							$feedback.html(scoreFeedback != undefined ? "<div class='fbS'><p>" + scoreFeedback.replace("{i}", correct).replace("{n}", $("#labelHolder .label").length) + "</p></div>" : "");
 						}
 
 						// show the general & correct/incorrect feedback
@@ -346,7 +361,7 @@
 				});
 
 			// button that reveals correct answers
-			if (x_currentPageXML.getAttribute("answers") !== "false" && (x_currentPageXML.getAttribute("judge") == undefined || x_currentPageXML.getAttribute("judge") == "true")) {
+			if (x_currentPageXML.getAttribute("answers") !== "false" && judge) {
 				$('<button id="showBtn"/>').prependTo("#btnHolder")
 					.button({
 						label: x_currentPageXML.getAttribute("showAnswersLabel") != undefined ? x_currentPageXML.getAttribute("showAnswersLabel") : "Show Answers"
@@ -427,10 +442,15 @@
 					}
 				})
 				.data("currentLabel", "");
-			
-			this.createLabels();
-			this.sizeChanged();
-			this.initTracking();
+
+			if ($(x_currentPageXML).children().length > 0) {
+				this.createLabels();
+				this.sizeChanged();
+				this.initTracking();
+			} else {
+				$(".panelContent").remove();
+			}
+
 			x_pageLoaded();
 		}
 		
@@ -465,7 +485,7 @@
         		l_option.target = l_placeholder;
                 l_options.push(l_option);
 				l_answers.push(l_draglabel + "-->" + l_placeholder);
-				if ($this.data("target").is($this.data("currentTarget")) || (x_currentPageXML.getAttribute("judge") == "false" && $currentTarget != undefined)) {
+				if ($this.data("target").is($this.data("currentTarget")) || (!judge && $currentTarget != undefined)) {
 					l_feedbacks.push("correct");
 					l_correct++;
 				} else {
@@ -475,20 +495,18 @@
             const result = {
                 success: l_correct == l_total,
                 score: (l_correct * 100.0)/l_total,
-				judge: x_currentPageXML.getAttribute("judge") != "false"
+				judge: judge
             };
             XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, l_feedbacks, x_currentPageXML.getAttribute("trackinglabel"));
             XTSetPageScore(x_currentPage, (l_correct * 100.0)/l_total);
 		}
 		
 		this.initTracking = function(){
-			 let weighting = 1.0;
-            if (x_currentPageXML.getAttribute("trackingWeight") != undefined)
-            {
-                weighting = x_currentPageXML.getAttribute("trackingWeight");
-            }
-            
+
+			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
+
             XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+
 			const correctOptions = [];
 			const correctAnswers = [];
 			const correctFeedbacks = [];
