@@ -20,74 +20,86 @@
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
 	var timeline = new function() {
+
+		let judge;
+
 		// store strings used to give titles to labels and targets when keyboard is being used (for screen readers)
 		const targetTxt1 = x_getLangInfo(x_languageData.find("interactions").find("targetArea")[0], "description", "Drop zone for");
 
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 		}
 		
 		// function called every time the size of the LO is changed
 		this.sizeChanged = function() {
-			// label width should fit in target and target height should fit largest label
-			var $target = $("#targetHolder .target");
-			$target.css("height", "auto");
-			
-			var $labels = $("#labelHolder .label"),
-				tallestLabel = 0;
+			if ($(x_currentPageXML).children().length > 0) {
 
-			$labels.each(function() {
-				var $this = $(this);
-				$this.width(Math.floor($target.width() - ($this.outerWidth(true) - $this.width())));
-				if ($this.outerHeight(true) > tallestLabel) {
-					tallestLabel = $this.outerHeight(true);
-				}
-			});
-			
-			$("#labelHolder").height(tallestLabel);
-			
-			var tallestTarget = 0;
-			
-			$target.each(function() {
-				var $this = $(this);
-				if ($this.height() > tallestTarget) {
-					tallestTarget = $this.height();
-				}
-			});
-			
-			$target.height(tallestTarget + tallestLabel);
+				// label width should fit in target and target height should fit largest label
+				var $target = $("#targetHolder .target");
+				$target.css("height", "auto");
 
-			// adjust label absolute position on target
-			$labels.each(function() {
-				var $this = $(this);
-				if ($this.data("currentTarget") != "") {
-					timeline.positionLabel($this, $this.data("currentTarget"));
-				}
-			});
+				var $labels = $("#labelHolder .label"),
+						tallestLabel = 0;
+
+				$labels.each(function () {
+					var $this = $(this);
+					$this.width(Math.floor($target.width() - ($this.outerWidth(true) - $this.width())));
+					if ($this.outerHeight(true) > tallestLabel) {
+						tallestLabel = $this.outerHeight(true);
+					}
+				});
+
+				$("#labelHolder").height(tallestLabel);
+
+				var tallestTarget = 0;
+
+				$target.each(function () {
+					var $this = $(this);
+					if ($this.height() > tallestTarget) {
+						tallestTarget = $this.height();
+					}
+				});
+
+				$target.height(tallestTarget + tallestLabel);
+
+				// adjust label absolute position on target
+				$labels.each(function () {
+					var $this = $(this);
+					if ($this.data("currentTarget") != "") {
+						timeline.positionLabel($this, $this.data("currentTarget"));
+					}
+				});
+			}
 		};
 		
 		this.leavePage = function() {
         };
 		
 		this.init = function() {
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+
 			$("#textHolder")
 				.html(x_addLineBreaks(x_currentPageXML.getAttribute("text")))
 				.addClass("transparent"); /* without the text having a bg the labels strangely aren't selectable in IE */
 
+			// set up submit answers button
+			// button label will be different if judged (check answers) vs. not judged (submit answers)
+			let btnLabel = x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Check Answers";
+			btnLabel = !judge && x_currentPageXML.getAttribute("checkBtnTxtNoJudge") != undefined && x_currentPageXML.getAttribute("checkBtnTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("checkBtnTxtNoJudge") : btnLabel;
+
 			$("#button")
 				.button({
-					label: x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Check Answers"
+					label: btnLabel
 				})
 				.click(function() {
 					const $feedback = $("#feedback");
 					$feedback.empty();
 
-					// exercise must be completed before being marked
-					if (timeline.checkComplete()) {
-						$feedback.html(x_currentPageXML.getAttribute("incomplete") != undefined ? '<p>' + x_currentPageXML.getAttribute("incomplete") + '</p>' : "");
-
-					// exercise is complete - mark it
-					} else {
+					// mark activity now
+					// either because it's complete or it doesn't matter that it's not complete as more than one attempt allowed & require answer is off
+					if ((x_multipleAttemptsAllowed() && x_currentPageXML.getAttribute('markEnd') != 'true' && timeline.checkComplete() != $("#labelHolder .label").length) || timeline.checkComplete() == 0) {
 						let correct = 0;
 						$("#dragDropHolder .tick").remove();
 
@@ -96,34 +108,40 @@
 							const $correctTarget = $this.data("target");
 							const $thisTarget = $this.data("currentTarget");
 
-							const $temp = $this.clone();
-							$temp.find(".sr-only,.tick").remove();
+							if ($thisTarget !== "") {
+								if (judge) {
+									const $temp = $this.clone();
+									$temp.find(".sr-only,.tick").remove();
 
-							if ($correctTarget.is($thisTarget)) {
-								// correct
-								correct++;
-								$this
-									.addClass("correct")
-									.html($this.html() + '<span class="tick"><span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + '</span><span class="fa fa-fw fa-x-tick"></span></span>');
-								$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text() + ": " + $temp.text() + " (" + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + ")");
+									if ($correctTarget.is($thisTarget)) {
+										// correct
+										correct++;
+										$this
+												.addClass("correct")
+												.html($this.html() + '<span class="tick"><span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + '</span><span class="fa fa-fw fa-x-tick"></span></span>');
+										$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text() + ": " + $temp.text() + " (" + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + ")");
 
-							} else {
-								// incorrect
-								$this
-									.addClass("incorrect")
-									.html($this.html() + '<span class="tick"><span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("cross")[0], "title", "Incorrect") + '</span><span class="fa fa-fw fa-x-cross"></span></span>');
-								$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text() + ": " + $temp.text() + " (" + x_getLangInfo(x_languageData.find("cross")[0], "title", "Incorrect") + ")");
-							}
+									} else {
+										// incorrect
+										$this
+												.addClass("incorrect")
+												.html($this.html() + '<span class="tick"><span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("cross")[0], "title", "Incorrect") + '</span><span class="fa fa-fw fa-x-cross"></span></span>');
+										$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text() + ": " + $temp.text() + " (" + x_getLangInfo(x_languageData.find("cross")[0], "title", "Incorrect") + ")");
+									}
+								} else {
+									correct++;
+								}
 
-							// disable if tracked or answer is correct
-							if ($correctTarget.is($thisTarget) || !x_multipleAttemptsAllowed()) {
-								$this
-									.draggable("disable")
-									.off("keypress click");
+								// disable if tracked or answer is correct
+								if ((judge && $correctTarget.is($thisTarget)) || !x_multipleAttemptsAllowed()) {
+									$this
+											.draggable("disable")
+											.off("keypress click");
 
-								$thisTarget
-									.droppable("disable")
-									.off("keypress click");
+									$thisTarget
+											.droppable("disable")
+											.off("keypress click");
+								}
 							}
 						});
 
@@ -134,22 +152,22 @@
 						} else {
 							if (correct == 0) {
 								// all wrong
-								if (!x_multipleAttemptsAllowed()) {
+								if (!x_multipleAttemptsAllowed() && timeline.checkComplete() == 0) {
 									$feedback.html('<p>' + x_currentPageXML.getAttribute("allWrongTracking") + '</p>');
 								} else {
 									$feedback.html('<p>' + x_currentPageXML.getAttribute("allWrong") + '</p>');
 								}
 							} else {
 								// some correct
-								if (!x_multipleAttemptsAllowed()) {
+								if (!x_multipleAttemptsAllowed() && timeline.checkComplete() == 0) {
 									$feedback.html('<p>' + x_currentPageXML.getAttribute("scoreTracking").replace("{i}", correct).replace("{n}", $("#labelHolder .label").length) + '</p>');
-								} else {
+								} else if (judge) {
 									$feedback.html('<p>' + x_currentPageXML.getAttribute("score").replace("{i}", correct).replace("{n}", $("#labelHolder .label").length) + '</p>');
 								}
 							}
 
 							// if there's no other feedback to use - add the main feedback
-							if ($feedback.find('p').html() == "" || !x_multipleAttemptsAllowed()) {
+							if (timeline.checkComplete() == 0 || (($feedback.html() === "" || $feedback.find('p').html() === "") && (x_currentPageXML.getAttribute('markEnd') !== 'true' || !x_multipleAttemptsAllowed()))) {
 								$feedback.append(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 							}
 						}
@@ -160,119 +178,128 @@
                         if ($("#labelHolder .label:not(.ui-draggable-disabled)").length == 0) {
                             $("#button").hide();
                         }
-                    }
+
+                    } else {
+						$feedback.html(x_currentPageXML.getAttribute("incomplete") != undefined ? '<p>' + x_currentPageXML.getAttribute("incomplete") + '</p>' : "");
+					}
 
 					// feedback changing may have changed size of targets so trigger reposition of labels
 					timeline.sizeChanged();
 					x_pageContentsUpdated();
 				});
 
-			// create targets
-			var $targetHolder = $("#targetHolder"),
-				$firstTarget = $targetHolder.find(".target"),
-				labels = [];
-			
-			$(x_currentPageXML).children()
-				.each(function(i) {
-					var $thisTarget;
-					if (i != 0) {
-						$thisTarget = $firstTarget.clone().appendTo($targetHolder);
-					} else {
-						$thisTarget = $firstTarget;
-					}
-					$thisTarget.find(".targetTitle").html(this.getAttribute("name"));
-					$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text());
-					labels.push({text:this.getAttribute("text"), correct:$thisTarget});
-					$thisTarget.data("id", i);
-				});
-			
-			var $pageContents = $("#pageContents");
-			$pageContents.data({
-				"labels"		:labels,
-				"selectedLabel"	:""
-			});
-			
-			// style targets
-			var numColumns = Math.min(4,$pageContents.data("labels").length) // max targets on row
-				spacerWidth = ((numColumns - 1) * 2) + (numColumns * 2), // 2% gap between targets & 1% left & 1% right padding inside targets
-				columnWidth = Math.floor((100 - spacerWidth) / numColumns),
-				edgeWidth = Math.floor((100 - spacerWidth - (columnWidth * numColumns)) / 2);
-			
-			$("#targetHolder .target, #labelHolder")
-				.css({
-					width			:columnWidth + "%",
-					"margin-left"	:"2%"
-				});
-			$("#targetHolder .target").each(function(i) {
-				if (i % numColumns == 0) {
-					$(this).addClass("first");
-				}
-			});
-			$("#targetHolder .target.first").css("margin-left", edgeWidth + "%");
+			if ($(x_currentPageXML).children().length > 0) {
+				// create targets
+				var $targetHolder = $("#targetHolder"),
+						$firstTarget = $targetHolder.find(".target"),
+						labels = [];
 
-			$("#targetHolder .target")
-				.droppable({
-					accept:	"#dragDropHolder .label",
-					drop:	function(event, ui) {
-						timeline.dropLabel($(this), ui.draggable); // target, label
+				$(x_currentPageXML).children()
+						.each(function(i) {
+							var $thisTarget;
+							if (i != 0) {
+								$thisTarget = $firstTarget.clone().appendTo($targetHolder);
+							} else {
+								$thisTarget = $firstTarget;
+							}
+							$thisTarget.find(".targetTitle").html(this.getAttribute("name"));
+							$thisTarget.attr("title", targetTxt1 + " " + $thisTarget.find(".targetTitle").text());
+							labels.push({text:this.getAttribute("text"), correct:$thisTarget});
+							$thisTarget.data("id", i);
+						});
+
+				var $pageContents = $("#pageContents");
+				$pageContents.data({
+					"labels"		:labels,
+					"selectedLabel"	:""
+				});
+
+				// style targets
+				var numColumns = Math.min(4,$pageContents.data("labels").length) // max targets on row
+				spacerWidth = ((numColumns - 1) * 2) + (numColumns * 2), // 2% gap between targets & 1% left & 1% right padding inside targets
+						columnWidth = Math.floor((100 - spacerWidth) / numColumns),
+						edgeWidth = Math.floor((100 - spacerWidth - (columnWidth * numColumns)) / 2);
+
+				$("#targetHolder .target, #labelHolder")
+						.css({
+							width			:columnWidth + "%",
+							"margin-left"	:"2%"
+						});
+				$("#targetHolder .target").each(function(i) {
+					if (i % numColumns == 0) {
+						$(this).addClass("first");
 					}
-					})
-				.focusin(function(e) {
-					if ($(e.target).hasClass("target")) {
-						$(this).addClass("focus");
-						var $pageContents = $("#pageContents");
-						if (!$(this).hasClass("ui-draggable-disabled") && $pageContents.data("selectedLabel") != undefined && $pageContents.data("selectedLabel") != "") {
-							$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text());
-						}
-					}
-					})
-				.focusout(function() {
-					$(this).removeClass("focus");
-					if ($(this).data("currentLabel") != undefined && $(this).data("currentLabel") != "") {
-						if (!$(this).hasClass("ui-draggable-disabled")) {
-							const $temp = $(this).data("currentLabel").clone();
-							$temp.find(".sr-only").remove();
-							$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text() + ": " + $temp.text());
-						}
-					} else {
-						$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text());
-					}
-					})
-				.keypress(function(e) {
-					if ($(e.target).hasClass("target")) {
-						var charCode = e.charCode || e.keyCode;
-						if (charCode == 32) {
-							$(this).click();
-						}
-					}
-				})
-				.click(function() {
-					var $selectedLabel = $("#pageContents").data("selectedLabel");
-					if ($selectedLabel != undefined && $selectedLabel != "") {
-						timeline.dropLabel($(this), $selectedLabel); // target, label
-					}
-				})
-				.data("currentLabel", "");
-			
-			this.createLabels();
-			
-			if (x_currentPageXML.getAttribute("interactivity") == "Timeline") {
-				$targetHolder.find(".target").css("background-image", "url('" + x_templateLocation + "common_html5/arrow.png')");
+				});
+				$("#targetHolder .target.first").css("margin-left", edgeWidth + "%");
+
+				$("#targetHolder .target")
+						.droppable({
+							accept:	"#dragDropHolder .label",
+							drop:	function(event, ui) {
+								timeline.dropLabel($(this), ui.draggable); // target, label
+							}
+						})
+						.focusin(function(e) {
+							if ($(e.target).hasClass("target")) {
+								$(this).addClass("focus");
+								var $pageContents = $("#pageContents");
+								if (!$(this).hasClass("ui-draggable-disabled") && $pageContents.data("selectedLabel") != undefined && $pageContents.data("selectedLabel") != "") {
+									$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text());
+								}
+							}
+						})
+						.focusout(function() {
+							$(this).removeClass("focus");
+							if ($(this).data("currentLabel") != undefined && $(this).data("currentLabel") != "") {
+								if (!$(this).hasClass("ui-draggable-disabled")) {
+									const $temp = $(this).data("currentLabel").clone();
+									$temp.find(".sr-only").remove();
+									$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text() + ": " + $temp.text());
+								}
+							} else {
+								$(this).attr("title", targetTxt1 + " " + $(this).find(".targetTitle").text());
+							}
+						})
+						.keypress(function(e) {
+							if ($(e.target).hasClass("target")) {
+								var charCode = e.charCode || e.keyCode;
+								if (charCode == 32) {
+									$(this).click();
+								}
+							}
+						})
+						.click(function() {
+							var $selectedLabel = $("#pageContents").data("selectedLabel");
+							if ($selectedLabel != undefined && $selectedLabel != "") {
+								timeline.dropLabel($(this), $selectedLabel); // target, label
+							}
+						})
+						.data("currentLabel", "");
+
+				this.createLabels();
+
+				if (x_currentPageXML.getAttribute("interactivity") == "Timeline") {
+					$targetHolder.find(".target").css("background-image", "url('" + x_templateLocation + "common_html5/arrow.png')");
+				}
+
+				this.initTracking();
+
+			} else {
+				$("#labelHolder, #targetHolder, #feedback, #button").remove();
 			}
-			
-			this.initTracking();
+
 			this.sizeChanged();
 			x_pageLoaded();
 		}
 
 		// are there any targets that don't have labels on them?
 		this.checkComplete = function() {
-			let empty = false;
+			let notPlaced = 0;
 			$("#labelHolder .label").each(function() {
 				if($(this).data("currentTarget") == "")
-					empty = true;
+					notPlaced++;
 			});
-			return empty;
+			return notPlaced;
 		}
 		
 		this.finishTracking = function()
@@ -283,11 +310,9 @@
             	l_correct = 0,
             	l_total = 0;
 
-			$("#pageContents").data("tracked", true);
-
             $("#labelHolder .label").each(function() {
 				var $this = $(this);
-
+				l_total++;
         		var l_placeholder;
 				var tData = $this.data("currentTarget");
         		if(tData != "") {
@@ -304,30 +329,30 @@
         		var option = { source: l_draglabel, target: l_placeholder };
                 l_options.push(option);
         		l_answers.push(l_draglabel + "-->" + l_placeholder);
-        		l_feedbacks.push($("#feedback").text());
-        		if ($this.data("target").is(tData)) {
-					l_correct++;
-				}
-				l_total++;
-			});
-            var result =
-				{
-				    success: l_correct == l_total,
-					score: (l_correct * 100.0)/l_total
-				};
 
-            XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, l_feedbacks);
+				if ($this.data("target").is(tData) || (!judge && tData != "")) {
+					l_feedbacks.push("correct");
+					l_correct++;
+				} else {
+					l_feedbacks.push("incorrect");
+				}
+			});
+			const result = {
+				success: l_correct == l_total,
+				score: (l_correct * 100.0)/l_total,
+				judge: judge
+			};
+
+            XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, l_feedbacks, x_currentPageXML.getAttribute("trackinglabel"));
          	XTSetPageScore(x_currentPage, (l_correct * 100.0)/l_total);
 		}
 		
 		this.initTracking = function(){
-			let weighting = 1.0;
-            if (x_currentPageXML.getAttribute("trackingWeight") != undefined)
-            {
-                weighting = x_currentPageXML.getAttribute("trackingWeight");
-            }
-            
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+
+			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
+
+			XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+
             var correctOptions = [],
                 correctAnswers = [],
                 correctFeedbacks = [];

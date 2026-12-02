@@ -71,11 +71,11 @@ var x_languageData  = [],
 	],
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
 	// these arrays are used when the score is calculated based on the entire project rather than just viewed pages
-	x_judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "hotSpotQuestion", "mcq", "quiz", "textCorrection", "topXQ",
-		"interactiveTable", "interactiveText", "interactiveVideo", "grid", "textMatch", "timeline"],
+	x_judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "hotSpotQuestion", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+		"interactiveTable", "interactiveText", "interactiveVideo", "grid"],
 	x_opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight"],
 	x_scoredPages = []; // will contain info about all pages in project that will contribute to the score
-	// ** missing model types? documentation, mediaLesson, youtube, results (why have I put results in this list?)
+	// ** missing model types? documentation, mediaLesson, youTube, results (why have I put results in this list?)
 	// ** after I have gone through all of these & added trackingWeight & judge - look at the top of the html models for additional notes re. other things that need to be done
 
 // Determine whether offline mode or not
