@@ -18,7 +18,11 @@
  * limitations under the License.
  */
 
-	// ** a second attempt is never allowed in find (mark at end) mode
+/* TODO **
+  - single attempt only in find (mark at end) mode
+  - find (mark immediately) mode does not track results - perhaps there is no need for it to? - issues with feedback
+  - check conditions in the xwd as lots are showing when they are not relevant - particularly language strings which are confusing (check they are appropriate for marked & unmarked activities)
+   */
 
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
@@ -41,6 +45,8 @@
 			correctAnswers = [],
 			correctOptions = [],
 			findAllowSelectionOfAllWords = false;
+
+		let judge;
 
 		this.tickTxt = x_getLangInfo(x_languageData.find("tick")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("tick")[0], "title") : "Correct";
 		this.crossTxt = x_getLangInfo(x_languageData.find("cross")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("cross")[0], "title") : "Incorrect";
@@ -135,7 +141,6 @@
 					groupStyles += ".wrongOn" + i + "  {color:" + x_blackOrWhite(bgColour) + "; background-color:" + bgColour + "; " + "text-decoration: " + textDeco + ";" + "border-radius: 2px; padding-top: 5px}";
 
 					if (x_currentPageXML.getAttribute("highlight") == "true") {
-
 						$pageContents.addClass("line");
 						groupStyles += " .group" + i + " {border-bottom: 2px solid " + x_getColour(group.bgColour) + ";} ";
 					}
@@ -353,13 +358,8 @@
 					index++;
 				});
 
-				if (x_currentPageXML.getAttribute("interactivity") == "find2"){
-					// Track the page
-					this.weighting = 1.0;
-					if (x_currentPageXML.getAttribute("trackingWeight") != undefined){
-						this.weighting = x_currentPageXML.getAttribute("trackingWeight");
-					}
-          			XTSetPageType(x_currentPage, 'numeric', groupInfo.filter(gi => gi.name !== '#distractor#').length, this.weighting);
+				if (x_currentPageXML.getAttribute("interactivity") == "find2") {
+					this.startTracking();
 				}
 			}
 
@@ -645,11 +645,15 @@
 				$("#feedback").insertAfter($("#passage"));
 
 				//If the type is Find(Mark at End), add a button to let the user finish up
-				if (intType=="find2"){
+				if (intType == "find2" && count > 0) {
+					// set up submit answers button
+					// button label will be different if judged (check answers) vs. not judged (submit answers)
+					let btnLabel = x_currentPageXML.getAttribute("findCheckTxt") != undefined ? x_currentPageXML.getAttribute("findCheckTxt") : "Check";
+					btnLabel = !judge && x_currentPageXML.getAttribute("findCheckTxtNoJudge") != undefined && x_currentPageXML.getAttribute("findCheckTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("findCheckTxtNoJudge") : btnLabel;
+
 					$("<div id='buttonHolder'><button disabled id='markAtEnd'>Check</button></div>").insertBefore($("#feedback"));
-					var markAtEndLabel = x_currentPageXML.getAttribute("findCheckTxt") != undefined ? x_currentPageXML.getAttribute("findCheckTxt") : "Check";
 					$("#markAtEnd").button({
-						label:	markAtEndLabel,
+						label:	btnLabel,
 						disabled:	true
 					});
 				}
@@ -726,29 +730,35 @@
 							.removeAttr("role")
 							.find(".sr-only").remove();
 
-						for (var group = 0; group < groupInfo.length; group++){
-							$("#passage span").removeClass("wrongOn" + group);
+						for (var group = 0; group < groupInfo.length; group++) {
+							$("#passage span").removeClass("wrongOn" + group + " wrongGroup" + group);
 						}
 
-						// add correct highlights for this group
-						for (var i=0; i<$pageContents.data("found")[index].length; i++) {
-							$("#passage .group" + currentGroup + "[data-index=" + $pageContents.data("found")[index][i] + "]")
-								.addClass("on")
-								.attr("role", "mark");
-						}
+						if (!judge && intType == "find2") {
+							for (var i=0; i<$pageContents.data("found")[index].length; i++) {
+								$("#passage [data-index='" + $pageContents.data("found")[index][i] + "']")
+									.addClass("wrongGroup" + currentGroup + " wrongOn" + currentGroup)
+									.attr("role", "mark");
+							}
+						} else {
+							for (var i=0; i<$pageContents.data("found")[index].length; i++) {
+								$("#passage .group" + currentGroup + "[data-index=" + $pageContents.data("found")[index][i] + "]")
+									.addClass("on")
+									.attr("role", "mark");
+							}
 
-						for (var i=0; i<$pageContents.data("wrongFound")[index].length; i++) {
-							$(".wrongGroup"+  currentGroup + "[data-index=" + $pageContents.data("wrongFound")[index][i] + "]").addClass("wrongOn" + currentGroup);
+							for (var i=0; i<$pageContents.data("wrongFound")[index].length; i++) {
+								const $span = $("#passage [data-index='" + $pageContents.data("wrongFound")[index][i] + "']");
+								$span.addClass("wrongGroup" + currentGroup + " wrongOn" + currentGroup);
 
-							if (intType == "find" || $("#markAtEnd").is(":hidden")) {
-								// if answer is marked incorrect immediately, change sr-only text to reflect this
-								var incorrectAnswerTxt = (x_currentPageXML.getAttribute('incorrectAnswerTxt') != undefined ? x_currentPageXML.getAttribute('incorrectAnswerTxt') : "Incorrect Answer");
-								$(".wrongGroup"+  currentGroup + "[data-index=" + $pageContents.data("wrongFound")[index][i] + "]")
-									.attr("role", "mark")
-									.prepend("<span class='sr-only'>" + incorrectAnswerTxt + ": </span>");
-							} else {
-								// otherwise, just confirm it's selected
-								$(".wrongGroup"+  currentGroup + "[data-index=" + $pageContents.data("wrongFound")[index][i] + "]").attr("role", "mark");
+								if (intType == "find" || $("#markAtEnd").is(":hidden")) {
+									const incorrectAnswerTxt = (x_currentPageXML.getAttribute('incorrectAnswerTxt') != undefined ? x_currentPageXML.getAttribute('incorrectAnswerTxt') : "Incorrect Answer");
+									$span
+										.attr("role", "mark")
+										.prepend("<span class='sr-only'>" + incorrectAnswerTxt + ": </span>");
+								} else {
+									$span.attr("role", "mark");
+								}
 							}
 						}
 
@@ -797,11 +807,16 @@
 
 				// get all fixed strings used in quiz
 				var phrases = {},
-					langOptions = ["mcqText", "mcqQuesCount", "mcqCorrect", "mcqWrong", "mcqFeedback", "mcqMore", "mcqScore", "mcqBtnTxt", "mcqBtnTxt2", "mcqBtnTxt3"],
-					defaultText = ["What is highlighted in the text? Choose from the following options:", "Question {i} of {n}", "That's right.", "No, the correct answer is {i}.", "You have completed the quiz.", "More Information", "You scored {i} / {n}", "Check", "Next", "Restart"];
+					langOptions = ["mcqText", "mcqQuesCount", "mcqCorrect", "mcqWrong", "mcqFeedback", "mcqMore", "mcqScore", "mcqBtnTxt", "mcqBtnTxtNoJudge", "mcqBtnTxt2", "mcqBtnTxt3"],
+					defaultText = ["What is highlighted in the text? Choose from the following options:", "Question {i} of {n}", "That's right.", "No, the correct answer is {i}.", "You have completed the quiz.", "More Information", "You scored {i} / {n}", "Check", "Submit", "Next", "Restart"];
 
 				for (var i=0; i<langOptions.length; i++) {
-					phrases[langOptions[i]] = x_currentPageXML.getAttribute(langOptions[i]) != undefined ? x_currentPageXML.getAttribute(langOptions[i]) : defaultText[i];
+					if (langOptions[i] === "mcqBtnTxtNoJudge") {
+						// fallback to use the check label if submit is undefined (it is a new property)
+						phrases[langOptions[i]] = x_currentPageXML.getAttribute(langOptions[i]) != undefined && x_currentPageXML.getAttribute(langOptions[i]).trim() != "" ? x_currentPageXML.getAttribute(langOptions[i]) : phrases[langOptions[$.inArray("mcqBtnTxt", langOptions)]];
+					} else {
+						phrases[langOptions[i]] = x_currentPageXML.getAttribute(langOptions[i]) != undefined ? x_currentPageXML.getAttribute(langOptions[i]) : defaultText[i];
+					}
 				}
 				$pageContents.data("phrases", phrases);
 
@@ -835,17 +850,21 @@
 							l_answer = [],
 							l_feedback = [];
 
+						const $thisBtn = $(this);
+
 						$(".x_popupDialog").parent().detach();
 
-						if ($(this).data("state") == 0) { // check
+						function checkAnswer() {
 							var correctGroup = x_currentPageXML.getAttribute("mcqType") == "all" ? $pageContents.data("mcqAnswers")[$pageContents.data("mcqCurrentQ")] : subGroups[$pageContents.data("mcqAnswers")[$pageContents.data("mcqCurrentQ")]].ref;
 							l_answer.push($pageContents.data("mcqAnswerOptions")[$("#optionHolder input:checked").val()]['text']);
 							l_feedback.push($("#fb").text().trim());
 
 							$("#optionHolder input").prop('disabled', true);
 
-							if (correctGroup == $("#optionHolder input:checked").val()) {
-								$("#fb").html('<p class="fb">' + $pageContents.data("phrases").mcqCorrect + '</p>');
+							if (correctGroup == $("#optionHolder input:checked").val() || !judge) {
+								if (judge) {
+									$("#fb").html('<p class="fb">' + $pageContents.data("phrases").mcqCorrect + '</p>');
+								}
 								$pageContents.data("mcqScore", $pageContents.data("mcqScore")+1);
 								correct = true;
 							} else {
@@ -859,51 +878,71 @@
 								result: correct
 							});
 
-							if ($("<div/>").html(groupInfo[correctGroup].text).text().trim() != "") {
-								$("#more").show();
-							} else {
-								$("#more").hide();
-							}
-
 							var result = {
 								success: correct,
-								score: correct ? 100.0 : 0.0
+								score: correct ? 100.0 : 0.0,
+								judge: judge
 							};
+
 							XTExitInteraction(x_currentPage, $pageContents.data("mcqCurrentQ"), result, l_options, l_answer, l_feedback, x_currentPageXML.getAttribute("trackinglabel"));
+							const numQs = $pageContents.data("mcqAnswers").length;
+							const lastQuestion = $pageContents.data("mcqCurrentQ") + 1 == numQs;
+							XTSetPageScore(x_currentPage, numQs === 0 ? 0 : $pageContents.data("mcqScore") * 100 / numQs, lastQuestion);
 
-							$(this)
-								.button({"label":$pageContents.data("phrases").mcqBtnTxt2})
-								.data("state", 1);
+							// if judge is off, you continue immediately to the next question when answer is submitted - no feedback step
+							if (judge) {
+								if ($("<div/>").html(groupInfo[correctGroup].text).text().trim() != "" && judge) {
+									$("#more").show();
+								} else {
+									$("#more").hide();
+								}
 
-						} else if ($(this).data("state") == 1) { // next
+								$thisBtn
+									.button({"label":$pageContents.data("phrases").mcqBtnTxt2})
+									.data("state", 1);
+							} else {
+								nextQuestion();
+							}
+						}
+
+						function nextQuestion() {
 							if ($pageContents.data("mcqCurrentQ") + 1 == $pageContents.data("mcqAnswers").length) {
 								$("#passage .group")
-									.removeClass("on")
-									.removeAttr("role");
+										.removeClass("on")
+										.removeAttr("role");
 
 								$("#qText").hide();
 								$("#optionHolder").hide();
 
-								$("#fb").html('<p>' + $pageContents.data("phrases").mcqScore.replace("{i}", $pageContents.data("mcqScore")).replace("{n}", $pageContents.data("mcqAnswers").length) + '</p>' + (x_currentPageXML.getAttribute("mcqFB") != "" && x_currentPageXML.getAttribute("mcqFB") != undefined ? x_currentPageXML.getAttribute("mcqFB") : ""));
-								$("#more").hide();
+								$("#qNum").html($pageContents.data("phrases").mcqFeedback); // you have completed the quiz text
 
-								$("#qNum").html($pageContents.data("phrases").mcqFeedback);
+								if (judge) {
+									$("#fb").html('<p>' + $pageContents.data("phrases").mcqScore.replace("{i}", $pageContents.data("mcqScore")).replace("{n}", $pageContents.data("mcqAnswers").length) + '</p>');
+									$("#more").hide();
+								} else {
+									$("#fb").html("");
+								}
+								$("#fb").append(x_currentPageXML.getAttribute("mcqFB") != "" && x_currentPageXML.getAttribute("mcqFB") != undefined ? x_currentPageXML.getAttribute("mcqFB") : "");
 
 								if (!x_multipleAttemptsAllowed()) {
-									$(this)
-										.button("disable").hide()
-										.data("state", 2);
+									$thisBtn
+											.button("disable").hide()
+											.data("state", 2);
 								} else {
-									$(this)
-										.button({"label": $pageContents.data("phrases").mcqBtnTxt3})
-										.data("state", 2);
+									$thisBtn
+											.button({"label": $pageContents.data("phrases").mcqBtnTxt3})
+											.data("state", 2);
 								}
-
-								interactiveText.finishTracking();
 
 							} else {
 								interactiveText.createQ();
 							}
+						}
+
+						if ($thisBtn.data("state") == 0) { // check
+							checkAnswer();
+						} else if ($thisBtn.data("state") == 1) { // next
+							nextQuestion();
 						} else if (x_multipleAttemptsAllowed()) { // restart
 							interactiveText.createQuiz();
 						}
@@ -994,12 +1033,13 @@
 						.find(".sr-only").remove();
 					var arr = $pageContents.data("found")[currentGroup];
 					arr.splice(arr.indexOf($this.data("index")), 1);
+
 				} else if ($this.hasClass("wrongOn" + currentGroup)){
 					$this
-						.removeClass("wrongOn" + currentGroup + " wrongGroup" + currentGroup)
-						.removeAttr("role")
-						.find(".sr-only").remove();
-					var arr = $pageContents.data("wrongFound")[currentGroup];
+							.removeClass("wrongOn" + currentGroup + " wrongGroup" + currentGroup)
+							.removeAttr("role")
+							.find(".sr-only").remove();
+					const arr = (!judge && intType == "find2") ? $pageContents.data("found")[currentGroup] : $pageContents.data("wrongFound")[currentGroup];
 					arr.splice(arr.indexOf($this.data("index")), 1);
 				}
 				// if the clicked word is a "wrongWord" count it as wrong.
@@ -1011,7 +1051,7 @@
 					var wrong = true;
 					if (!checkComplete(intType, currentGroup)){
 						for (var i=0; i<clicked.length; i++) {
-							if ($(clicked[i]).hasClass("group" + currentGroup)) {
+							if ($(clicked[i]).hasClass("group" + currentGroup) && (judge || intType != "find2")) {
 								wrong = false;
 
 								if(!$(clicked[i]).hasClass('on')){
@@ -1120,8 +1160,7 @@
 			var l_options = [];
 			var l_answers = [];
 			for (var group = 0; group < correctFound.length; group++){
-				if (groupInfo[group].name == "#distractor#")
-				{
+				if (groupInfo[group].name == "#distractor#" || groupInfo[group].numSubGroups == 0) {
 					continue;
 				}
 				l_options[group] = [];
@@ -1145,46 +1184,68 @@
 					l_answers[group].push($temp.text() + "<br>");
 				}
 
-				var percentageCorrect = 0;
-				if (correctOptions[group].length != 0)
-					percentageCorrect = correctFound[group].length / correctOptions[group].length * 100;
+				const expected = correctOptions[group] != undefined ? correctOptions[group].length : 0;
+				const groupCorrect = !judge ? correctFound[group].length > 0 : (expected != 0 && correctFound[group].length == expected && incorrectFound[group].length == 0);
+				if (groupCorrect) {
+					endScore++;
+				}
 
-				endScore += (correctFound[group].length == correctOptions[group].length ? 1 : 0);
-
-				for (var i = 0; i < incorrectFound[group].length; i++){
-					var span = $('*[data-index=' + incorrectFound[group][i]+ ']')
-					const $temp = span.clone();
-					$temp
-						.removeAttr("role")
-						.find(".sr-only").remove();
-					wrongOption =
-						{
+				const enterOptions = (correctOptions[group] || []).slice();
+				if (judge) {
+					for (var i=0; i<incorrectFound[group].length; i++){
+						var span = $('*[data-index=' + incorrectFound[group][i]+ ']');
+						const $temp = span.clone();
+						$temp
+							.removeAttr("role")
+							.find(".sr-only").remove();
+						const wrongOption = {
 							id: span.attr("data-index"),
 							answer: $temp.text(),
 							result: false
-						}
-					l_options[group].push(wrongOption);
-					correctOptions[group].push(wrongOption);
-					l_answers[group].push($temp.text() + "<br>");
+						};
+						l_options[group].push(wrongOption);
+						enterOptions.push(wrongOption);
+						l_answers[group].push($temp.text() + "<br>");
+					}
 				}
 
-				var correct = percentageCorrect == 100;
 				var result = {
-								success: correct,
-								score: (correct ? 100 : 0)
-							};
-				XTEnterInteraction(x_currentPage, group, 'multiplechoice', groupName, correctOptions[group], correctAnswers[group], [], x_currentPageXML.getAttribute("grouping"));
+					success: groupCorrect,
+					score: groupCorrect ? 100 : 0,
+					judge: judge
+				};
+
+				XTEnterInteraction(x_currentPage, group, 'multiplechoice', groupName, enterOptions, correctAnswers[group], [], x_currentPageXML.getAttribute("grouping"));
 				XTExitInteraction(x_currentPage, group, result, l_options[group], l_answers[group], []);
 			}
-			showAnswers(l_answers, l_options);
+
+			const $feedback = $("#feedback");
+
+			$feedback.empty();
+			$feedback.append(x_currentPageXML.getAttribute("mcqFB") != undefined && x_currentPageXML.getAttribute("mcqFB").trim() !== "" ? x_currentPageXML.getAttribute("mcqFB") : "");
+
+			if (judge) {
+				showAnswers(l_answers, l_options);
+				const feedbackTxt = (x_currentPageXML.getAttribute('feedbackTxt') != undefined ? x_currentPageXML.getAttribute('feedbackTxt') : "Feedback");
+				$feedback.prepend("<h3>" + feedbackTxt + "</h3>");
+			}
+
+			if (!judge) {
+				$feedback.prepend('<p>' + (x_currentPageXML.getAttribute("findFeedback") != undefined ? x_currentPageXML.getAttribute("findFeedback") : "You have completed this activity.") + '</p>');
+			}
+
+			if ($feedback.html() !== "") {
+				$feedback.show();
+			}
+
 			var total = 0;
 			for (var group = 0; group < correctFound.length; group++) {
-				if (groupInfo[group].name == "#distractor#") {
+				if (groupInfo[group].name == "#distractor#" || groupInfo[group].numSubGroups == 0) {
 					continue;
 				}
 				total++;
 			}
-			var score = endScore / total * 100;
+			var score = total === 0 ? 0 : endScore / total * 100;
 			XTSetPageScore(x_currentPage, score);
 			$("#passageHolder").addClass("disabled");
 			$("#passageHolder .group").removeAttr("tabindex");
@@ -1204,11 +1265,19 @@
 					$(target)
 						.attr("role", "mark")
 						.prepend("<span class='sr-only'>" + incorrectAnswerTxt + ": </span>");
+
+					$pageContents.data("wrongFound")[currentGroup].push($(target).data("index"))
 				} else {
 					// otherwise, just confirm it's selected
 					$(target).attr("role", "mark");
+
+					if (judge) {
+						$pageContents.data("wrongFound")[currentGroup].push($(target).data("index"))
+					} else {
+						// not being judged so everything is classed as correct
+						$pageContents.data("found")[currentGroup].push($(target).data("index"));
+					}
 				}
-				$pageContents.data("wrongFound")[currentGroup].push($(target).data("index"))
 			}
 		};
 
@@ -1227,16 +1296,14 @@
 
 		// Show the answers in the find2 interaction, in feedback and colors wrong and right answers
 		function showAnswers(l_answers, l_options){
-			var feedbackTxt = (x_currentPageXML.getAttribute('feedbackTxt') != undefined ? x_currentPageXML.getAttribute('feedbackTxt') : "Feedback");
 			var groupTxt = (x_currentPageXML.getAttribute('groupTxt') != undefined ? x_currentPageXML.getAttribute('groupTxt') : "Group");
 			var yourAnswerTxt = (x_currentPageXML.getAttribute('yourAnswerTxt') != undefined ? x_currentPageXML.getAttribute('yourAnswerTxt') : "Your Answer");
 			var correctAnswerTxt = (x_currentPageXML.getAttribute('correctAnswerTxt') != undefined ? x_currentPageXML.getAttribute('correctAnswerTxt') : "Correct Answer");
 			var incorrectAnswerTxt = (x_currentPageXML.getAttribute('incorrectAnswerTxt') != undefined ? x_currentPageXML.getAttribute('incorrectAnswerTxt') : "Incorrect Answer");
-			var text = "<h3>" + feedbackTxt + "</h3><table class='full header shaded'> <thead><tr> <th>" + groupTxt + "</th><th>" + yourAnswerTxt + "</th><th>" + correctAnswerTxt + "</th></tr></thead><tbody>";
+			var text = "<table class='full header shaded'> <thead><tr> <th>" + groupTxt + "</th><th>" + yourAnswerTxt + "</th><th>" + correctAnswerTxt + "</th></tr></thead><tbody>";
 
 			for (var group = 0; group < correctAnswers.length; group++){
-				if (groupInfo[group].name == "#distractor#")
-				{
+				if (groupInfo[group].name == "#distractor#" || groupInfo[group].numSubGroups == 0 || l_answers[group] == undefined) {
 					continue;
 				}
 				text +=("<tr>");
@@ -1263,7 +1330,7 @@
 			}
 			text +=("</tbody></table>");
 
-			$("#feedback").empty().append(text).show();
+			$("#feedback").append(text);
 
 			// Add cross-through style for wrong answers
 			var linethrough = ".wrongWord .wordOn";
@@ -1284,16 +1351,21 @@
 		    var correct = true;
 		    for (var i =0; i < incorrect.length; i++) {
 		        if (incorrect[i].length !== 0) {
-		            correct =false;
+		            correct = false;
 				}
 			}
 
-            if(correct) {
+            if (correct) {
 				$("#passageHolder").addClass("disabled");
+
 				$("#feedback").html('<p>' + (x_currentPageXML.getAttribute("findFeedback") != undefined ? x_currentPageXML.getAttribute("findFeedback") : "You have completed this activity.") + '</p>');
+				$("#feedback").append(x_currentPageXML.getAttribute("mcqFB") != undefined && x_currentPageXML.getAttribute("mcqFB").trim() !== "" ? x_currentPageXML.getAttribute("mcqFB") : "");
+
 				$("#feedbackTxt").html("<span id='finalResult' class='fa fa-fw fa-x-tick'/>");
                 $("#feedbackTxt").append((x_currentPageXML.getAttribute("passedFindTxt") != undefined ? x_currentPageXML.getAttribute("passedFindTxt") : "All selections are correct"));
+
 				$("#passage .group").removeAttr("tabindex");
+
             } else {
 				$("#feedbackTxt").html("<span id='finalResult' class='fa fa-fw fa-x-cross'/>");
                 $("#feedbackTxt").append((x_currentPageXML.getAttribute("failedFindTxt") != undefined ? x_currentPageXML.getAttribute("failedFindTxt") : "You still have incorrect selections"));
@@ -1334,9 +1406,13 @@
 			}
 			$pageContents.data("mcqAnswers", $pageContents.data("mcqAnswers"));
 
-			// start tracking
-			this.startTracking();
-			this.createQ();
+			if ($pageContents.data("mcqAnswers").length > 0) {
+				this.startTracking();
+				this.createQ();
+			} else {
+				// no questions can be generated
+				$("#questionHolder, #passageHolder").hide();
+			}
 		};
 
 		// only used in mcq interaction - creates new question
@@ -1350,8 +1426,9 @@
 				.removeAttr("role");
 
 			$("#qNum").html($pageContents.data("phrases").mcqQuesCount.replace("{i}", ($pageContents.data("mcqCurrentQ") + 1)).replace("{n}", $pageContents.data("mcqAnswers").length));
+
 			$("#quizBtn")
-				.button({"label":$pageContents.data("phrases").mcqBtnTxt})
+				.button({"label": judge ? $pageContents.data("phrases").mcqBtnTxt : $pageContents.data("phrases").mcqBtnTxtNoJudge })
 				.data("state", 0)
 				.button("disable");
 
@@ -1444,27 +1521,21 @@
 		};
 
 		this.startTracking = function() {
-			var numQs = x_currentPageXML.getAttribute("mcqNumQs") == undefined || x_currentPageXML.getAttribute("mcqNumQs") == "*" ? $pageContents.data("mcqAnswers").length : isNaN(x_currentPageXML.getAttribute("mcqNumQs")) ? $pageContents.data("mcqAnswers").length : Number(x_currentPageXML.getAttribute("mcqNumQs")),
-				weighting = (x_currentPageXML.getAttribute("trackingWeight") != undefined) ? x_currentPageXML.getAttribute("trackingWeight") : 1.0;
-			XTSetPageType(x_currentPage, 'numeric', numQs, weighting);
-		};
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 
-		this.finishTracking = function() {
-			// if this is a find2 interaction
-			if (x_currentPageXML.getAttribute("interactivity") == "find2")
-				{
-					interactiveText.endFindInteraction();
-					$("#passageHolder").addClass("disabled");
-					return;
+			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
+			if (x_currentPageXML.getAttribute("interactivity") == "find2") {
+				// find (mark at end) interactivity type
+				const nr = groupInfo.filter(function (gi) {
+					return gi.numSubGroups > 0 && gi.name !== "#distractor#";
+				}).length;
+				if (nr > 0) {
+					XTSetPageType(x_currentPage, 'numeric', nr, weighting);
 				}
-
-			//used for mcq:
-			var numQs = x_currentPageXML.getAttribute("mcqNumQs") == undefined || x_currentPageXML.getAttribute("mcqNumQs") == "*" ? $pageContents.data("mcqAnswers").length : isNaN(x_currentPageXML.getAttribute("mcqNumQs")) ? $pageContents.data("mcqAnswers").length : Number(x_currentPageXML.getAttribute("mcqNumQs"));
-
-			if (numQs === 0) {
-				XTSetPageScore(x_currentPage, $pageContents.data("mcqScore"));
 			} else {
-				XTSetPageScore(x_currentPage, $pageContents.data("mcqScore") * 100 / numQs);
+				// mcq interactivity type
+				XTSetPageType(x_currentPage, 'numeric', $pageContents.data("mcqAnswers").length, weighting);
 			}
 		};
 	};

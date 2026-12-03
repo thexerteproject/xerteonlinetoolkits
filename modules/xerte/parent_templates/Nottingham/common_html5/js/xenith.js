@@ -71,11 +71,11 @@ var x_languageData  = [],
 	],
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
 	// these arrays are used when the score is calculated based on the entire project rather than just viewed pages
-	x_judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "hotSpotQuestion", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
-		"interactiveTable", "interactiveText", "interactiveVideo", "grid"],
+	x_judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "hotSpotQuestion", "interactiveText", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+		"interactiveTable", "interactiveVideo", "grid"],
 	x_opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight"],
 	x_scoredPages = []; // will contain info about all pages in project that will contribute to the score
-	// ** missing model types? documentation, mediaLesson, youTube, results (why have I put results in this list?)
+	// ** missing model types? 360 image, decision tree, documentation, inventory, mediaLesson, games (crossword, hangman, memory, wordsearch), youTube, results (why have I put youtube & results in this list?)
 	// ** after I have gone through all of these & added trackingWeight & judge - look at the top of the html models for additional notes re. other things that need to be done
 
 // Determine whether offline mode or not
@@ -693,11 +693,17 @@ x_projectDataLoaded = function(xmlData) {
 									}
 
 								} else if (x_pages[i].nodeName === "gapFill") {
-									if (x_pages[i].getAttribute("interactivity") === "Drop Down Menu") {
+									if (x_pages[i].getAttribute("interactivity") === "Drop Down Menu") { // ** & drag drop too?
 										// ** these are always judged so shouldn't pay attention to the judge property
 										// ** rather than exclude these here, maybe change so they do have an opinion version
 									}
 
+								} else if (x_pages[i].nodeName === "interactiveText") {
+									// some interaction types do not make sense to contribute to the score - always skip these
+									const judgedInts = [/*"find", */"find2", "mcq"]; // ** find (mark immediately) mode currently has no score but may in future
+									if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
+										continue;
+									}
 								}
 
 								pageJudge = judgeOverride !== undefined ? judgeOverride : x_checkIfJudged(x_pages[i].getAttribute(judgeProperty), judgeDefault);

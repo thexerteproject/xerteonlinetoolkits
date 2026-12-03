@@ -1,7 +1,12 @@
 <wizard menus="Interactivity">
   <pageWizard remove="true" duplicate="false">
     <newNodes>
-      <interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" panelWidth="medium" exploreTxt="Explore the text. Click on the various parts to learn more." showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous" findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Can you find all of the examples?" findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" feedbackTxt="Feedback" groupTxt="Group"  yourAnswerTxt="Your Answer" correctAnswerTxt="Correct Answer" incorrectAnswerTxt="Incorrect Answer" passedQuestionTxt="You passed the question" failedQuestionTxt="Not all answers are correct" passedFindTxt="All selections are correct" failedFindTxt="You still have incorrect selections" mcqText="What is highlighted in the text? Choose from the following options:" mcqQuesCount="Question {i} of {n}" mcqCorrect="That's right." mcqWrong="No, the correct answer is {i}." mcqFeedback="You have completed the quiz." mcqMore="More Information" mcqScore="You scored {i} / {n}" mcqBtnTxt="Check" mcqBtnTxt2="Next" mcqBtnTxt3="Restart" delimiterErrorMsg="Error: The delimiters {n} and {m} are not allowed." delimiterErrorMsg2="Error: The delimiter {n} is not allowed."/>]]></interactiveText>
+      <interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="true" panelWidth="medium"
+      exploreTxt="Explore the text. Click on the various parts to learn more."
+      showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous"
+      findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Can you find all of the examples?" findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" findCheckTxtNoJudge="Submit"
+      feedbackTxt="Feedback" groupTxt="Group"  yourAnswerTxt="Your Answer" correctAnswerTxt="Correct Answer" incorrectAnswerTxt="Incorrect Answer" passedQuestionTxt="You passed the question" failedQuestionTxt="Not all answers are correct" passedFindTxt="All selections are correct" failedFindTxt="You still have incorrect selections"
+      mcqText="What is highlighted in the text? Choose from the following options:" mcqQuesCount="Question {i} of {n}" mcqCorrect="That's right." mcqWrong="No, the correct answer is {i}." mcqFeedback="You have completed the quiz." mcqMore="More Information" mcqScore="You scored {i} / {n}" mcqBtnTxt="Check" mcqBtnTxtNoJudge="Submit" mcqBtnTxt2="Next" mcqBtnTxt3="Restart" delimiterErrorMsg="Error: The delimiters {n} and {m} are not allowed." delimiterErrorMsg2="Error: The delimiter {n} is not allowed."/>]]></interactiveText>
     </newNodes>
   </pageWizard>
 
@@ -13,10 +18,13 @@
     <interactivity label="Interactivity" options="Explore,Show Me (By Name),Show Me (In Order),Find,Find (Mark at end),MCQ" type="ComboBox" data="explore,show,show2,find,find2,mcq" conditionTrigger="true"/>
     <findShowNum label="Restrict Number of Selections" type="CheckBox" defaultValue="true" mandatory="true" condition="interactivity=='find2'" tooltip="When checked, the correct number of selections must be made for each group before answers can be checked"/>
 	<highlight label="Underline Text" type="CheckBox"/>
+	<mcqFB label="Feedback" type="TextArea" height="150" mandatory="true" defaultValue="" placeholder="Enter feedback text here" condition="interactivity=='mcq'||interactivity=='find'||interactivity=='find2'"/>
 	<panelWidth label="Panel Width" options="Small,Medium,Large,Full" type="ComboBox" data="small,medium,large,full"/>
 
-	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-	<trackingWeight label="Tracking Score Weight" optional="true" type="textInput" width="120" defaultValue="1.0" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
+	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+
+	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(interactivity=='find2'||interactivity=='mcq')&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
+	<judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
     <findOptions type="group" label="Distractors" optional="true" condition="interactivity=='find'||interactivity=='find2'">
         <findAllowSelectionOfAllWords label="Automatic distractors" condition="interactivity=='find'||interactivity=='find2'" tooltip="Allow the selection of all the individual words, not only delimited ones" type="CheckBox" defaultValue="false" optional="true" />
@@ -25,7 +33,6 @@
     </findOptions>
 	<mcqOptions type="group" label="MCQ Options" optional="true" condition="interactivity=='mcq'">
 		<mcqType label="Question Type" options="Highlight One From Group,Highlight Whole Group" type="ComboBox" data="one,all" defaultValue="one" condition="interactivity=='mcq'" optional="true"/>
-		<mcqFB label="Feedback" type="TextArea" height="150" placeholder="Enter feedback text here" condition="interactivity=='mcq'" optional="true"/>
 		<mcqNumQs label="Number of Questions (*=All)" type="TextInput" defaultValue="*" condition="interactivity=='mcq'" optional="true"/>
 		<mcqNumAs label="Number of Answer Options (*=All)" type="TextInput" defaultValue="*" condition="interactivity=='mcq'" optional="true"/>
 		<mcqMoreInfo label="More Information Link" tooltip="Include a 'more information' icon link alongside the feedback to display the group description" type="CheckBox" defaultValue="true" mandatory="true" condition="interactivity=='mcq'" optional="true"/>
@@ -67,7 +74,8 @@
 	<find2Feedback label="Find (Mark at end) Feedback" type="TextInput" wysiwyg="true" language="true"/>
     <findTxt2 label="You have found {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
     <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
-	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true"/>
+	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)"/>
+	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
 	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true"/>
 	<mcqQuesCount label="Question {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
 	<mcqCorrect label="MCQ Correct" type="TextInput" wysiwyg="true" language="true"/>
@@ -75,7 +83,8 @@
 	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true"/>
 	<mcqMore label="MCQ More Information" type="TextInput" language="true"/>
 	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true"/>
+	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)"/>
+	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
 	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true"/>
 	<mcqBtnTxt3 label="MCQ Restart Button" type="TextInput" wysiwyg="true" language="true"/>
 	<feedbackTxt label="Feedback" type="TextInput" wysiwyg="true" language="true"/>
