@@ -662,18 +662,22 @@ x_projectDataLoaded = function(xmlData) {
 									judgeProperty = "showCorrectness";
 									judgeDefault = false;
 
-								} else if (x_pages[i].nodeName === "mcq" || x_pages[i].nodeName === "hotSpotQuestion") {
+								} else if (x_pages[i].nodeName === "mcq" || x_pages[i].nodeName === "hotSpotQuestion" || x_pages[i].nodeName === "quiz") {
 									// these pages can also not be judged if none of the answer options are set as correct
 									// this should take precedence over judge property
-									// ** are there any other pages that need this applying to them?
 
 									let correctProperty = "correct";
 									if (x_pages[i].nodeName === "hotSpotQuestion") {
 										correctProperty = "truth";
 									}
 
+									let options = $(x_pages[i]).children();
+									if (x_pages[i].nodeName === "quiz") {
+										options = $(x_pages[i]).children().children();
+									}
+
 									let hasCorrectOption = false;
-									$(x_pages[i]).children().each(function () {
+									options.each(function () {
 										if (this.getAttribute(correctProperty) === "true") {
 											hasCorrectOption = true;
 											return false;
@@ -689,10 +693,10 @@ x_projectDataLoaded = function(xmlData) {
 									}
 
 								} else if (x_pages[i].nodeName === "gapFill") {
-									// ** judge only applies in some modes
-
-								} else if (x_pages[i].nodeName === "quiz") {
-									// ** turn judge off if none of the questions have a true answer? need to add to model file too
+									if (x_pages[i].getAttribute("interactivity") === "Drop Down Menu") {
+										// ** these are always judged so shouldn't pay attention to the judge property
+										// ** rather than exclude these here, maybe change so they do have an opinion version
+									}
 
 								}
 

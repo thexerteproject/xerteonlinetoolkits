@@ -339,7 +339,7 @@
 		}
 
 		this.isCorrect = function(currentQuestion) {
-			const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			const judge = this.checkIfJudged();
 			let judgeOverride = judge;
 
 			var selected = $("#optionHolder input:checked"),
@@ -411,7 +411,7 @@
 
         this.showFeedBackandTrackResults = function() {
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			let judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			let judge = this.checkIfJudged();
 
 			var currentQuestion = $(x_currentPageXML).children()[quiz.questions[quiz.currentQ]];
 
@@ -619,7 +619,7 @@
                     myScore++;
                 }
             }
-            if (x_checkIfJudged(x_currentPageXML.getAttribute("judge"))) {
+            if (this.checkIfJudged()) {
 				if (x_currentPageXML.getAttribute("scorePos") == "Above") {
 					fbTxt = "<p>" + $pageContents.data("scoreText").replace("{i}", myScore).replace("{n}", quiz.questions.length) + "</p>" + fbTxt;
 				} else {
@@ -824,7 +824,24 @@
 			} else {
 				$audio.hide();
 			}
-		}		
+		}
+
+		this.checkIfJudged = function() {
+			// if no questions have correct answer option, override the judge optional property and turn judge off
+			let hasCorrectOption = false;
+			$(x_currentPageXML).children().children().each(function() {
+				if (this.getAttribute("correct") === "true") {
+					hasCorrectOption = true;
+					return false;
+				}
+			});
+
+			if (!hasCorrectOption) {
+				return false;
+			} else {
+				return x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			}
+		}
 	}
 
 	quiz.init();
