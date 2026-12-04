@@ -2,6 +2,7 @@
 	
 	#gridHolder {
 		margin: 10px;
+		position: relative;
 	}
 	
 	#gridHolder.x_floatLeft {
@@ -14,11 +15,14 @@
 	
 	#grid, #gridBorders {
 		position:	absolute;
+		top:		0;
+		left:		0;
 	}
 	
 	#grid .listHolder {
 		float:	left;
 		clear:	both;
+		position:	relative;
 	}
 	
 	#grid ul {
@@ -28,6 +32,14 @@
 	
 	#grid ul.preview {
 		position:	absolute;
+		top:		0;
+		right:		0;
+		bottom:		0;
+		left:		0;
+		width:		auto;
+		height:		auto;
+		margin:		0;
+		padding:	0;
 	}
 	
 	#grid .listHolder.constrainC {
@@ -43,6 +55,9 @@
 		list-style-type:	none;
 		background-image:	none;
 		cursor:	pointer;
+		overflow-wrap:	normal;
+		word-wrap:	normal;
+		word-break:	normal;
 	}
 	
 	#grid ul li.ui-draggable-disabled {
@@ -51,7 +66,7 @@
 	
 	#grid .listHolder.constrainC li {
 		float:	none;
-		margin-bottom:	10px;
+		margin-bottom:	5px;
 	}
 	
 	#grid ul li.static {
@@ -88,18 +103,21 @@
 		border:	2px solid green;
 	}
 
-	#grid table	{
-		height: 100%;
-		width: 100%;
-	}
-
-	#grid td {
-		vertical-align: middle !important;
-		text-align: center;
-	}
-
-	#gridBorders {
+	#gridHolder #gridBorders {
 		background-color:	white;
+		table-layout:	fixed;
+		border-collapse:	collapse;
+		border-spacing:	0;
+	}
+
+	/* overlay cells: ignore page table padding so borders line up with labels */
+	#x_pageDiv #gridHolder #gridBorders td {
+		padding:	0;
+		margin:		0;
+		line-height:	0;
+		font-size:	0;
+		vertical-align:	top;
+		box-sizing:	border-box;
 	}
 	
 	table.header tr:first-child {
@@ -119,22 +137,25 @@
 		margin:	10px;
 	}
 
-	#btnHolder.x_floatRight {
-		margin:	0px 0px 10px 10px;
-	}
-	
-	/*#pageContents > #btnHolder {
-		float:	right;
-	}*/
-	
 	#feedback {
 		margin-top:	10px;
 	}
 
 	#content{
 		display: flex;
+		width: 100%;
+		min-width: 0;
+		align-items: flex-start;
+		box-sizing: border-box;
 	}
 
+	#content #otherContent {
+		min-width: 0;
+		box-sizing: border-box;
+	}
 
+	#content #gridHolder {
+		flex: 0 0 auto;
+		min-width: 0;
+	}
 
-	
