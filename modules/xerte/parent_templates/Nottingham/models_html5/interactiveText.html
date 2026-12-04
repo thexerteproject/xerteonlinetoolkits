@@ -20,8 +20,7 @@
 
 /* TODO **
   - single attempt only in find (mark at end) mode
-  - find (mark immediately) mode does not track results - perhaps there is no need for it to? - issues with feedback
-  - check conditions in the xwd as lots are showing when they are not relevant - particularly language strings which are confusing (check they are appropriate for marked & unmarked activities)
+  - find (mark immediately) mode does not track results - perhaps there is no need for it to? - issues with feedback?
    */
 
 	// pageChanged & sizeChanged functions are needed in every model file
@@ -140,7 +139,7 @@
 
 					groupStyles += ".wrongOn" + i + "  {color:" + x_blackOrWhite(bgColour) + "; background-color:" + bgColour + "; " + "text-decoration: " + textDeco + ";" + "border-radius: 2px; padding-top: 5px}";
 
-					if (x_currentPageXML.getAttribute("highlight") == "true") {
+					if (x_currentPageXML.getAttribute("highlight") == "true" && (x_currentPageXML.getAttribute("interactivity") == "explore" || x_currentPageXML.getAttribute("interactivity") == "show" || x_currentPageXML.getAttribute("interactivity") == "show2")) {
 						$pageContents.addClass("line");
 						groupStyles += " .group" + i + " {border-bottom: 2px solid " + x_getColour(group.bgColour) + ";} ";
 					}
@@ -665,7 +664,11 @@
 
 					currentGroup = $("#btnHolder .listItem").data("index");
 					$("#btnHolder .listItem").remove();
-					$instructions.html('<p>' + (x_currentPageXML.getAttribute("findTxt3") != undefined ? x_currentPageXML.getAttribute("findTxt3") : "Can you find all of the examples?") + '</p>');
+					let instructionTxt = x_currentPageXML.getAttribute("findTxt3") != undefined ? x_currentPageXML.getAttribute("findTxt3") : "Click the text to make selections.";
+					if (!judge && intType == "find2") {
+						instructionTxt = x_currentPageXML.getAttribute("findTxt3NoJudge") != undefined && x_currentPageXML.getAttribute("findTxt3NoJudge") !== "" ? x_currentPageXML.getAttribute("findTxt3NoJudge") : instructionTxt;
+					}
+					$instructions.html('<p>' + instructionTxt + '</p>');
 
 					$groupInfo
 						.hide()
@@ -686,7 +689,11 @@
 							.show();
 					}
 				} else {
-					$instructions.html('<p>' + (x_currentPageXML.getAttribute("findTxt") != undefined ? x_currentPageXML.getAttribute("findTxt") : "Click a group to begin, then click the text to find all examples.") + '</p>');
+					let instructionTxt = x_currentPageXML.getAttribute("findTxt") != undefined ? x_currentPageXML.getAttribute("findTxt") : "Click a group to begin, then click the text to find all examples.";
+					if (!judge && intType == "find2") {
+						instructionTxt = x_currentPageXML.getAttribute("findTxtNoJudge") != undefined && x_currentPageXML.getAttribute("findTxtNoJudge") !== "" ? x_currentPageXML.getAttribute("findTxtNoJudge") : instructionTxt;
+					}
+					$instructions.html('<p>' + instructionTxt + '</p>');
 				}
 
 				$("#btnHolder .listItem").click(function(e) {
@@ -1093,7 +1100,11 @@
 						if ($.inArray(0, $pageContents.data("complete")) == -1) {
                             finalFeedback($pageContents.data("wrongFound"));
 						}
+					} else {
+						$pageContents.data("complete").splice(currentGroup, 1, 0);
+						$("#feedbackTxt").empty();
 					}
+
 				} else if (intType == "find2"){
 					if (x_currentPageXML.getAttribute("findShowNum") !== "false") {
 						$("#feedback")

@@ -495,11 +495,11 @@
 	  selectAreaTip="Select Area"
 	  resetImageTip="Reset Image"
 	  toggleScreenTip="Toggle Full Screen"
-	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="true" panelWidth="medium"
+	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
       exploreTxt="Explore the text. Click on the various parts to learn more."
       showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous"
-      findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Can you find all of the examples?" findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" findCheckTxtNoJudge="Submit"
-      feedbackTxt="Feedback" groupTxt="Group"  yourAnswerTxt="Your Answer" correctAnswerTxt="Correct Answer" incorrectAnswerTxt="Incorrect Answer" passedQuestionTxt="You passed the question" failedQuestionTxt="Not all answers are correct" passedFindTxt="All selections are correct" failedFindTxt="You still have incorrect selections"
+      findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Click the text to make selections." findTxtNoJudge="Click a group to begin, then click the text to make selections." findTxt3NoJudge="Click the text to make selections." findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" findCheckTxtNoJudge="Submit"
+      feedbackTxt="Feedback" groupTxt="Group"  yourAnswerTxt="Your Answer" correctAnswerTxt="Correct Answer" incorrectAnswerTxt="Incorrect Answer" passedFindTxt="All selections are correct" failedFindTxt="You still have incorrect selections"
       mcqText="What is highlighted in the text? Choose from the following options:" mcqQuesCount="Question {i} of {n}" mcqCorrect="That's right." mcqWrong="No, the correct answer is {i}." mcqFeedback="You have completed the quiz." mcqMore="More Information" mcqScore="You scored {i} / {n}" mcqBtnTxt="Check" mcqBtnTxtNoJudge="Submit" mcqBtnTxt2="Next" mcqBtnTxt3="Restart" delimiterErrorMsg="Error: The delimiters {n} and {m} are not allowed." delimiterErrorMsg2="Error: The delimiter {n} is not allowed."/>]]></interactiveText><interactiveVideo><![CDATA[<interactiveVideo name="Enter Page Title" supportStart="start" supportEnd="end" supportSkip="skip" supportPage="page"><ivMediaPanel name="Enter Panel Title" media="" tip="" autoplay="false" transcriptBtnTxt="Transcript"/><ivOverlayPanel name="Overlay"/></interactiveVideo>]]></interactiveVideo><inventory><![CDATA[<inventory name="Enter Page Title" instructions="" feedback="" order="random" classes="" scoreType="absolute"
        chartHide="false" chartTitle="" chartType="bar" chartBarType="vertical" chartColourToggle="false" chartColour="0x000000"
        chartAxisTitle="true" chartAxisXTitle="Class" chartAxisYTitle="Score" chartAxisYTitle2="Score (%)"
@@ -9054,8 +9054,8 @@
     <text label="Page Text" type="TextArea" height="150" placeholder="Enter text for the page here"/>
 	<passage label="Interactive Text" type="TextArea" height="200" placeholder="Enter interactive text here. Associate sections of the text with a group by including the group's unique delimiter on either side, e.g. *text associated with group one*"/>
     <interactivity label="Interactivity" options="Explore,Show Me (By Name),Show Me (In Order),Find,Find (Mark at end),MCQ" type="ComboBox" data="explore,show,show2,find,find2,mcq" conditionTrigger="true"/>
-    <findShowNum label="Restrict Number of Selections" type="CheckBox" defaultValue="true" mandatory="true" condition="interactivity=='find2'" tooltip="When checked, the correct number of selections must be made for each group before answers can be checked"/>
-	<highlight label="Underline Text" type="CheckBox"/>
+    <findShowNum label="Restrict Number of Selections" type="CheckBox" defaultValue="true" mandatory="true" conditionTrigger="true" condition="interactivity=='find2'" tooltip="When checked, the correct number of selections must be made for each group before answers can be checked"/>
+	<highlight label="Underline Text" type="CheckBox" condition="interactivity=='explore'||interactivity=='show'||interactivity=='show2'"/>
 	<mcqFB label="Feedback" type="TextArea" height="150" mandatory="true" defaultValue="" placeholder="Enter feedback text here" condition="interactivity=='mcq'||interactivity=='find'||interactivity=='find2'"/>
 	<panelWidth label="Panel Width" options="Small,Medium,Large,Full" type="ComboBox" data="small,medium,large,full"/>
 
@@ -9073,7 +9073,7 @@
 		<mcqType label="Question Type" options="Highlight One From Group,Highlight Whole Group" type="ComboBox" data="one,all" defaultValue="one" condition="interactivity=='mcq'" optional="true"/>
 		<mcqNumQs label="Number of Questions (*=All)" type="TextInput" defaultValue="*" condition="interactivity=='mcq'" optional="true"/>
 		<mcqNumAs label="Number of Answer Options (*=All)" type="TextInput" defaultValue="*" condition="interactivity=='mcq'" optional="true"/>
-		<mcqMoreInfo label="More Information Link" tooltip="Include a 'more information' icon link alongside the feedback to display the group description" type="CheckBox" defaultValue="true" mandatory="true" condition="interactivity=='mcq'" optional="true"/>
+		<mcqMoreInfo label="More Information Link" tooltip="Include a 'more information' icon link alongside the feedback to display the group description" type="CheckBox" defaultValue="true" mandatory="true" conditionTrigger="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'" optional="true"/>
 	</mcqOptions>
 
 	<AIGroup type="group" label="AI" tooltip="Generate content automatically with the help of AI." optional="true" lightbox="form" subgroup="assistant" condition="(vendor_is_available('ai', 'all')) &amp;&amp; (hasrole('aiuser'))">
@@ -9100,43 +9100,43 @@
           <qfButton type="quickfillbutton" optional="true"/>
     </QFGroup>
 
-	<exploreTxt label="Explore Instructions" type="TextInput" wysiwyg="true" language="true"/>
-	<showMeTxt2 label="Show Me Instructions" type="TextInput" wysiwyg="true" language="true"/>
-	<showMeTxt label="Show Me (Button) Instructions" type="TextInput" wysiwyg="true" language="true"/>
-	<showBtnTxt label="Show Button Label" type="TextInput" wysiwyg="true" language="true"/>
-	<nextTxt label="Next Button Label" type="TextInput" wysiwyg="true" language="true"/>
-	<prevTxt label="Previous Button Label" type="TextInput" wysiwyg="true" language="true"/>
-	<findTxt label="Find Instructions" type="TextInput" wysiwyg="true" language="true"/>
-	<findTxt3 label="Find Instructions: Single Group" type="TextInput" wysiwyg="true" language="true"/>
-	<findFeedback label="Find Feedback" type="TextInput" wysiwyg="true" language="true"/>
-	<find2Feedback label="Find (Mark at end) Feedback" type="TextInput" wysiwyg="true" language="true"/>
-    <findTxt2 label="You have found {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
-    <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
-	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)"/>
-	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
-	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqQuesCount label="Question {i} of {n}" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqCorrect label="MCQ Correct" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqWrong label="MCQ Incorrect" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqMore label="MCQ More Information" type="TextInput" language="true"/>
-	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)"/>
-	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
-	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true"/>
-	<mcqBtnTxt3 label="MCQ Restart Button" type="TextInput" wysiwyg="true" language="true"/>
-	<feedbackTxt label="Feedback" type="TextInput" wysiwyg="true" language="true"/>
-	<groupTxt label="Group" type="TextInput" wysiwyg="true" language="true"/>
-	<yourAnswerTxt label="Your Answer" type="TextInput" wysiwyg="true" language="true"/>
-	<correctAnswerTxt label="Correct Answer" type="TextInput" wysiwyg="true" language="true"/>
-	<incorrectAnswerTxt label="Incorrect Answer" type="TextInput" language="true" mandatory="true" defaultValue="Incorrect Answer"/>
-	<passedFindTxt label="All selections are correct" type="TextInput" wysiwyg="true" language="true"/>
-    <failedFindTxt label="You still have incorrect selections" type="TextInput" wysiwyg="true" language="true"/>
-	<passedQuestionTxt label="You passed the question" type="TextInput" wysiwyg="true" language="true"/>
-	<failedQuestionTxt label="Not all answers are correct" type="TextInput" wysiwyg="true" language="true"/>
+	<exploreTxt label="Explore Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='explore'"/>
+	<showMeTxt2 label="Show Me Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='show'"/>
+	<showMeTxt label="Show Me (Button) Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='show2'"/>
+	<showBtnTxt label="Show Button Label" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='explore'"/>
+	<nextTxt label="Next Button Label" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='show2'"/>
+	<prevTxt label="Previous Button Label" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='show2'"/>
+	<findTxt label="Find Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'||(interactivity=='find2'&amp;&amp;judge!='false')"/>
+	<findTxt3 label="Find Instructions: Single Group" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'||(interactivity=='find2'&amp;&amp;judge!='false')"/>
+	<findTxtNoJudge label="Find Instructions" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Click a group to begin, then click the text to find all examples." condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+	<findTxt3NoJudge label="Find Instructions: Single Group" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Can you find all of the examples?" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+	<findFeedback label="Find Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'||(interactivity=='find2'&amp;&amp;judge=='false')"/>
+	<find2Feedback label="Find (Mark at end) Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
+    <findTxt2 label="You have found {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'"/>
+    <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
+	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
+	<mcqQuesCount label="Question {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
+	<mcqCorrect label="MCQ Correct" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqWrong label="MCQ Incorrect" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
+	<mcqMore label="MCQ More Information" type="TextInput" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'&amp;&amp;mcqMoreInfo!='false'"/>
+	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
+	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqBtnTxt3 label="MCQ Restart Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
+	<feedbackTxt label="Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<groupTxt label="Group" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<yourAnswerTxt label="Your Answer" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<correctAnswerTxt label="Correct Answer" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<incorrectAnswerTxt label="Incorrect Answer" type="TextInput" language="true" mandatory="true" defaultValue="Incorrect Answer" condition="interactivity=='find'||(interactivity=='find2'&amp;&amp;judge!='false')"/>
+	<passedFindTxt label="All selections are correct" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'"/>
+    <failedFindTxt label="You still have incorrect selections" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'"/>
 
 	<newNodes>
-		<group><![CDATA[<group name="Enter Group Name" delimiter="" text="" textColour="0xFFFFFF" bgColour="0xFF0000" />]]></group>
+		<group><![CDATA[<group name="Enter Group Name" delimiter="" text="" bgColour="0xFF0000" />]]></group>
     </newNodes>
 
   <resources label="Resource files / links" type="DataGrid" gridTxt="Resources can be URLs, uploaded files or other pages within this resource.&lt;br/&gt;Either enter a URL / upload a file to the resource field or select a page from the Xerte page link drop down menu." columns="4" colWidths="20,15,15,50" editable="1,1,1,1" cellType="textInput,media,pageList,textArea" wysiwyg="false,false,false,true" controls="1" headers="Title,Resource,Xerte Page Link,Description" newRow=",,," defaultValue="|" optional="true" tooltip="A list of additional resources related to the page content" common="true"/><narrate type="group" label="Narration" optional="true" tooltip="Add an audio player to the bottom of the page" common="true">
