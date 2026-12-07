@@ -3508,17 +3508,19 @@ function x_changePageStep3() {
 			}
 
 			// Start page tracking -- NOTE: You HAVE to do this before pageLoad and/or Page setup, because pageload could trigger XTSetPageType and/or XTEnterInteraction
-            var label = $('<div>').html(pageTitle).text();
-            if (!XENITH.PAGEMENU.isThisMenu() && x_currentPageXML.getAttribute("trackinglabel") != null && x_currentPageXML.getAttribute("trackinglabel") != "")
-            {
-                label = x_currentPageXML.getAttribute("trackinglabel");
-            }
-			var grouping = null
-				if (!XENITH.PAGEMENU.isThisMenu() && x_currentPageXML.getAttribute("grouping") != null && x_currentPageXML.getAttribute("grouping") != "")
-				{
-				grouping = x_currentPageXML.getAttribute("grouping");
+            let label = $('<div>').html(pageTitle).text();
+			let grouping = null;
+			let attemptsAllowed = null;
+            if (!XENITH.PAGEMENU.isThisMenu()) {
+				if (x_currentPageXML.getAttribute("trackinglabel") != null && x_currentPageXML.getAttribute("trackinglabel") != "") {
+					label = x_currentPageXML.getAttribute("trackinglabel");
+				}
+				if (x_currentPageXML.getAttribute("grouping") != null && x_currentPageXML.getAttribute("grouping") != "") {
+					grouping = x_currentPageXML.getAttribute("grouping");
+				}
+				attemptsAllowed = x_multipleAttemptsAllowed() ? "multiple" : "single";
 			}
-			XTSetOption("score-mode", x_multipleAttemptsAllowed() ? "multiple" : "single");
+			XTSetOption("score-mode", attemptsAllowed);
 			XTEnterPage(x_currentPage, label, grouping);
 
 			var modelfile = x_pageInfo[x_currentPage].type;
@@ -8510,9 +8512,9 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 
 	// declare local variables
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
-	const judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+	const judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
 		"interactiveVideo", // ** to review
-		"crossword", "hangman", "media360", "mediaLesson"]; // ** not currently tracked
+		"crossword", "media360", "mediaLesson"]; // ** not currently tracked
 	const opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight",
 		"decision", "documentation", "inventory"]; // ** not currently tracked
 

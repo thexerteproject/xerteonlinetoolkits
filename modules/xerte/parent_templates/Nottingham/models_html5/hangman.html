@@ -25,7 +25,8 @@
 			currentWord,
 			attemptCount,
 			qNoTxt,
-			imgScale = 1;
+			imgScale = 1,
+			correct;
 
 		let $clue = $("#clue"),
 			$letters = $("#letters"),
@@ -43,6 +44,7 @@
 			attemptCount = $pageContents.data("attemptCount");
 			qNoTxt = $pageContents.data("qNoTxt");
 			imgScale = $pageContents.data("imgScale");
+			correct = $pageContents.data("correct");
 
 			$clue = $("#clue");
 			$letters = $("#letters");
@@ -54,7 +56,6 @@
 			if ($clue.find(".dash").filter(function () { return $(this).html() == ""; }).length > 0) {
 				this.setUpListener(currentWord);
 			}
-
 		}
 
 		this.leavePage = function() {
@@ -63,7 +64,8 @@
 				"currentWord": currentWord,
 				"attemptCount": attemptCount,
 				"qNoTxt": qNoTxt,
-				"imgScale": imgScale
+				"imgScale": imgScale,
+				"correct": correct
 			});
 		}
 
@@ -124,13 +126,17 @@
 					hangman.loadWord();
 				});
 
-			$resetBtn
-					.button({
-						label: x_currentPageXML.getAttribute("resetBtnTxt") == undefined ? "Reset" : x_currentPageXML.getAttribute("resetBtnTxt")
-					})
-					.click(function() {
-						hangman.createQuiz();
-					});
+			if (x_multipleAttemptsAllowed()) {
+				$resetBtn
+						.button({
+							label: x_currentPageXML.getAttribute("resetBtnTxt") == undefined ? "Reset" : x_currentPageXML.getAttribute("resetBtnTxt")
+						})
+						.click(function() {
+							hangman.createQuiz(false);
+						});
+			} else {
+				$resetBtn.remove();
+			}
 
 			// need hidden input for touchscreen otherwise you can't access keyboard to enter letters
 			if (x_browserInfo.touchScreen == true) {
@@ -144,31 +150,47 @@
 			}
 
 			this.sizeChanged();
-			this.createQuiz();
+			this.createQuiz(true);
 			x_pageLoaded();
 		}
 
-		this.createQuiz = function() {
+		this.createQuiz = function(firstLoad) {
+			correct = 0;
 			$nextBtn.hide();
 			$resetBtn.hide();
 
-			qNoTxt = x_currentPageXML.getAttribute("quesCount");
-			if (qNoTxt == undefined) {
-				qNoTxt = "Exercise {i} of {n}";
+			if (firstLoad) {
+				qNoTxt = x_currentPageXML.getAttribute("quesCount");
+				if (qNoTxt == undefined) {
+					qNoTxt = "Exercise {i} of {n}";
+				}
+
+				words = [];
+
+				// randomise word order
+				let tempWords = x_currentPageXML.getAttribute("words").toLowerCase().split("\n").map(w => w.trim()).filter(w => w !== "");
+				let length = tempWords.length;
+				for (let i=0; i<length; i++) {
+					const wordNum = Math.floor(Math.random() * tempWords.length);
+					words.push(tempWords[wordNum]);
+					tempWords.splice(wordNum, 1);
+				}
+
+				// set up tracking
+				if (words.length > 0) {
+					if (firstLoad) {
+						XTSetPageType(x_currentPage, 'numeric', words.length, XENITH.SCORE.pageWeight());
+
+						for (let i=0; i<words.length; i++) {
+							XTEnterInteraction(x_currentPage, i, 'fill-in', i + 1, [], [words[i]], "Correct", x_currentPageXML.getAttribute("grouping"));
+						}
+					}
+				}
 			}
 
-			words = [];
-
-			// randomise word order
-			let tempWords = $.trim(x_currentPageXML.getAttribute("words").toLowerCase()).split("\n");
-			let length = tempWords.length;
-			for (let i=0; i<length; i++) {
-				const wordNum = Math.floor(Math.random() * tempWords.length);
-				words.push(tempWords[wordNum]);
-				tempWords.splice(wordNum, 1);
+			if (words.length > 0) {
+				this.loadWord(true);
 			}
-
-			this.loadWord(true);
 		}
 
 		this.loadWord = function(first) {
@@ -190,7 +212,7 @@
 				.height(imgDimensions[1]*imgScale)
 				.css({
 					"background-image": 'url("' + x_templateLocation + 'common_html5/hangman.png' + '")',
-					"background-size": bgSize[0] + 'px' + bgSize[1] + 'px',
+					"background-size": bgSize[0] + 'px ' + bgSize[1] + 'px',
 					"background-position": -(bgSize[0]/11) * attemptCount + "px 0px"
 				});
 
@@ -241,14 +263,6 @@
 				}
 
 				alphabet.forEach(letter =>{
-					let specialCharacters = false
-
-					for (let i=0; i<thisWord.length; i++) {
-						if (letter.localeCompare(thisWord.charAt(i), x_params.language, {sensitivity: "base"}) === 0) {
-							specialCharacters = true
-						}
-					}
-
 					const button = document.createElement('BUTTON');
 					button.setAttribute("id", letter);
 					button.className = 'alphabet';
@@ -256,64 +270,7 @@
 						const letterID = button.id;
 						const letter = letterID.toLowerCase();
 						if ($.trim(letter) !== "") { // ignore non-character key presses e.g. tab
-							if (thisWord.indexOf(letter.toUpperCase()) !== -1 || thisWord.indexOf(letter.toLowerCase()) !== -1 || specialCharacters === true) { // correct
-								let startIndex = thisWord.indexOf(letter);
-
-								while (startIndex > -1) {
-									$($clue.find(".dash, .space")[startIndex]).html(letter);
-									startIndex = thisWord.indexOf(letter, startIndex + 1);
-									document.getElementById(letterID).disabled = true;
-								}
-
-								for (let i=0; i<thisWord.length; i++) {
-									if (letter.localeCompare(thisWord.charAt(i), x_params.language, { sensitivity: "base" }) === 0) {
-										$($clue.find(".dash, .space")[i]).html(thisWord.charAt(i));
-									}
-								}
-
-								// has the word been completed?
-								if ($clue.find(".dash").filter(function () {
-									return $(this).html() === "";
-								}).length === 0) {
-									if (currentWord < words.length - 1) {
-										$nextBtn.show();
-									} else {
-										$resetBtn.show();
-									}
-									$(this).off("keypress.pageEvent");
-									$x_pageHolder.off("touchend.pageEvent");
-									$(".alphabet").attr('disabled','disabled');
-									$("#textHolder input").val("").blur();
-								}
-
-							} else { // incorrect
-								if ($letters.html().indexOf(letter) === -1) { // new guess
-									attemptCount++;
-
-									document.getElementById(letterID).disabled = true;
-									$img.css("background-position", -245 * attemptCount + "px 0px");
-
-									// max no. wrong attempts reached?
-									if (attemptCount == 10) {
-										if (currentWord < words.length - 1) {
-											$nextBtn.show();
-										} else {
-											$resetBtn.show();
-										}
-
-										$(this).off("keypress.pageEvent");
-										$x_pageHolder.off("touchend.pageEvent");
-										$(".alphabet").attr('disabled','disabled');
-										$("#textHolder input").val("").blur();
-
-										$clue.find(".dash, .space").each(function (i) {
-											if ($(this).hasClass("dash")) {
-												$(this).html(thisWord[i]);
-											}
-										});
-									}
-								}
-							}
+							hangman.checkCharacter(thisWord, letter, "button", letterID);
 						}
 					});
 					const text = document.createTextNode(letter);
@@ -325,8 +282,7 @@
 
 		this.setUpListener = function(thisWordIndex) {
 			const thisWord = words[thisWordIndex];
-
-			$(document).on("keypress.pageEvent", function(e) { // has .pageEvent namespace so it can be removed on page change from xenith.js
+			$(document).off("keypress.pageEvent").on("keypress.pageEvent", function(e) { // has .pageEvent namespace so it can be removed on page change from xenith.js
 				const charCode = e.charCode || e.keyCode;
 				const char = String.fromCharCode(charCode).toLowerCase();
 
@@ -345,76 +301,137 @@
 					}
 
 					if (valid) {
-						let specialCharacters = false
-
-						for (let i = 0; i < thisWord.length; i++) {
-							if (char.localeCompare(thisWord.charAt(i), x_params.language, {sensitivity: "base"}) === 0) {
-								specialCharacters = true
-							}
-						}
-
-						if (thisWord.indexOf(char) != -1 || specialCharacters === true) { // correct
-							let startIndex = thisWord.indexOf(char);
-							while (startIndex > -1) {
-								$($clue.find(".dash, .space")[startIndex]).html(char);
-								startIndex = thisWord.indexOf(char, startIndex + 1);
-							}
-
-							for (let i = 0; i < thisWord.length; i++) {
-								if (char.localeCompare(thisWord.charAt(i), x_params.language, {sensitivity: "base"}) === 0) {
-									$($clue.find(".dash, .space")[i]).html(thisWord.charAt(i));
-								}
-							}
-
-							// has the word been completed?
-							if ($clue.find(".dash").filter(function () { return $(this).html() == ""; }).length == 0) {
-								if (thisWordIndex < words.length - 1) {
-									$nextBtn.show();
-								} else {
-									$resetBtn.show();
-								}
-
-								$(this).off("keypress.pageEvent");
-								$x_pageHolder.off("touchend.pageEvent");
-								$("#textHolder input").val("").blur();
-							}
-
-						} else { // incorrect
-							if ($letters.html().indexOf(char) == -1) { // new guess
-								attemptCount++;
-
-								if (attemptCount != 1) {
-									$letters.html($letters.html() + " " + char);
-								} else {
-									$letters.html(char);
-								}
-
-								const bgSize = [imgDimensions[0] * imgScale * 11, imgDimensions[1] * imgScale];
-								$img.css("background-position", -(bgSize[0] / 11) * attemptCount + "px 0px");
-
-								// max no. wrong attempts reached?
-								if (attemptCount == 10) {
-									if (thisWordIndex < words.length - 1) {
-										$nextBtn.show();
-									} else {
-										$resetBtn.show();
-									}
-
-									$(this).off("keypress.pageEvent");
-									$x_pageHolder.off("touchend.pageEvent");
-									$("#textHolder input").val("").blur();
-
-									$clue.find(".dash, .space").each(function (i) {
-										if ($(this).hasClass("dash")) {
-											$(this).html(thisWord[i]);
-										}
-									});
-								}
-							}
-						}
+						hangman.checkCharacter(thisWord, char, "keypress");
 					}
 				}
 			});
+		}
+
+		this.checkCharacter = function(thisWord, char, type, letterID) {
+			char = char.toLowerCase();
+			let myAnswer = "";
+			let success = false;
+			let complete = false;
+			let isCorrect = false;
+
+			for (let i=0; i<thisWord.length; i++) {
+				if (char.localeCompare(thisWord.charAt(i), x_params.language, { sensitivity: "base" }) === 0) {
+					isCorrect = true;
+					break;
+				}
+			}
+
+			if (isCorrect) { // correct
+				if (type === "button") {
+					document.getElementById(letterID).disabled = true;
+				}
+
+				let startIndex = thisWord.indexOf(char);
+				while (startIndex > -1) {
+					$($clue.find(".dash, .space")[startIndex]).html(char);
+					startIndex = thisWord.indexOf(char, startIndex + 1);
+				}
+
+				for (let i=0; i<thisWord.length; i++) {
+					if (char.localeCompare(thisWord.charAt(i), x_params.language, { sensitivity: "base" }) === 0) {
+						$($clue.find(".dash, .space")[i]).html(thisWord.charAt(i));
+					}
+				}
+
+				// has the word been completed?
+				if ($clue.find(".dash").filter(function () { return $(this).html() === ""; }).length === 0) {
+					success = true;
+					correct++;
+					if (currentWord < words.length - 1) {
+						$nextBtn.show();
+					} else {
+						complete = true;
+						if (x_multipleAttemptsAllowed()) {
+							$resetBtn.show();
+						}
+					}
+					$(document).off("keypress.pageEvent");
+					$x_pageHolder.off("touchend.pageEvent");
+					$(".alphabet").attr('disabled','disabled');
+					$("#textHolder input").val("").blur();
+				}
+
+				$clue.find(".dash, .space").each(function (i) {
+					if ($(this).hasClass("dash")) {
+						if ($(this).html().length > 0) {
+							myAnswer += $(this).html();
+						} else {
+							myAnswer += "_";
+						}
+					} else {
+						myAnswer += " ";
+					}
+				});
+
+			} else { // incorrect
+				if ($letters.html().indexOf(char) === -1) { // new guess
+					attemptCount++;
+
+					if (attemptCount != 1) {
+						$letters.html($letters.html() + " " + char);
+					} else {
+						$letters.html(char);
+					}
+
+					if (type === "button") {
+						document.getElementById(letterID).disabled = true;
+					}
+
+					const bgSize = [imgDimensions[0] * imgScale * 11, imgDimensions[1] * imgScale];
+					$img.css("background-position", -(bgSize[0] / 11) * attemptCount + "px 0px");
+
+					$clue.find(".dash, .space").each(function (i) {
+						if ($(this).hasClass("dash")) {
+							if ($(this).html().length > 0) {
+								myAnswer += $(this).html();
+							} else {
+								myAnswer += "_";
+							}
+						} else {
+							myAnswer += " ";
+						}
+					});
+
+					// max no. wrong attempts reached?
+					if (attemptCount == 10) {
+						if (currentWord < words.length - 1) {
+							$nextBtn.show();
+						} else {
+							complete = true;
+							if (x_multipleAttemptsAllowed()) {
+								$resetBtn.show();
+							}
+						}
+
+						$(document).off("keypress.pageEvent");
+						$x_pageHolder.off("touchend.pageEvent");
+						$(".alphabet").attr('disabled','disabled');
+						$("#textHolder input").val("").blur();
+
+						$clue.find(".dash, .space").each(function (i) {
+							if ($(this).hasClass("dash")) {
+								$(this).html(thisWord[i]);
+							}
+						});
+					}
+				}
+			}
+
+			let result = {
+				success: success,
+				score: success ? 100 : 0,
+				judge: true // there is no opinion version of this page where responses are not judged against a correct answer
+			}
+
+			if (success || attemptCount == 10) {
+				XTExitInteraction(x_currentPage, currentWord, result, null, myAnswer, null, x_currentPageXML.getAttribute("trackinglabel"));
+				XTSetPageScore(x_currentPage, 100 * (correct / words.length), complete);
+			}
 		}
 	}
 
