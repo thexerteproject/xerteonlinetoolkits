@@ -28,13 +28,15 @@
 			tableDataQ = [],
 			tableDataI = [],
 			revealStep,
-			attempts;
+			attempts,
+			judge;
 
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
 			$tableHolder = $("#tableHolder");
 			revealStep = $("#pageContents").data("revealStep");
-			attempts = x_currentPageXML.getAttribute("attempts") === undefined ? 2 : Number(x_currentPageXML.getAttribute("attempts"));
+			attempts = !x_multipleAttemptsAllowed() ? 1 : x_currentPageXML.getAttribute("attempts") == undefined ? 2 : Number(x_currentPageXML.getAttribute("attempts"));
+			judge = XENITH.SCORE.pageJudge();
 		}
 
 		// function called when navigated away from this page
@@ -105,6 +107,11 @@
 			if (x_currentPageXML.getAttribute("panelWidth") != "auto") {
 				$tableHolder.addClass(x_currentPageXML.getAttribute("panelWidth"));
 			}
+
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = XENITH.SCORE.pageJudge();
+
+			attempts = !x_multipleAttemptsAllowed() ? 1 : x_currentPageXML.getAttribute("attempts") == undefined ? 2 : Number(x_currentPageXML.getAttribute("attempts"));
 
 			// create the table and set up the interactive cells
 			this.createTable();
@@ -238,7 +245,7 @@
 
 						// the cell will contain a question
 						if (this.getAttribute("cellType") == "question") {
-							if (this.getAttribute("answer").trim() !== "") {
+							if (this.getAttribute("answer").trim() !== "" || (this.getAttribute("type") === "text" && !judge)) {
 								const extraData = {
 									name: this.getAttribute("name") != "" ? this.getAttribute("name") : fieldPos,
 									answer: this.getAttribute("answer"),
@@ -248,10 +255,7 @@
 									feedback: this.getAttribute("feedback")
 								};
 								Object.assign(data, extraData);
-								if (data.answer != "") {
-									tableDataQ.push(data);
-								}
-
+								tableDataQ.push(data);
 								allFieldPos.push(data.fieldPos);
 							}
 
@@ -312,12 +316,12 @@
 
 				if (cellInfo.type == "text") {
 					// text input - there may be more than 1 correct answer
-					correctAnswers = cellInfo.answer.split(answerDelimiter);
-					XTEnterInteraction(x_currentPage,  i , 'fill-in', cellInfo.name, [], correctAnswers, "Correct", x_currentPageXML.getAttribute("grouping"));
+					correctAnswers = cellInfo.answer.split(answerDelimiter).map(a => a.trim());
+					XTEnterInteraction(x_currentPage, i, 'fill-in', x_GetTrackingTextFromHTML(cellInfo.name), [], judge ? correctAnswers : [], judge ? "Correct" : "", x_currentPageXML.getAttribute("grouping"));
 				} else {
 					// drop down menu - there may be more than 1 correct answer as well as incorrect answers
-					correctAnswers = cellInfo.answer.split(dropDownDelimiter)[0].split(answerDelimiter);
-					allAnswers = cellInfo.answer.split(dropDownDelimiter).slice(1).concat(correctAnswers).sort();
+					correctAnswers = cellInfo.answer.split(dropDownDelimiter)[0].split(answerDelimiter).map(a => a.trim());
+					allAnswers = cellInfo.answer.split(dropDownDelimiter).slice(1).map(a => a.trim()).concat(correctAnswers).sort();
 				}
 
 				$cell.data({
@@ -347,7 +351,7 @@
 					for (let i=0; i<allAnswers.length; i++) {
 						qHtml += '<option value="' + allAnswers[i] + '">' + allAnswers[i] + '</option>';
 
-						let correctAnswer = correctAnswers.indexOf(allAnswers[i]) > -1 ? true : false;
+						let correctAnswer = !judge || correctAnswers.indexOf(allAnswers[i]) > -1 ? true : false;
 						correctOptions.push({
 							id: String(i + 1),
 							answer: allAnswers[i],
@@ -356,7 +360,7 @@
 					}
 					qHtml += '</select>';
 
-					XTEnterInteraction(x_currentPage,  i , 'multiplechoice', cellInfo.name, correctOptions, correctAnswers, "Correct", x_currentPageXML.getAttribute("grouping"));
+					XTEnterInteraction(x_currentPage, i, 'multiplechoice', x_GetTrackingTextFromHTML(cellInfo.name), correctOptions, judge ? correctAnswers : [], judge ? "Correct" : "", x_currentPageXML.getAttribute("grouping"));
 				}
 
 				// placeholder for the tick / cross
@@ -394,7 +398,7 @@
 				}
 			});
 
-			XTSetPageType(x_currentPage, 'numeric', $(".questionCell").length, x_currentPageXML.getAttribute("trackingWeight") != undefined ? x_currentPageXML.getAttribute("trackingWeight") : 1.0);
+			XTSetPageType(x_currentPage, 'numeric', $(".questionCell").length, XENITH.SCORE.pageWeight());
 
 			// remove button below the table if no questions are in cells (they might be in lightboxes instead so will have their own submit buttons)
 			if ($("#tableHolder select, #tableHolder input").length == 0) {
@@ -405,22 +409,42 @@
 					// it's a submit button below the table - check answers in all visible question fields
 					if ($(this).attr("id") == "tableSubmit") {
 						$("#tableHolder .incompletePrompt").html("");
+						let submitted = 0;
+						let visible = 0;
 						// find all visible question fields
 						$tableHolder.find(".questionCell").each(function () {
 							const $cell = $(this);
 							if ($cell.find("select, input").length > 0 && $cell.find("select, input").css("visibility") != "hidden") {
+								visible++;
 								// check question field answers...
 								interactiveTable.checkAnswer($cell, $cell);
+								if ($cell.hasClass("completed")) {
+									submitted++;
+								}
 							}
 						});
+
+						if (!judge && submitted > 0 && submitted === visible) {
+							let submittedTxt = submitted === 1 ? "submitTxt" : "submitTxt2";
+							if (x_currentPageXML.getAttribute(submittedTxt) != undefined && x_currentPageXML.getAttribute(submittedTxt).trim() !== "") {
+								$("#tableHolder .incompletePrompt").html("<p>" + x_currentPageXML.getAttribute(submittedTxt) + "</p>");
+							} else {
+								const fallbackTxt = submitted === 1 ? "Your response has been submitted" : "Your responses have been submitted";
+								$("#tableHolder .incompletePrompt").html("<p>" + fallbackTxt + "</p>");
+							}
+						}
 
 						interactiveTable.checkRevealNext();
 
 					// it's a submit button in a single question cell - just check this answer
 					} else {
 						$("#tableHolder .incompletePrompt").html("");
-						const $cell = $(this).parents("td");
+						const $cell = $(this).parents("td, th");
 						interactiveTable.checkAnswer($cell, $cell);
+						if (!judge && $cell.hasClass("completed")) {
+							const submittedTxt = x_currentPageXML.getAttribute("submitTxt") != undefined && x_currentPageXML.getAttribute("submitTxt").trim() ? x_currentPageXML.getAttribute("submitTxt") : "Your response has been submitted";
+							$("#tableHolder .incompletePrompt").html("<p>" + submittedTxt + "</p>");
+						}
 						interactiveTable.checkRevealNext();
 					}
 				});
@@ -433,8 +457,6 @@
 				}
 				$(this).parent(".questionCell").find(".tickCross").css("visibility", "hidden");
 			});
-
-			attempts = x_currentPageXML.getAttribute("attempts") == undefined ? 2 : Number(x_currentPageXML.getAttribute("attempts"));
 		}
 
 		this.createInfoCells = function() {
@@ -691,26 +713,39 @@
 			} else {
 				// answered - show tick/cross
 				$cell.data("attempts", $cell.data("attempts") + 1);
-				const $tickCross = $parent.find(".tickCross");
-				$tickCross.find(".ui-helper-hidden-accessible").html(correct == true ? x_getLangInfo(x_languageData.find("tick")[0], "label", "Tick") : x_getLangInfo(x_languageData.find("cross")[0], "label", "Cross"));
-				$tickCross.find(".fa").removeClass("fa-x-" + (correct == true ? "cross" : "tick")).addClass("fa-x-" + (correct == true ? "tick" : "cross"));
-				$tickCross.css("visibility", "visible");
+
+				if (judge) {
+					const $tickCross = $parent.find(".tickCross");
+					$tickCross.find(".ui-helper-hidden-accessible").html(correct == true ? x_getLangInfo(x_languageData.find("tick")[0], "label", "Tick") : x_getLangInfo(x_languageData.find("cross")[0], "label", "Cross"));
+					$tickCross.find(".fa").removeClass("fa-x-" + (correct == true ? "cross" : "tick")).addClass("fa-x-" + (correct == true ? "tick" : "cross"));
+					$tickCross.css("visibility", "visible");
+				}
 
 				let lbComplete = false;
 				let lbFeedback = "";
 
-				if (correct == true) {
+				if (correct == true || !judge) {
 					$cell.addClass("completed").addClass("correct");
 
-					if (showIn == "cell") {
-						$cell.find("select, input").prop("disabled", "disabled").css("visibility", "hidden");
-						// screen reader only text: Your answer is correct: [submittedAnswer]
-						$cell.find(".afterSubmit").html('<span class="sr-only">' + x_currentPageXML.getAttribute("correctTxt") + ': </span>' + submittedAnswer);
-						$cell.find(".qSubmit").blur().css("visibility", "hidden");
+					const lock = judge || !x_multipleAttemptsAllowed();
 
-					} else {
-						lbComplete = true;
-						lbFeedback += "<p>" + x_currentPageXML.getAttribute("correctTxt") + "</p>";
+					if (lock && showIn == "cell") {
+						$cell.find("select, input").prop("disabled", "disabled");
+						$cell.find(".qSubmit").blur().css("visibility", "hidden");
+						if (judge) {
+							$cell.find("select, input").css("visibility", "hidden");
+							$cell.find(".afterSubmit").html('<span class="sr-only">' + x_currentPageXML.getAttribute("correctTxt") + ': </span>' + submittedAnswer);
+						}
+					} else if (showIn !== "cell") {
+						if (judge) {
+							lbFeedback += "<p>" + x_currentPageXML.getAttribute("correctTxt") + "</p>";
+						} else {
+							const submittedTxt = x_currentPageXML.getAttribute("submitTxt") != undefined && x_currentPageXML.getAttribute("submitTxt").trim() ? x_currentPageXML.getAttribute("submitTxt") : "Your response has been submitted";
+							lbFeedback += "<p>" + submittedTxt + "</p>";
+						}
+						if (lock) {
+							lbComplete = true;
+						}
 					}
 
 					// if answer is incorrect, has max no. attempts been reached? If so, show the correct answer
@@ -750,12 +785,14 @@
 						lbFeedback += $tableHolder.data("currentCell").data("feedback");
 					}
 
-					// mark answer in the cell
-					const $tickCross = $cell.find(".tickCross");
-					$tickCross.find(".ui-helper-hidden-accessible").html(correct == true ? x_getLangInfo(x_languageData.find("tick")[0], "label", "Tick") : x_getLangInfo(x_languageData.find("cross")[0], "label", "Cross"));
-					$tickCross.find(".fa").removeClass("fa-x-" + (correct == true ? "cross" : "tick")).addClass("fa-x-" + (correct == true ? "tick" : "cross"));
-					$tickCross.css("visibility", "visible");
-					$cell.find(".btnIcon").css("visibility", "hidden");
+					if (judge) {
+						// mark answer in the cell
+						const $tickCross = $cell.find(".tickCross");
+						$tickCross.find(".ui-helper-hidden-accessible").html(correct == true ? x_getLangInfo(x_languageData.find("tick")[0], "label", "Tick") : x_getLangInfo(x_languageData.find("cross")[0], "label", "Cross"));
+						$tickCross.find(".fa").removeClass("fa-x-" + (correct == true ? "cross" : "tick")).addClass("fa-x-" + (correct == true ? "tick" : "cross"));
+						$tickCross.css("visibility", "visible");
+						$cell.find(".btnIcon").css("visibility", "hidden");
+					}
 
 					// add a continue button in the lightbox that closes it when clicked
 					$('<button type="button"></button>').appendTo($parent)
@@ -769,41 +806,49 @@
 					$parent.find(".qFb").html(lbFeedback);
 				}
 
-				const result = {
-					success: correct,
-					score: (correct ? 100.0 : 0.0)
-				};
-				const qIndex = $cell.data("qIndex");
+				if ($cell.hasClass("completed")) {
+					const success = !judge || correct;
+					const result = {
+						success: success,
+						score: (success ? 100.0 : 0.0),
+						judge: judge
+					};
 
-				// text box
-				if ($parent.find("input").length > 0) {
-					XTExitInteraction(x_currentPage, qIndex, result, [], submittedAnswer, (correct ? "Correct" : "Incorrect"), x_currentPageXML.getAttribute("trackinglabel"));
+					const qIndex = $cell.data("qIndex");
+					const feedback = judge ? (success ? "Correct" : "Incorrect") : "";
 
-				// drop down menu
-				} else {
-					const options = [];
-					$cell.find("select").find(":selected").each(function() {
-						const $this = $(this);
-						options.push({
-							id: String($this.index()),
-							answer: $this.val(),
-							result: correct
+					// text box
+					if ($parent.find("input").length > 0) {
+						XTExitInteraction(x_currentPage, qIndex, result, [], submittedAnswer, feedback, x_currentPageXML.getAttribute("trackinglabel"));
+
+					// drop down menu
+					} else {
+						const options = [];
+						$parent.find("select").find(":selected").each(function() {
+							const $this = $(this);
+							options.push({
+								id: String($this.index()),
+								answer: $this.val(),
+								result: success
+							});
 						});
-					});
 
-					XTExitInteraction(x_currentPage, qIndex, result, options, [submittedAnswer], [], x_currentPageXML.getAttribute("trackinglabel"));
+						XTExitInteraction(x_currentPage, qIndex, result, options, [submittedAnswer], [], x_currentPageXML.getAttribute("trackinglabel"));
+					}
 				}
 			}
 
 			// all questions on the page have been completed (either answered correctly or max. no. attempts made)
 			if ($tableHolder.find(".questionCell").length > 0 && $tableHolder.find(".questionCell:not(.completed)").length == 0) {
 				interactiveTable.sendScore();
+			} else {
+				interactiveTable.sendScore(false);
 			}
 		}
 
-		// track total score - either because all complete or user has moved to a new page
-		this.sendScore = function() {
-			XTSetPageScore(x_currentPage,  ($tableHolder.find(".questionCell.correct").length/$tableHolder.find(".questionCell").length*100));
+		// track total score
+		this.sendScore = function(complete) {
+			XTSetPageScore(x_currentPage, ($tableHolder.find(".questionCell.correct").length/$tableHolder.find(".questionCell").length*100), complete);
 		}
 	}
 	

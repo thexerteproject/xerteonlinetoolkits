@@ -119,8 +119,7 @@
 				}
 			}
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
-            XTSetPageType(x_currentPage, 'numeric', numQs, weighting);
+            XTSetPageType(x_currentPage, 'numeric', numQs, XENITH.SCORE.pageWeight());
 
 			this.currentAnswers = [];
 
@@ -339,7 +338,7 @@
 		}
 
 		this.isCorrect = function(currentQuestion) {
-			const judge = this.checkIfJudged();
+			const judge = XENITH.SCORE.pageJudge();
 			let judgeOverride = judge;
 
 			var selected = $("#optionHolder input:checked"),
@@ -411,7 +410,7 @@
 
         this.showFeedBackandTrackResults = function() {
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			let judge = this.checkIfJudged();
+			let judge = XENITH.SCORE.pageJudge();
 
 			var currentQuestion = $(x_currentPageXML).children()[quiz.questions[quiz.currentQ]];
 
@@ -619,7 +618,7 @@
                     myScore++;
                 }
             }
-            if (this.checkIfJudged()) {
+            if (XENITH.SCORE.pageJudge()) {
 				if (x_currentPageXML.getAttribute("scorePos") == "Above") {
 					fbTxt = "<p>" + $pageContents.data("scoreText").replace("{i}", myScore).replace("{n}", quiz.questions.length) + "</p>" + fbTxt;
 				} else {
@@ -823,23 +822,6 @@
 				}
 			} else {
 				$audio.hide();
-			}
-		}
-
-		this.checkIfJudged = function() {
-			// if no questions have correct answer option, override the judge optional property and turn judge off
-			let hasCorrectOption = false;
-			$(x_currentPageXML).children().children().each(function() {
-				if (this.getAttribute("correct") === "true") {
-					hasCorrectOption = true;
-					return false;
-				}
-			});
-
-			if (!hasCorrectOption) {
-				return false;
-			} else {
-				return x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 			}
 		}
 	}

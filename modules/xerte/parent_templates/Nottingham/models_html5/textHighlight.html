@@ -139,9 +139,8 @@
 			});
 
 			// as there is no correct answer, the score weight will always be zero unless the project level 'scoreTasks' is set to 'all' (by default non-judged tasks do not contribute to the score)
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), false);
 			const label = x_currentPageXML.getAttribute("trackinglabel") != null && x_currentPageXML.getAttribute("trackinglabel") != "" ? x_currentPageXML.getAttribute("trackinglabel") : $('<div>').html(x_currentPageXML.getAttribute('name')).text();
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+            XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
             const suggestedTxt = $('<div>').html(x_currentPageXML.getAttribute("suggestedText") != undefined && x_currentPageXML.getAttribute("suggestedText") != "" ? x_currentPageXML.getAttribute("suggestedText") : "-").text();
 			XTEnterInteraction(x_currentPage, 0, 'text', label, [], suggestedTxt, [], x_currentPageXML.getAttribute("grouping"));
 			

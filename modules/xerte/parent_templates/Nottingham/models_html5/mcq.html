@@ -60,8 +60,6 @@
 					correctAnswer = [],
 					correctFeedback = [];
 
-			let judge = false; // is there a correct answer for the question?
-
             // Track the quiz page
             for (let i=0; i<options.length; i++) {
 				let answerTxt;
@@ -80,21 +78,16 @@
 					result: options[i].correct === 'true'
 				});
 				if (options[i].correct === 'true') {
-					judge = true;
                     correctAnswer.push(answerTxt);
                 }
 				correctFeedback.push(x_GetTrackingTextFromHTML(options[i].feedback, ""));
             }
 
 			if (newAttempt) {
-				if (judge) {
-					judge = x_checkIfJudged(x_currentPageXML.getAttribute("markFeedback"));
-				}
-				x_currentPageState.judge = judge;
+				x_currentPageState.judge = XENITH.SCORE.pageJudge();
 			}
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageState.judge);
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+            XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
             let label = (x_currentPageXML.getAttribute('name') != undefined ? x_currentPageXML.getAttribute('name') : "Multiple choice question");
             label += ' ' + (x_currentPage+1);

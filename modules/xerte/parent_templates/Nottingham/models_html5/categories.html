@@ -63,7 +63,7 @@
 			let l_correct = 0;
 
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			const l_judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			const l_judge = XENITH.SCORE.pageJudge();
 
 			if ((!x_multipleAttemptsAllowed() && $("#initHolder .label").length > 0) || $("#categoryHolder .category .label").length == 0) {
 				// only one attempt allowed & is not complete or no labels placed - prompt to complete before marking
@@ -199,7 +199,7 @@
         }
 
 		this.init = function() {
-			const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			const judge = XENITH.SCORE.pageJudge();
 
 			$pageContents = $("#pageContents");
 			$pageContents.data({
@@ -215,9 +215,7 @@
 			const correctFeedback = [];
 
             // Track the page
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
-
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+            XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
             $("#textHolder")
 				.html(x_addLineBreaks(x_currentPageXML.getAttribute("text")))

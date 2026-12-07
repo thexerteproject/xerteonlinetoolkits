@@ -188,8 +188,7 @@
 
 				// as there is no correct answer, the score weight will always be zero unless the project level 'scoreTasks' is set to 'all' (by default non-judged tasks do not contribute to the score)
 				// default is zero even if 'scoreTasks' is 'all' as the score is calculated from the opinion answers (makes no sense for a low opinion to have a low score)
-				const weighting = x_calculateWeight({ value: x_currentPageXML.getAttribute("trackingWeight"), fallback: 0 }, false);
-				XTSetPageType(x_currentPage, 'numeric', questions.length, weighting);
+				XTSetPageType(x_currentPage, 'numeric', questions.length, XENITH.SCORE.pageWeight());
 
 				this.loadQuestions();
 			}

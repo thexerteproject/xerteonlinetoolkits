@@ -42,9 +42,8 @@
 		}
 
 		this.init = function() {
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
 
-            XTSetPageType(x_currentPage, 'numeric', $(x_currentPageXML).children().length, weighting);
+            XTSetPageType(x_currentPage, 'numeric', $(x_currentPageXML).children().length, XENITH.SCORE.pageWeight());
 
 			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
 
@@ -162,7 +161,7 @@
 								let userAnswer = $thisInput.val();
 
 								// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-								const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+								const judge = XENITH.SCORE.pageJudge();
 
 								if (isCorrect == true || !judge) { // correct
 									$thisInput

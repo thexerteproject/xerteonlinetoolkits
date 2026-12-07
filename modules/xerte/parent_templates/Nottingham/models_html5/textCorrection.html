@@ -69,8 +69,7 @@
 				$answer = $("#answer");
 				$textArea = $(".answer textarea");
 
-                const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
-                XTSetPageType(x_currentPage, "numeric", 1, weighting);
+                XTSetPageType(x_currentPage, "numeric", 1, XENITH.SCORE.pageWeight());
 
                 $("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("introduction")));
 
@@ -128,7 +127,7 @@
                 }
 
                 // are submitted answers going to be judged against correct answers or is it collecting opinions only?
-                const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+                const judge = XENITH.SCORE.pageJudge();
                 $pageContents.data("judge", judge);
 
 				// no. of tries allowed

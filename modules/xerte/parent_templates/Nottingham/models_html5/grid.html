@@ -40,7 +40,7 @@
 			labelData = $pageContents.data("labelData");
 			separator = $pageContents.data("separator");
 			columnLength = $pageContents.data("columnLength");
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			judge = XENITH.SCORE.pageJudge();
 		}
 
 		this.leavePage = function() {
@@ -573,7 +573,7 @@
 			$pageContents = $("#pageContents");
 
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			judge = XENITH.SCORE.pageJudge();
 
 			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
 			if (!(x_currentPageXML.getAttribute("feedback") != undefined && x_currentPageXML.getAttribute("feedback") != "")) {
@@ -1246,8 +1246,7 @@
 				return;
 			}
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
-			XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+			XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
 			const correctOptions = [];
 			const correctAnswer = [];

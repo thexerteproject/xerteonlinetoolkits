@@ -37,7 +37,7 @@
 			// function called every time the page is viewed after it has initially loaded
             this.pageChanged = function () {
 				$pageContents = $('#pageContents');
-                judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+                judge = XENITH.SCORE.pageJudge();
             };
 			
             // function called every time the size of the LO is changed
@@ -135,7 +135,6 @@
 					};
 					XTExitInteraction(x_currentPage, i, result, "", inputs[i], "", x_currentPageXML.getAttribute("trackinglabel"));
 
-
 					if (checkAnswers[i].correct) {
 						amountOfCorrect++;
 					}
@@ -155,15 +154,14 @@
 				$pageContents = $('#pageContents');
 
                 // are submitted answers going to be judged against correct answers or is it collecting opinions only?
-                judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+                judge = XENITH.SCORE.pageJudge();
 
-                const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
 				let nrInteractions = $(x_currentPageXML).children().length;
                 if ($.isNumeric(x_currentPageXML.getAttribute("numberAnswers"))) {
                     nrInteractions = Math.min(nrInteractions, Number(x_currentPageXML.getAttribute("numberAnswers")));
                 }
 
-                XTSetPageType(x_currentPage, 'numeric', nrInteractions, weighting);
+                XTSetPageType(x_currentPage, 'numeric', nrInteractions, XENITH.SCORE.pageWeight());
 
                 $("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("instruction")));
 

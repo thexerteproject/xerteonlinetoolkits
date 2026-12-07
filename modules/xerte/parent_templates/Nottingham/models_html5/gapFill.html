@@ -43,6 +43,8 @@
 			$feedbackTxt,
 			$audioHolder;
 
+		let judge;
+
 		this.tickTxt = x_getLangInfo(x_languageData.find("tick")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("tick")[0], "title") : "Correct";
 		this.crossTxt = x_getLangInfo(x_languageData.find("cross")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("cross")[0], "title") : "Incorrect";
 		this.correctedTxt = x_getLangInfo(x_languageData.find("cross")[0], "corrected") != undefined ? x_getLangInfo(x_languageData.find("cross")[0], "corrected") : "Corrected answer";
@@ -62,6 +64,7 @@
 			finished = $pageContents.data('finished');
 			score = $pageContents.data('score');
 			attempts = $pageContents.data('attempts');
+			judge = XENITH.SCORE.pageJudge();
 
 			if (!x_multipleAttemptsAllowed()) {
 				this.singleAttemptAllowed = true;
@@ -140,6 +143,9 @@
             } else {
 				this.singleAttemptAllowed = false;
 			}
+
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = XENITH.SCORE.pageJudge();
 
 			$("#mainText").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
 
@@ -465,10 +471,6 @@
 				.each(function() {
 					$(this).data("index", $targetHolder.find("input").index($(this))); // stored here as using .index() won't return result needed as there are other elements (line breaks etc.) in $targetHolder
 				});
-
-			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			// if answers are not judged, force mark at end
-			const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 
 			// mark immediately
 			if ((x_currentPageXML.getAttribute("markEnd") == undefined || x_currentPageXML.getAttribute("markEnd") == "false") && !this.singleAttemptAllowed && judge) {
@@ -1338,7 +1340,6 @@
 
 		// fill blank mode: submit answers - either because submit button clicked or on leaving the page
 		this.fillInSubmit = function(forced) {
-			const judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
 
 			// no answers submitted
 			if ($targetHolder.find("input").filter(function() { return $(this).val() != ""; }).length == 0) {
@@ -1669,14 +1670,10 @@
 		this.initTracking = function() {
 			// Track the gapfill page
 			// fill blank is only mode that allows for no judging of answers
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("interactivity") == "Fill in Blank" ? x_currentPageXML.getAttribute("judge") : true);
-
-			if (x_currentPageXML.getAttribute("interactivity") !== "Drag Drop")  // text fill in blank or drop down
-			{
-                XTSetPageType(x_currentPage, 'numeric', answerData.length, weighting);
-			}
-			else { // drag & drop
-                XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+			if (x_currentPageXML.getAttribute("interactivity") !== "Drag Drop") {  // text fill in blank or drop down
+                XTSetPageType(x_currentPage, 'numeric', answerData.length, XENITH.SCORE.pageWeight());
+			} else { // drag & drop
+                XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
             }
 		}
 		

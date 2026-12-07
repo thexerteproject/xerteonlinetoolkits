@@ -167,12 +167,12 @@
         };
 
         this.init = function() {
-            this.startTracking();
+            XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
             numAttempts = 0;
 
             // are submitted answers going to be judged against correct answers or is it collecting opinions only?
-            judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+            judge = XENITH.SCORE.pageJudge();
 
             // ** does attemptsAllowed work well with this "attempts" option?
             allowedAttempts = judge && x_currentPageXML.getAttribute("attempts") != undefined && Number(x_currentPageXML.getAttribute("attempts")) > 0 ? Number(x_currentPageXML.getAttribute("attempts")) : 0;
@@ -298,11 +298,6 @@
 			
 			$x_pageHolder.scrollTop(0);
 			this.createLabels();
-        };
-
-        this.startTracking = function() {
-            const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
         };
 
         this.createLabels = function() {
@@ -781,7 +776,6 @@
         };
 
         this.showFeedBackandTrackResults = function(isAttempt, forceLock) {
-            // ** this needs to be tidied up now answers anren't submitted automatically on leaving the page
             $x_pageHolder.scrollTop(0);
             $pageContents.data("selectedLabel", "");
 

@@ -150,8 +150,7 @@
         this.setup =function() {
 
 			// Track the dictation page
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), { value: x_currentPageXML.getAttribute("showCorrectness"), fallback: false });
-			XTSetPageType(x_currentPage, 'numeric', $pageContents.data("captionInfo").length, weighting);
+			XTSetPageType(x_currentPage, 'numeric', $pageContents.data("captionInfo").length, XENITH.SCORE.pageWeight());
 
 			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
 
@@ -201,7 +200,7 @@
 					let feedback = "";
 
 					// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-					const judge = x_checkIfJudged(x_currentPageXML.getAttribute("showCorrectness"), false);
+					const judge = XENITH.SCORE.pageJudge();
 
 					if (judge) {
 						//Formats the answer to te correct format, so we can compare it with the input to check if it is correct

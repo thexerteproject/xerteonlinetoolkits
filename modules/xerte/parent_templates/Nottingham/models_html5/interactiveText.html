@@ -66,6 +66,8 @@
 			if (x_currentPageXML.getAttribute("interactivity") == "find" || x_currentPageXML.getAttribute("interactivity") == "find2") {
 				findAllowSelectionOfAllWords = (x_currentPageXML.getAttribute("findAllowSelectionOfAllWords") != undefined ? x_currentPageXML.getAttribute("findAllowSelectionOfAllWords") === "true" : false);
 			}
+
+			judge = XENITH.SCORE.pageJudge();
 		};
 
 		this.leavePage = function() {
@@ -1533,20 +1535,19 @@
 
 		this.startTracking = function() {
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			judge = XENITH.SCORE.pageJudge();
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), x_currentPageXML.getAttribute("judge"));
 			if (x_currentPageXML.getAttribute("interactivity") == "find2") {
 				// find (mark at end) interactivity type
 				const nr = groupInfo.filter(function (gi) {
 					return gi.numSubGroups > 0 && gi.name !== "#distractor#";
 				}).length;
 				if (nr > 0) {
-					XTSetPageType(x_currentPage, 'numeric', nr, weighting);
+					XTSetPageType(x_currentPage, 'numeric', nr, XENITH.SCORE.pageWeight());
 				}
 			} else {
 				// mcq interactivity type
-				XTSetPageType(x_currentPage, 'numeric', $pageContents.data("mcqAnswers").length, weighting);
+				XTSetPageType(x_currentPage, 'numeric', $pageContents.data("mcqAnswers").length, XENITH.SCORE.pageWeight());
 			}
 		};
 	};

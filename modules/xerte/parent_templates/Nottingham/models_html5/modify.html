@@ -44,8 +44,7 @@
 			const feedbackBtnTxt = x_currentPageXML.getAttribute("feedbackBtnTxt") == undefined ? "Submit" : x_currentPageXML.getAttribute("feedbackBtnTxt");
 
 			// as there is no correct answer, the score weight will always be zero unless the project level 'scoreTasks' is set to 'all' (by default non-judged tasks do not contribute to the score)
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), false);
-			XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+			XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
 			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("pageTxt")));
 

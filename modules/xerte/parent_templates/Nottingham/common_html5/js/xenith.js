@@ -68,15 +68,7 @@ var x_languageData  = [],
 		{name: 'resource',			defaultIconClass:'fa fa-folder-open',				custom: 'resourceIc',		defaultFA: 'fa fa-folder-open'},			// resources
 		{name: 'intro',				defaultIconClass:'x_projectIntro',					custom: 'introIc',			defaultFA: 'fas fa-info'},					// project introduction
 		{name: 'pageIntro',			defaultIconClass:'fas fa-info',						custom: 'pageIntroIc',		defaultFA: 'fas fa-info'}					// page introduction
-	],
-	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
-	// these arrays are used when the score is calculated based on the entire project rather than just viewed pages
-	x_judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "hotSpotQuestion", "interactiveText", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
-		"interactiveTable", "interactiveVideo", "grid"],
-	x_opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight"],
-	x_scoredPages = []; // will contain info about all pages in project that will contribute to the score
-	// ** missing model types? 360 image, decision tree, documentation, inventory, mediaLesson, games (crossword, hangman, memory, wordsearch), youTube, results (why have I put youtube & results in this list?)
-	// ** after I have gone through all of these & added trackingWeight & judge - look at the top of the html models for additional notes re. other things that need to be done
+	];
 
 // Determine whether offline mode or not
 var xot_offline = !(typeof modelfilestrs === 'undefined');
@@ -619,136 +611,6 @@ x_projectDataLoaded = function(xmlData) {
 				}
 			}
 
-			/* ** TODO this is all still WIP and not working yet */
-			// ** this will change existing projects - document this (defaults used to be opinion included and viewed only)
-			// ** should there also be an option to calculate completion only on the pages that have been viewed (makes more sense when completion is on attempt rather than view but could confuse / lock tracked projects) complicates things in tracked projects as they lock on completion
-			const forTestingDeleteLater = []; // ** delete later - this is just here for testing
-
-			// by default, all judged pages that generate a score will contribute to the score calculations
-			// if scoreScope == "false", unviewed pages are not included in score calculations
-			if (x_params.scoreScope !== "false") {
-				for (let i=0; i<x_pages.length; i++) { // ** can menu page cause problems? index issues if menu page is added to this array later?
-
-					// by default, only 'judged' tasks contribute to the score calculations
-					// judged tasks have the user's submitted answer checked against a correct answer (rather than being used to gather opinions)
-					// if scoreTasks == "all", opinion type questions also contribute to score calculations
-					if ($.inArray(x_pages[i].nodeName, x_judgedModels) > -1 || (x_params.scoreTasks === "all" && $.inArray(x_pages[i].nodeName, x_opinionModels) > -1)) {
-
-						// if page has a tracking weight of zero then the page does not contribute to the score
-						if (x_pages[i].getAttribute("trackingWeight") === null || Number(x_pages[i].getAttribute("trackingWeight")) !== 0) {
-
-							// now check whether each page is being judged or not
-							let pageJudge;
-							let weightFallback = 1;
-
-							if ($.inArray(x_pages[i].nodeName, x_opinionModels) > -1) {
-								// these pages are never judged
-								pageJudge = false;
-
-								if (x_pages[i].nodeName === "opinion") {
-									// opinion pages have weight of zero by default
-									weightFallback = 0;
-								}
-
-							} else {
-								// these pages may have judge turned on / off with mark answers property
-								// there is inconsistency in the name of the xwd property that determines if an activity is judged or not
-								// most pages use 'judge' but there are some other properties that need checking for specific pages
-								let judgeProperty = "judge";
-								let judgeDefault = true;
-								let judgeOverride;
-
-								if (x_pages[i].nodeName === "dictation") {
-									judgeProperty = "showCorrectness";
-									judgeDefault = false;
-
-								} else if (x_pages[i].nodeName === "mcq" || x_pages[i].nodeName === "hotSpotQuestion" || x_pages[i].nodeName === "quiz") {
-									// these pages can also not be judged if none of the answer options are set as correct
-									// this should take precedence over judge property
-
-									let correctProperty = "correct";
-									if (x_pages[i].nodeName === "hotSpotQuestion") {
-										correctProperty = "truth";
-									}
-
-									let options = $(x_pages[i]).children();
-									if (x_pages[i].nodeName === "quiz") {
-										options = $(x_pages[i]).children().children();
-									}
-
-									let hasCorrectOption = false;
-									options.each(function () {
-										if (this.getAttribute(correctProperty) === "true") {
-											hasCorrectOption = true;
-											return false;
-										}
-									});
-
-									if (!hasCorrectOption) {
-										judgeOverride = false;
-									} else {
-										if (x_pages[i].nodeName === "mcq") {
-											judgeProperty = "markFeedback";
-										}
-									}
-
-								} else if (x_pages[i].nodeName === "gapFill") {
-									if (x_pages[i].getAttribute("interactivity") === "Drop Down Menu") { // ** & drag drop too?
-										// ** these are always judged so shouldn't pay attention to the judge property
-										// ** rather than exclude these here, maybe change so they do have an opinion version
-									}
-
-								} else if (x_pages[i].nodeName === "interactiveText") {
-									// some interaction types do not make sense to contribute to the score - always skip these
-									const judgedInts = [/*"find", */"find2", "mcq"]; // ** find (mark immediately) mode currently has no score but may in future
-									if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
-										continue;
-									}
-								}
-
-								pageJudge = judgeOverride !== undefined ? judgeOverride : x_checkIfJudged(x_pages[i].getAttribute(judgeProperty), judgeDefault);
-							}
-
-							const pageWeight = x_calculateWeight({ value: x_pages[i].getAttribute("trackingWeight"), fallback: weightFallback }, pageJudge);
-							// ** other ones to look at edge cases:
-							// ** interactive video child - judge
-
-							if ((x_params.scoreTasks === "all" || pageJudge !== false) && pageWeight > 0) {
-								const scoreData = {
-									index: i,
-									type: x_pages[i].nodeName,
-									judge: pageJudge,
-									weight: pageWeight
-								};
-								x_scoredPages.push(scoreData);
-							}
-
-							// ** this is just here for testing - can delete later
-							const scoreData = {
-								index: i,
-								type: x_pages[i].nodeName,
-								judge: pageJudge,
-								weight: pageWeight
-							};
-							forTestingDeleteLater.push(scoreData);
-							// ** to here
-						}
-					}
-				}
-				// ** might have to look at lti - does it do a score that is score weighted against completion?
-				// ** what about results page tailored feedback - if viewed midway through a project this will be different to currently
-				console.log("score based on whole project");
-				console.log(x_scoredPages);
-				// ** need to finish work on all the page models before I can do something with x_scoredPages as I need to know that they all have trackingWeight & judge properties
-
-				console.log(forTestingDeleteLater);
-
-			} else {
-				// only viewed pages are included in score calculations
-				console.log("score viewed pages only");
-				console.log("include opinion type tasks: " + x_params.scoreTasks === "all");
-			}
-
 			// will a sidebar need to be built?
 			// need to know now as depending on how it's set up it can change the navigation and displayMode
 			XENITH.SIDEBAR.init();
@@ -765,6 +627,9 @@ x_projectDataLoaded = function(xmlData) {
 					XENITH.PAGEMENU.init("page");
 				}
 			}
+
+			// build an array of all pages that will contribute to the score
+			XENITH.SCORE.init();
 
 			if (x_params.fixDisplay != undefined) {
 				if ($.isNumeric(x_params.fixDisplay.split(",")[0]) == true && $.isNumeric(x_params.fixDisplay.split(",")[1]) == true) {
@@ -3227,50 +3092,6 @@ function x_closeStandAlonePage(event) {
 	if (x_pageInfo[x_currentPage].type == "connectorMenu") {
 		connectorMenu.checkVisited();
 	}
-}
-
-// function returns the tracking weight for a page
-function x_calculateWeight(weight, judge) {
-	let fallback = 1.0; // default tracking weight is normally 1 when no trackingWeight property added
-	if (weight !== null && typeof weight === 'object') {
-		if (weight.fallback != undefined) {
-			fallback = weight.fallback; // some pages might have a different fallback value (if weight is zero by default)
-		}
-		weight = weight.value;
-	}
-	let pageWeight = fallback;
-
-	// pages that aren't judged have zero tracking weight unless this is changed at project level (in project score optional property group)
-	let judgeFallback = true; // default
-	if (judge !== null && typeof judge === 'object') {
-		if (judge.fallback != undefined) {
-			judgeFallback = judge.fallback; // some pages might have a different fallback value (if judge is off by default)
-		}
-		judge = judge.value;
-	}
-
-	if (!x_checkIfJudged(judge, judgeFallback) && x_params.scoreTasks !== "all") {
-		pageWeight = 0.0;
-
-	} else if (weight !== null && $.isNumeric(weight)) {
-		pageWeight = Number(weight);
-	}
-
-	return pageWeight;
-}
-
-// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-function x_checkIfJudged(judge, fallback) {
-	let pageJudge;
-	if (judge === "false" || judge === false) {
-		pageJudge = false;
-	} else if (judge === "true" || judge === true) {
-		pageJudge = true;
-	} else {
-		// judge is normally true by default but some pages might have a different fallback value
-		pageJudge = fallback !== undefined ? fallback : true;
-	}
-	return pageJudge;
 }
 
 function x_endPageTracking(pagechange, x_gotoPage) {
@@ -8675,6 +8496,229 @@ var XENITH = (function ($, parent) { var self = parent.SAVESESSION = {};
 
 	// make some public methods
 	self.init = init;
+
+	return parent;
+
+})(jQuery, XENITH || {});
+
+
+// ***** PROJECT SCORING *****
+// ** this will change existing projects - document this (defaults used to be opinion included and viewed only)
+var XENITH = (function ($, parent) { var self = parent.SCORE = {};
+	// declare global variables
+	const pageScoreData = []; // will contain info about all pages in project that have the potential to contribute to the score
+
+	// declare local variables
+	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
+	const judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+		"interactiveVideo", // ** to review
+		"crossword", "hangman", "media360", "mediaLesson"]; // ** not currently tracked
+	const opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight",
+		"decision", "documentation", "inventory"]; // ** not currently tracked
+
+	// function finds all pages that may contribute to the score
+	function init() {
+		for (let i=0; i<x_pages.length; i++) {
+
+			// by default, only 'judged' tasks contribute to the score calculations
+			// judged tasks have the user's submitted answer checked against a correct answer (rather than being used to gather opinions)
+			// if scoreTasks == "all", opinion type questions also contribute to score calculations
+			if (x_pages[i] !== "menu" && ($.inArray(x_pages[i].nodeName, judgedModels) > -1 || (x_params.scoreTasks === "all" && $.inArray(x_pages[i].nodeName, opinionModels) > -1))) {
+
+				// now check whether each page is being judged or not
+				let pageJudge;
+				let weightFallback = 1; // default tracking weight is normally 1 when no trackingWeight property added
+
+				if ($.inArray(x_pages[i].nodeName, opinionModels) > -1) {
+					// these pages are never judged
+					pageJudge = false;
+
+					if (x_pages[i].nodeName === "opinion") {
+						// opinion pages have weight of zero by default
+						weightFallback = 0;
+					}
+
+				} else {
+					// these pages may have judge turned on / off with mark answers property
+					// there is inconsistency in the name of the xwd property that determines if an activity is judged or not
+					// most pages use 'judge' but there are some other properties that need checking for specific pages
+					let judgeProperty = "judge";
+					let judgeDefault = true;
+					let judgeOverride;
+
+					if (x_pages[i].nodeName === "dictation") {
+						judgeProperty = "showCorrectness";
+						judgeDefault = false;
+
+					} else if (x_pages[i].nodeName === "mcq" || x_pages[i].nodeName === "hotSpotQuestion" || x_pages[i].nodeName === "quiz" ||
+						x_pages[i].nodeName === "mediaLesson" || x_pages[i].nodeName === "interactiveVideo") {
+						// these pages can also not be judged if none of the answer options are set as correct
+						// this should take precedence over judge property
+
+						let correctProperty = "correct";
+						if (x_pages[i].nodeName === "hotSpotQuestion") {
+							correctProperty = "truth";
+						}
+
+						let options = $(x_pages[i]).children();
+						if (x_pages[i].nodeName === "quiz") {
+							options = $(x_pages[i]).children().children();
+						} else if (x_pages[i].nodeName === "mediaLesson") {
+							options = $(x_pages[i]).children().children("synchMCQ").children();
+						} else if (x_pages[i].nodeName === "interactiveVideo") {
+							options = $(x_pages[i]).children().children("ivSynchMCQ").children();
+						}
+
+						if (options.length === 0) {
+							continue;
+						}
+
+						let hasCorrectOption = false;
+						options.each(function () {
+							if ((x_pages[i].nodeName === "mediaLesson" || x_pages[i].nodeName === "interactiveVideo") &&
+								this.parent().getAttribute("judge") !== "false" && this.getAttribute(correctProperty) === "true") {
+								// mediaLesson & interactiveVideo have an extra judge property at question level too
+								hasCorrectOption = true;
+								return false;
+
+							} else if (this.getAttribute(correctProperty) === "true") {
+								hasCorrectOption = true;
+								return false;
+							}
+						});
+
+						if (!hasCorrectOption) {
+							judgeOverride = false;
+						} else {
+							if (x_pages[i].nodeName === "mcq") {
+								judgeProperty = "markFeedback";
+							}
+						}
+
+					} else if (x_pages[i].nodeName === "interactiveText") {
+						// some interaction types do not make sense to contribute to the score - always skip these
+						const judgedInts = ["find2", "mcq"];
+						if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
+							continue;
+						}
+
+					} else if (x_pages[i].nodeName === "media360") {
+						// there is only something to judge / score if there is a password protected locked hotspot
+						let hasCorrectOption = false;
+						$(x_pages[i]).children().children().each(function () {
+							if (this.getAttribute("lock") === "true" &&
+								$(x_pages[i]).children().children().getAttribute("unlockOn") === "password" &&
+								$(x_pages[i]).children().children().getAttribute("unlockPswd").trim() !== "") {
+								hasCorrectOption = true;
+								return false;
+							}
+						});
+
+						if (!hasCorrectOption) {
+							continue;
+						}
+
+					} else if (x_pages[i].nodeName === "interactiveTable") {
+						// there is only something to judge / score if this page contains questions
+						let hasQuestion = false;
+						$(x_pages[i]).children().each(function () {
+							if (this.getAttribute("cellType") === "question") {
+								hasQuestion = true;
+								return false;
+							}
+						});
+
+						if (!hasQuestion) {
+							continue;
+						}
+					}
+
+					// some pages / interactions are always judged as it doesn't make sense to have an opinion-only version
+					if ((x_pages[i].nodeName === "gapFill" && (x_pages[i].getAttribute("interactivity") === "Drop Down Menu" || x_pages[i].getAttribute("interactivity") === "Drag Drop")) ||
+						x_pages[i].nodeName === "media360" ||
+						x_pages[i].nodeName === "crossword" ||
+						x_pages[i].nodeName === "hangman") {
+							judgeOverride = true;
+					}
+
+					pageJudge = judgeOverride !== undefined ? judgeOverride : resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
+				}
+
+				const pageWeight = resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge);
+
+				// don't just exclude pages from here that have tasks that don't contribute to the score as this data may be used in the page models too
+				const pageData = {
+					index: i,
+					type: x_pages[i].nodeName,
+					judge: pageJudge,
+					weight: pageWeight,
+					score: (x_params.scoreTasks === "all" || pageJudge) && pageWeight > 0
+				};
+				pageScoreData.push(pageData);
+			}
+		}
+
+		// ** does lti do a score that is weighted against completion? do I need to change this?
+		// ** what about results page tailored feedback - if viewed midway through a project this will be different to currently
+		console.log("page score data:");
+		console.log(pageScoreData);
+
+		// by default, all judged pages that generate a score will contribute to the score calculations
+		// if scoreScope == "false", unviewed pages are not included in score calculations
+		if (x_params.scoreScope !== "false") {
+			console.log("score based on whole project");
+		} else {
+			console.log("score viewed pages only");
+		}
+	}
+
+	// function returns the tracking weight for a page
+	function resolveWeight(trackWeight, fallback, judge) {
+		if (!judge && x_params.scoreTasks !== "all") {
+			return 0;
+		} else if (trackWeight !== null && $.isNumeric(trackWeight)) {
+			return Number(trackWeight);
+		} else {
+			return fallback;
+		}
+	}
+
+	// functions returns whether the page contains a judged activity - where submitted answers are checked against correct answers
+	// if false, the activity is collecting opinions only
+	function resolveJudge(judge, fallback) {
+		if (judge === "false" || judge === false) {
+			return false;
+		} else if (judge === "true" || judge === true) {
+			return true;
+		} else {
+			return fallback;
+		}
+	}
+
+	// function returns the tracking weight for a page
+	function pageWeight(pageIndex) {
+		const index = pageIndex != undefined ? pageIndex : x_currentPage;
+		const page = pageScoreData.find(function (p) {
+			return p.index === index;
+		});
+		return page != undefined ? page.weight : 0;
+	}
+
+	// functions returns whether the page contains a judged activity - where submitted answers are checked against correct answers
+	// if false, the activity is collecting opinions only
+	function pageJudge(pageIndex) {
+		const index = pageIndex != undefined ? pageIndex : x_currentPage;
+		const page = pageScoreData.find(function (p) {
+			return p.index === index;
+		});
+		return page != undefined ? page.judge === true : false;
+	}
+
+	// make some public methods
+	self.pageScoreData = pageScoreData;
+	self.init = init;
+	self.pageWeight = pageWeight;
+	self.pageJudge = pageJudge;
 
 	return parent;
 

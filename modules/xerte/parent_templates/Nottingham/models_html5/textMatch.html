@@ -39,7 +39,7 @@
 			$pageContents = $("#pageContents");
 			numAttempts = $pageContents.data("numAttempts");
 
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			judge = XENITH.SCORE.pageJudge();
 		}
 		
 		// function called every time the size of the LO is changed
@@ -121,7 +121,7 @@
 		
 		this.init = function() {
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
+			judge = XENITH.SCORE.pageJudge();
 
 			$pageContents = $("#pageContents");
 
@@ -503,9 +503,7 @@
 		
 		this.initTracking = function(){
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
-
-            XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+            XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 
 			const correctOptions = [];
 			const correctAnswers = [];

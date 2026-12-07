@@ -206,8 +206,7 @@
 			if (names.length > 0) {
 
 				// as there is no correct answer, the score weight will always be zero unless the project level 'scoreTasks' is set to 'all' (by default non-judged tasks do not contribute to the score)
-				const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), false);
-				XTSetPageType(x_currentPage, 'numeric', names.length, weighting);
+				XTSetPageType(x_currentPage, 'numeric', names.length, XENITH.SCORE.pageWeight());
 
 				// add all the prompts & text areas to the page
 				const answerFieldLabel = x_currentPageXML.getAttribute("answerFieldLabel") != undefined ? x_currentPageXML.getAttribute("answerFieldLabel") : "Answer";

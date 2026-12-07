@@ -496,7 +496,7 @@
 	  selectAreaTip="Select Area"
 	  resetImageTip="Reset Image"
 	  toggleScreenTip="Toggle Full Screen"
-	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
+	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" submitTxt="Your response has been submitted" submitTxt2="Your responses have been submitted" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
       exploreTxt="Explore the text. Click on the various parts to learn more."
       showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous"
       findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Click the text to make selections." findTxtNoJudge="Click a group to begin, then click the text to make selections." findTxt3NoJudge="Click the text to make selections." findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" findCheckTxtNoJudge="Submit"
@@ -8871,8 +8871,12 @@
       </infoIcons>
     </iconGroup>
 
+    <attemptGroup label="Attempts allowed" type="group" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed">
+      <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" conditionTrigger="true"/>
+      <attempts label="Number of attempts" defaultValue="2" type="NumericStepper" min="0" max="10" step="1" condition="judge!='false'&amp;&amp;attemptsAllowed!='single'&amp;&amp;(attemptsAllowed=='multiple'||treeroot.attemptsAllowed!='single')" optional="true" tooltip="The number of attempts allowed for each question before the correct answer is shown. When attempts is set to zero, an unlimited amount of attempts is allowed and the correct answer will never be shown when an incorrect answer has been submitted."/>
+    </attemptGroup>
+
     <reveal label="Reveal Interactive Cells" type="ComboBox" options="All at once,One at a time,One row at a time,One column at a time" data="all,one,row,col" defaultValue="all" conditionTrigger="true" optional="true"/>
-    <attempts label="Attempts Allowed" defaultValue="2" type="NumericStepper" min="0" max="10" step="1" optional="true" tooltip="The number of attempts allowed for each question before the correct answer is shown. When attempts is set to zero, an unlimited amount of attempts is allowed and the correct answer will never be shown when an incorrect answer has been submitted."/>
     <feedback label="Feedback" type="TextArea" height="40" optional="true" tooltip="Feedback shown when after all cells have been interacted with"/>
 
     <delimiters type="group" label="Delimiters" optional="true">
@@ -8880,16 +8884,19 @@
       <dropDownDelimiter label="Drop Down Menu Option" type="textInput" defaultValue="/" optional="true" tooltip="The character separating the options that will appear within a drop down menu, e.g. England/Scotland/Wales, where the first in the list is the correct answer"/>
     </delimiters>
 
-    <trackingWeight label="Tracking Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+    <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+    <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
     <submitLabel label="Submit Label" type="TextInput" wysiwyg="true" divider="true" language="true"/>
     <continueLabel label="Continue Label" type="TextInput" wysiwyg="true" language="true"/>
-    <correctTxt label="Correct Answer" type="TextInput" wysiwyg="true" language="true"/>
-    <incorrectTxt label="Incorrect Answer" type="TextInput" wysiwyg="true" language="true"/>
-    <correctFbTxt label="Correct Answer Feedback" type="TextInput" wysiwyg="true" language="true"/>
+    <submitTxt label="Feedback Single" type="TextInput" wysiwyg="true" language="true" defaultValue="" mandatory="true" condition="judge=='false'"/>
+    <submitTxt2 label="Feedback Multiple" type="TextInput" wysiwyg="true" language="true" defaultValue="" mandatory="true" condition="judge=='false'"/>
+    <correctTxt label="Correct Answer" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
+    <incorrectTxt label="Incorrect Answer" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
+    <correctFbTxt label="Correct Answer Feedback" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
     <incomplete label="Incomplete Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Complete the exercise"/>
-    <srIncorrectTxt label="Correct Answer (screen readers only)" type="TextInput" language="true"/>
-    <srCorrectTxt label="Incorrect Answer (screen readers only)" type="TextInput" language="true"/>
+    <srIncorrectTxt label="Correct Answer (screen readers only)" type="TextInput" language="true" condition="judge!='false'"/>
+    <srCorrectTxt label="Incorrect Answer (screen readers only)" type="TextInput" language="true" condition="judge!='false'"/>
 
     <newNodes>
       <tableCell><![CDATA[<tableCell name="Cell" fieldPos="" cellType="question" text="" showIn="cell" replace="end" required="false" answer="" type="text" qShowIn="cell" qText="" qAfter="true" qAfterInfo="submitted" />]]></tableCell>
@@ -9016,9 +9023,9 @@
 
     <question label="Question" type="group" tooltip="Display a text field or drop down menu in the table cell" condition="cellType=='question'">
       <type label="Type" options="Text field,Drop down menu" type="ComboBox" data="text,menu" defaultValue="text" condition="cellType=='question'" tooltip="When set to drop down menu, use slashes to separate answer options, e.g. England/Scotland/Wales where the first option is the correct answer"/>
-      <answer label="Answer" type="TextInput" defaultValue="" placeholder="Enter answer here" condition="cellType=='question'" tooltip="Where there is more than possible correct answer, list each one separated by a comma"/>
+      <answer label="Answer" type="TextInput" defaultValue="" placeholder="Enter answer here" condition="cellType=='question'&amp;&amp;(type=='menu'||judge!='false')" tooltip="Where there is more than possible correct answer, list each one separated by a comma"/>
       <qShowIn label="Display In" type="ComboBox" options="Cell,Lightbox" data="cell,lightbox" defaultValue="cell" conditionTrigger="true" condition="cellType=='question'" tooltip="Determines where the question is shown"/>
-      <qText label="Text" type="TextArea" height="50" defaultValue="" placeholder="Enter text here" condition="cellType=='question'&amp;&amp;qShowIn=='lightbox'"/>"
+      <qText label="Text" type="TextArea" height="50" defaultValue="" placeholder="Enter text here" condition="cellType=='question'&amp;&amp;qShowIn=='lightbox'"/>
     </question>
 
     <feedback label="Feedback" type="TextArea" height="50" defaultValue="" optional="true" condition="cellType=='question'&amp;&amp;qShowIn=='lightbox'"/>
@@ -9649,7 +9656,7 @@
 		<name label="Title" type="TextInput" wysiwyg="true"/>
 		<HotSpot label="Choose location" type="LocPicker" defaultValue="ERROR"/>
 		<text label="Question" type="TextArea" height="100" placeholder="Enter question text here"/>
-		<judge label="Mark Answer" type="CheckBox" defaultvalue="true" optional="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect. When unmarked, a score of 100% will be recorded for the completed activity. Set the tracking weight to 0 if you do not want the score to count in the end result."/>
+		<judge label="Mark Answer" type="CheckBox" defaultValue="true" optional="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect. When unmarked, a score of 100% will be recorded for the completed activity. Set the tracking weight to 0 if you do not want the score to count in the end result."/>
 		<!--<type label="Question Type" type="ComboBox" options="Buttons,Radio Buttons,Drop Down Menu" data="button,radio,list" width="150"/>-->
 		<!--<type label="Question Type" type="ComboBox" options="Radio Buttons" data="radio" width="150"/>-->
 		<answerType label="Answer Type" type="ComboBox" options="Single Answer,Multiple Answer" data="single,multiple" width="150"/>

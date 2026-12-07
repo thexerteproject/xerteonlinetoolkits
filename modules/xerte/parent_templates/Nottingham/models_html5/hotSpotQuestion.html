@@ -42,7 +42,7 @@
 
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
-			this.checkIfJudged();
+			judge = XENITH.SCORE.pageJudge();
 
 			$pageContents = $('#pageContents');
 			$img = $("#image");
@@ -101,11 +101,9 @@
 			
 			$pageContents = $('#pageContents');
 
-			this.checkIfJudged();
+			judge = XENITH.SCORE.pageJudge();
 
-			const weighting = x_calculateWeight(x_currentPageXML.getAttribute("trackingWeight"), judge);
-
-			XTSetPageType(x_currentPage, 'numeric', 1, weighting);
+			XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
 			
 			var $textHolder = $('#textHolder');
 			var $mainTxt = $('#mainTxt');
@@ -661,26 +659,6 @@
 				highlightsArray.forEach((highlight) =>{
 					$("area").off('click')
 				})
-			}
-		};
-
-		// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-		this.checkIfJudged = function() {
-			judge = x_checkIfJudged(x_currentPageXML.getAttribute("judge"));
-
-			if (judge) {
-				// may also be unjudged as no correct answers set
-				let judgeOverride = true;
-				$(x_currentPageXML).children().each(function () {
-					if (this.getAttribute('truth') == 'true') {
-						judgeOverride = false;
-						return false;
-					}
-				});
-
-				if (judgeOverride) {
-					judge = false;
-				}
 			}
 		};
 	};
