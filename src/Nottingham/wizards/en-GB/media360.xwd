@@ -44,6 +44,8 @@
 		<hsSize label="Size" type="NumericStepper" min="5" max="25" step="1" defaultValue="14" optional="true"/>
 	</hsAppearance>
 
+	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
+
 	<zoomInTxt label="Zoom In" type="TextInput" wysiwyg="true" language="true"/>
 	<zoomOutTxt label="Zoom Out" type="TextInput" wysiwyg="true" language="true"/>
 	<fullScreenTxt label="Full Screen" type="TextInput" wysiwyg="true" language="true"/>
@@ -96,7 +98,6 @@
 		<bottom label="Bottom" optional="true" type="media" condition="cubemapcb!='false'"/>
 	</cubemapimages>
 
-	
 	<compass label="Compass" type="CheckBox" defaultValue="true" optional="true"/>
 	
 	<initPos label="Initial View" type="view360" defaultValue="" optional="true" tooltip="The initial orientation for this scene"/>

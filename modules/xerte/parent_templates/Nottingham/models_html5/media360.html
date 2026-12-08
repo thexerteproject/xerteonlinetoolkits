@@ -30,6 +30,8 @@
 			currentScene,
 			videoResize = true,
 			firstLoad;
+
+		let judge;
 		
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
@@ -40,6 +42,8 @@
 			scenes = $pageContents.data('scenes');
 			lockedHs = $pageContents.data('lockedHs');
 			currentScene = $pageContents.data('currentScene');
+
+			judge = XENITH.SCORE.pageJudge();
 			
 			// sometimes when returning to the page the panorama isn't shown correctly or hotspots aren't in correct place
 			this.fixView();
@@ -80,6 +84,22 @@
 			$pageContents = $("#pageContents");
 			$panoramaHolder = $('#panoramaHolder');
 			$panorama = $('#panorama');
+
+			// this page is only marked if it includes locked hotspots
+			judge = XENITH.SCORE.pageJudge();
+
+			if (judge) {
+				let numQs = 0;
+				$(x_currentPageXML).children().children().each(function () {
+					if (this.getAttribute("lock") === "true" &&
+						this.getAttribute("unlockOn") === "password" &&
+						this.getAttribute("unlockPswd").trim() !== "") {
+						numQs++;
+					}
+				});
+
+				XTSetPageType(x_currentPage, 'numeric', numQs, XENITH.SCORE.pageWeight());
+			}
 			
 			// Load in the required scripts before we begin
 			var filePath = x_templateLocation + 'common_html5/js/pannellum/';
@@ -118,6 +138,7 @@
 			var firstScene;
 			scenes = {};
 			lockedHs = [];
+			let hsCount = 0;
 
 			// collate info about different scenes
 			$(x_currentPageXML).children().each(function(i) {
@@ -188,18 +209,15 @@
 						colour1 = colour1.indexOf('0x') === 0 ? colour1.replace("0x", "#") : colour1;
 						colour2 = colour2.indexOf('0x') === 0 ? colour2.replace("0x", "#") : colour2;
 						
-						// store info about hotspots that are locked
-						if (this.getAttribute('lock') == 'true') {
-							var hsInfo = { id: this.getAttribute('linkID'), scene: thisId };
-							hsInfo.locked = true;
-							hsInfo.unlock = this.getAttribute('unlock');
-							lockedHs.push(hsInfo);
-						}
-						
 						var lockInfo;
-						if (this.getAttribute('lock') == undefined || this.getAttribute('lock') == 'false') {
+						if (this.getAttribute('lock') !== 'true') {
 							lockInfo = false;
 						} else {
+							// store info about hotspots that are locked
+							var hsInfo = { id: this.getAttribute('linkID'), scene: thisId, index: lockedHs.length };
+							hsInfo.locked = true;
+							hsInfo.unlock = this.getAttribute('unlock');
+
 							lockInfo = {
 								hide: this.getAttribute('lockHide') != undefined ? this.getAttribute('lockHide') : 'false',
 								tip: this.getAttribute('lockTip') != undefined ? this.getAttribute('lockTip') : 'false',
@@ -209,12 +227,20 @@
 								unlockPswdTxt: this.getAttribute('unlockPswdTxt') != undefined ? this.getAttribute('unlockPswdTxt') : 'false',
 								unlockCase: this.getAttribute('unlockCase') != undefined ? this.getAttribute('unlockCase') : 'true'
 							};
+
+							if (lockInfo.unlockOn === "password" && lockInfo.unlockPswd !== false && lockInfo.unlockPswd.trim() !== "") {
+								XTEnterInteraction(x_currentPage, hsCount, 'fill-in', x_GetTrackingTextFromHTML(this.getAttribute("name")), [], [lockInfo.unlockPswd], "Correct", x_currentPageXML.getAttribute("grouping"));
+								lockInfo.hsCount = hsCount;
+								hsCount++;
+								hsInfo.pswd = null;
+							}
+
+							lockedHs.push(hsInfo);
 						}
 
 						var thisHs = {
-                                                        'pitch': this.getAttribute('p'),
-                                                        'yaw': this.getAttribute('y'),
-
+							'pitch': this.getAttribute('p'),
+							'yaw': this.getAttribute('y'),
 							'cssClass': 'hotspot360Icon',
 							'clickHandlerFunc': media360.hsClicked,
 							'createTooltipFunc': media360.hsCreated,
@@ -844,7 +870,6 @@
 				
 			// locked hotspot is password protected
 			} else if ($hs.data('lockInfo') != undefined && $hs.data('lockInfo').unlockOn == 'password') {
-				
 				var caseSensitive = $hs.data('lockInfo').unlockCase,
 					pswd = caseSensitive == 'false' ? $hs.data('lockInfo').unlockPswd.toLowerCase() : $hs.data('lockInfo').unlockPswd,
 					pswdTxt = $hs.data('lockInfo').unlockPswdTxt,
@@ -853,23 +878,63 @@
 					wrong =  x_currentPageXML.getAttribute('lockPswdWrong') != undefined ? x_currentPageXML.getAttribute('lockPswdWrong') : 'Incorrect password';
 				
 				var $pswdHtml = $('<div class="featherlightContent">' + pswdTxt + '<div class="pswdBlock"><label for="password">' + label + '</label><input id="password"><input id="pswdSubmit" type="submit" value="' + submit + '"></div><p id="errorTxt" class="alert"></p></div>');
+
+				const thisHsInfo = lockedHs.find(function (hs) { return hs.id == $hs.attr('id'); });
+
+				// only single attempt allowed & it has already been attempted - disable
+				if (!x_multipleAttemptsAllowed() && thisHsInfo != undefined && thisHsInfo.pswd === false) {
+					$pswdHtml.find("#pswdSubmit").remove();
+					$pswdHtml.find("#password").prop("disabled", true);
+					$.featherlight($pswdHtml);
+					$('#errorTxt').html(wrong);
+					return;
+				}
 				
 				$pswdHtml.find('#pswdSubmit').button().click(function() {
-					
-					var pswdEntered = caseSensitive == 'false' ? $('#password').val().toLowerCase() : $('#password').val();
-					if (pswdEntered == pswd) {
-						for (var i=0; i<lockedHs.length; i++) {
-							if (lockedHs[i].locked == true && lockedHs[i].id == $hs.attr('id')) {
-								media360.unlockHs(i);
-								if (window.$.featherlight.current() != null) {
-									window.$.featherlight.current().close();
-								}
-								break;
-							}
+					const pswdEntered = caseSensitive == 'false' ? $('#password').val().toLowerCase() : $('#password').val();
+					const success = pswdEntered == pswd;
+
+					if (success) {
+						thisHsInfo.pswd = true;
+						media360.unlockHs(thisHsInfo.index);
+
+						if (window.$.featherlight.current() != null) {
+							window.$.featherlight.current().close();
 						}
+
 					} else {
 						$('#errorTxt').html(wrong);
+
+						if (!x_multipleAttemptsAllowed()) {
+							thisHsInfo.pswd = false;
+							$('#pswdSubmit').button('disable');
+							$('#password').prop('disabled', true);
+						}
 					}
+
+					let hsCount = 0;
+					let correct = 0;
+					let incorrect = 0;
+
+					$(lockedHs).each(function() {
+						if (this.pswd !== undefined) {
+							hsCount++;
+							if (this.pswd === true) {
+								correct++;
+							} else if (this.pswd === false) {
+								incorrect++;
+							}
+						}
+					});
+
+					let result = {
+						success: success,
+						score: success ? 100 : 0,
+						judge: true
+					}
+
+					XTExitInteraction(x_currentPage, $hs.data('lockInfo').hsCount, result, null, pswdEntered, null, x_currentPageXML.getAttribute("trackinglabel"));
+					XTSetPageScore(x_currentPage, 100 * (correct / hsCount), correct + incorrect === hsCount);
 				});
 				
 				$.featherlight($pswdHtml);
