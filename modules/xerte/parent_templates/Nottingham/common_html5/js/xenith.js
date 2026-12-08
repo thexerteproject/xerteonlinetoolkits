@@ -8515,8 +8515,8 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	const judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
 		"interactiveVideo", // ** to review
 		"crossword", "mediaLesson"]; // ** not currently tracked
-	const opinionModels = ["modelAnswer", "modify", "opinion", "textHighlight",
-		"decision", "documentation", "inventory"]; // ** not currently tracked
+	const opinionModels = ["inventory", "modelAnswer", "modify", "opinion", "textHighlight",
+		"decision", "documentation"]; // ** not currently tracked
 
 	// function finds all pages that may contribute to the score
 	function init() {
@@ -8536,7 +8536,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 					pageJudge = false;
 
 					if (x_pages[i].nodeName === "opinion") {
-						// opinion pages have weight of zero by default
+						// these pages have weight of zero by default because score relates to the max available in each class which isn't a score in the same way as on other pages
 						weightFallback = 0;
 					}
 

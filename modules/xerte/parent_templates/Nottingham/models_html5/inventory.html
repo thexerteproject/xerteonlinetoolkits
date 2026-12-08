@@ -80,18 +80,43 @@
 			
 			const feedbackLabel = x_currentPageXML.getAttribute("feedbackLabel") == undefined ? "Feedback" : x_currentPageXML.getAttribute("feedbackLabel").trim();
 			$("#qFeedbackTitle").html(feedbackLabel);
-			
+
 			const scoreQ = function($btn) {
 				$("#optionHolder input").attr("disabled", "disabled");
 				
 				// add question weighted score to class score
-				const currentQuestion = $(x_currentPageXML).children('invQuestion')[$pageContents.data("questions")[$pageContents.data("currentQ")]];
+				const qIndex = $pageContents.data("questions")[$pageContents.data("currentQ")];
+				const currentQuestion = $(x_currentPageXML).children('invQuestion')[qIndex];
+				const l_options = [];
+				const l_answers = [];
 				
 				$("#optionHolder input:checked").each(function() {
-					// calculate and store new score for this option's class based on it's previous score and this option's weight
-					const selectedOptionData = $(currentQuestion).children()[$(this).parent().index()];
-					$pageContents.data("scores").splice(selectedOptionData.getAttribute("class"), 1, $pageContents.data("scores")[selectedOptionData.getAttribute("class")] + Number([selectedOptionData.getAttribute("weight")]));
+					// calculate and store new score for this option's class based on its previous score and this option's weight
+					const index = parseInt(this.id.substr(6));
+					const selectedOptionData = $(currentQuestion).children()[index];
+					const answerTxt = x_GetTrackingTextFromHTML(selectedOptionData.getAttribute("text"));
+
+					$pageContents.data("scores").splice(selectedOptionData.getAttribute("class"), 1, $pageContents.data("scores")[selectedOptionData.getAttribute("class")] + Number(selectedOptionData.getAttribute("weight")));
+
+					l_options.push({
+						id: String(index + 1),
+						answer: answerTxt,
+						result: true
+					});
+					l_answers.push(answerTxt);
 				});
+
+				const result = {
+					success: true,
+					score: 100,
+					judge: false
+				};
+
+				XTExitInteraction(x_currentPage, qIndex, result, l_options, l_answers, null, x_currentPageXML.getAttribute("trackinglabel"));
+
+				const answered = $pageContents.data("currentQ") + 1;
+				const total = $pageContents.data("questions").length;
+				XTSetPageScore(x_currentPage, 100 * answered / total, answered === total);
 				
 				$btn.attr("disabled", "disabled");
 				$btn.hide().show(); // hack to take care of IEs inconsistent handling of clicks
@@ -108,10 +133,11 @@
 					const currentQuestion = $(x_currentPageXML).children('invQuestion')[$pageContents.data("questions")[$pageContents.data("currentQ")]];
 					let feedbackTxt = "";
 					
-					$("#optionHolder input:checked").each(function() {
+					$("#optionHolder input:checked").each(function(i) {
 					    // id is of the form optionX, where X is the index of the option
 					    const index = parseInt(this.id.substr(6));
 						const selectedOptionData = $(currentQuestion).children()[index];
+
 						if (currentQuestion.getAttribute("questionFeedback") == "yes") {
 							feedbackTxt += x_addLineBreaks(selectedOptionData.getAttribute("feedback")) + '<br/>';
 						}
@@ -123,7 +149,7 @@
 					}
 					
 					$("#nextBtn").removeAttr("disabled");
-					
+
 					scoreQ($(this));
 				});
 			
@@ -149,20 +175,27 @@
 						inventory.loadQ();
 					}
 				});
-			
-			$("#restartBtn")
-				.button({
-					label: x_currentPageXML.getAttribute("restartBtnText") == undefined ? "Restart" : x_currentPageXML.getAttribute("restartBtnText")
-					})
-				.click(function() {
-					inventory.startQs();
-				});
 
-			if ($(x_currentPageXML).children('invQuestion').length == 0) {
-				$("#infoHolder .panelContent").html('<span class="alert">' + x_getLangInfo(x_languageData.find("errorQuestions")[0], "noQ", "No questions have been added") + '</span>');
+			if (x_multipleAttemptsAllowed()) {
+				$("#restartBtn")
+					.button({
+						label: x_currentPageXML.getAttribute("restartBtnText") == undefined ? "Restart" : x_currentPageXML.getAttribute("restartBtnText")
+					})
+					.click(function() {
+						inventory.startQs();
+					});
+			} else {
+				$("#restartBtn").remove();
+			}
+
+			const classes = x_currentPageXML.getAttribute("classes").split(",");
+
+			if ($(x_currentPageXML).children('invQuestion').length === 0 || $(x_currentPageXML).children('invQuestion').children().length === 0 || classes.length === 0) {
+				// page has not been set up correctly - either no q's, no q's with answer option
+				$("#infoHolder .panelContent").html('<span class="alert">' + x_getLangInfo(x_languageData.find("errorQuestions")[0], "error", "Error setting up page - not enough data added") + '</span>');
+
 			} else {
 				// store data needed later - class info and string to base qNoTxt on
-				const classes = x_currentPageXML.getAttribute("classes").split(",");
 				if (classes[classes.length - 1] == "") {
 					classes.splice(-1, 1);
 				}
@@ -177,14 +210,14 @@
 					"qNoTxt": qNoTxt
 				});
 				
-				this.startQs();
+				this.startQs(true);
 			}
 			
 			this.sizeChanged();
 			x_pageLoaded();
 		}
 		
-		this.startQs = function() {
+		this.startQs = function(firstLoad) {
 			$("#pageContents .quiz").show();
 			$("#feedbackTxt").empty();
 			$("#pageContents .chart").hide();
@@ -226,7 +259,11 @@
 				"scores": scores,
 				"totals": totals
 			});
-			
+
+			if (firstLoad) {
+				XTSetPageType(x_currentPage, 'numeric', questions.length, XENITH.SCORE.pageWeight());
+			}
+
 			this.loadQ();
 		}
 		
@@ -263,7 +300,7 @@
 			$("#qFeedback")
 				.hide()
 				.find("#qFeedbackTxt").html("");
-			
+
 			if ($(thisQ).children().length == 0) {
 				$("#optionHolder").html('<span class="alert">' + x_getLangInfo(x_languageData.find("errorQuestions")[0], "noA", "No answer options have been added") + '</span>');
 			} else {
@@ -281,6 +318,8 @@
 				for (let i=0; i<$pageContents.data("classes").length; i++) {
 					tempTotal.push(0);
 				}
+
+				const options = [];
 				
 				$(thisQ).children()
 					.each(function(i) {
@@ -294,6 +333,12 @@
 							$thisOption = $thisOptionGroup.find('input');
 							$thisOptionTxt = $thisOptionGroup.find('.optionTxt');
 						}
+
+						options.push({
+							id: String(i + 1),
+							answer: x_GetTrackingTextFromHTML(this.getAttribute("text")),
+							result: true
+						});
 						
 						$thisOption
 							.attr({
@@ -348,6 +393,8 @@
 						}
 					}
 				}
+
+				XTEnterInteraction(x_currentPage, $pageContents.data("questions")[$pageContents.data("currentQ")], 'multiplechoice', x_GetTrackingTextFromHTML(thisQ.getAttribute("prompt")), options, [], null, x_currentPageXML.getAttribute("grouping"));
 			}
 
 			if (thisQ.getAttribute("questionFeedback") != "yes") {
@@ -371,7 +418,7 @@
 
 			const scores = $pageContents.data("scores");
 			let maxScore = 0, // max value to show on bar / line graph
-					i;
+				i;
 
 			if (scoreType == "relative percent") {
 				// convert scores to percentage of total points scored
