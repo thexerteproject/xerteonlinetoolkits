@@ -3,13 +3,13 @@
  * The frame takes over the editable's border so there is no doubled border. */
 .ck.ck-editor.xerte-iframe-editor .xerte-cke5-content-frame {
 	border: 1px solid var(--ck-color-base-border);
-	border-radius: 0 0 var(--ck-border-radius) var(--ck-border-radius);
+	border-radius: 0 0 var(--ck-border-radius, var(--ck-radius-base)) var(--ck-border-radius, var(--ck-radius-base));
 }
 
 /* The plugin mirrors editor focus onto the frame, including toolbar focus. */
 .ck.ck-editor.xerte-iframe-editor .xerte-cke5-content-frame.ck-focused {
 	border-color: var(--ck-color-focus-border);
-	box-shadow: var(--ck-inner-shadow);
+	box-shadow: var(--ck-inner-shadow, var(--ck-inset-shadow-sm));
 }
 
 /* A small grip below the frame resizes the viewport without moving the iframe. */
@@ -24,7 +24,7 @@
 	padding: 0;
 	border: 1px solid var(--ck-color-base-border);
 	border-top: 0;
-	background: var(--ck-color-toolbar-background);
+	background: var(--ck-color-toolbar-background, var(--ck-toolbar-background-color));
 	color: var(--ck-color-text);
 	cursor: ns-resize;
 	touch-action: none;
@@ -75,6 +75,14 @@ body.xerte-iframe-fullscreen-open .ck-body-wrapper {
 	--ck-z-default: 100001;
 	--ck-z-panel: 101000;
 	--ck-z-dialog: 110000;
+	/* v49 resolves these tokens at the root. Overriding only the legacy
+	 * variables here leaves inherited layer values below the fullscreen shell. */
+	--ck-layer-base: 100001;
+	--ck-layer-panel: 101000;
+	--ck-layer-panel-above: 101001;
+	--ck-layer-panel-below: 100999;
+	--ck-layer-dialog: 110000;
+	--ck-layer-tooltip: 110100;
 }
 
 /* Keep the live iframe in place: moving it would reload its document. Fullscreen
