@@ -53,7 +53,7 @@
   
   <pageDeprecatedCeased label="This page has been deprecated as the service has ceased."/>
   
-  <errorQuestions noQ="No questions have been added" noA="No answer options have been added" />
+  <errorQuestions noQ="No questions have been added" noA="No answer options have been added" error="Error setting up page - not enough data added" />
   
   <errorFlash label="You need to install the Flash Player to view this content." description="Get the Flash Player"/>
 	
