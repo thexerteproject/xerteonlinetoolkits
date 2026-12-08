@@ -1,7 +1,7 @@
 <wizard menus="Text">
   <pageWizard remove="true" duplicate="false">
     <newNodes>  
-      <bullets><![CDATA[<bullets name="Enter Page Title" text="" delaySecs="1" showBullets="0" panelWidth="Full" panelWidthCustom="50" align="Left" panelStyle="false" removeTxt="true"></bullets>]]></bullets>
+      <bullets><![CDATA[<bullets name="Enter Page Title" text="" pause="false" showFirst="true" delaySecs="1" showBullets="0" panelWidth="Full" panelWidthCustom="50" align="Left" panelStyle="false" removeTxt="true"></bullets>]]></bullets>
 	</newNodes>
   </pageWizard>
   
@@ -14,6 +14,8 @@
     <bulletGroup label="Timed Text Options" type="group">
         <delaySecs label="Delay (secs)" type="NumericStepper" min="1" max="10" step="0.25"  width="100" defaultValue="1" />
         <showBullets label="Add Bullets to Text" options="Yes,No" type="ComboBox" defaultValue="0" data="1,0" width="100" tooltip="Automatically add bullet points to all paragraphs. Note: this is ignored if any bullets/numbers are added via the toolbar buttons." />
+        <pause label="Pause Initially" type="CheckBox" defaultValue="false" conditionTrigger="true" mandatory="true"/>
+        <showFirst label="Show First Item" type="CheckBox" defaultValue="true" condition="pause=='true'" mandatory="true"/>
     </bulletGroup>
 
     <layoutGroup label="Page Layout" type="group">
