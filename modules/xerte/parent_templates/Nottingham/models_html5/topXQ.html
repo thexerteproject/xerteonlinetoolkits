@@ -18,10 +18,9 @@
      * limitations under the License.
      */
 
+
     /* TODO **
-    - amountOfTries - clash with new single / multiple attempt?
-    - multiple attempts always allowed
-    - no require answer option - submit without answer (when judge is off) is scored as 100%
+    - amountOfTries (number) instead of attemptsAllowed (single/multiple) - should there be both options?
      */
 
         // pageChanged & sizeChanged functions are needed in every model file
@@ -82,6 +81,12 @@
 					checkAnswers = $pageContents.data('checkAnswers'),
 					isCorrect = false;
 
+				if (!judge) {
+					checkAnswers[i].correct = inputs[i].trim() !== "";
+					$pageContents.data('checkAnswers', checkAnswers);
+					return;
+				}
+
                 for (j = 0; j < answers.length; j++) {
 					for (x = 0; x < answers[j].options.length; x++) {
 						let givenAnswer =inputs[i].trim();
@@ -92,7 +97,7 @@
                             correctAnswer = correctAnswer.toLowerCase();
                         }
 
-						if (givenAnswer === correctAnswer || !judge) {
+						if (givenAnswer === correctAnswer) {
 							if (answers[j].counter == 1) {
 								// probably a duplicate that will be marked wrong but continue checking in case more than 1 identical answer is allowed
 								isCorrect = true;
@@ -111,7 +116,7 @@
 					}
 				}
 				
-				if (!isCorrect && judge) {
+				if (!isCorrect) {
 					checkAnswers[i].comment = "Wrong Answer";
 				}
 				
@@ -121,7 +126,7 @@
 				});
 			};
 			
-			this.exitPage = function(){
+			this.exitPage = function(complete){
 				var amountOfCorrect = 0,
 					checkAnswers = $pageContents.data('checkAnswers'),
 					inputs = $pageContents.data('inputs');
@@ -147,7 +152,7 @@
                     setScore = 100 / amountOfInputs * amountOfCorrect;
                 }
 
-				XTSetPageScore(x_currentPage, setScore);
+				XTSetPageScore(x_currentPage, setScore, complete);
 			};
 			
             this.init = function () {
@@ -187,15 +192,16 @@
 
                 var $attempts = $("#attempts");
                 var amountofTries = parseInt(x_currentPageXML.getAttribute("amountOfTries"));
-				if (amountofTries != undefined && $.isNumeric(amountofTries)) {
+				if (judge && x_multipleAttemptsAllowed() && $.isNumeric(amountofTries) && amountofTries > 0) {
 					$attempts.html('<p>' + attemptLabel+ ": "+ amountofTries + '</p>');
-					$pageContents.data('amountofTries', amountofTries);
-				} else {
-                    $("#attempts").data("attempts",false);
-                }
+					$pageContents.data('triesLeft', amountofTries);
+				}
 
-                var elements = [];
+                const elements = [];
+                let correctOptions = "";
                 $(x_currentPageXML).children().each(function (i) {
+                    const correctAnswer = $("<div>").html(this.getAttribute("answer")).text();
+                    correctOptions += correctAnswer.split(x_currentPageXML.getAttribute("answerDelimiter") != undefined && x_currentPageXML.getAttribute("answerDelimiter") != '' ? x_currentPageXML.getAttribute("answerDelimiter") : ',')[0] + (i == $(x_currentPageXML).children().length-1 ? "" : ", ");
                     elements.push(
                         {
                             label: this.getAttribute("name"),
@@ -207,22 +213,18 @@
                 });
 
                 this.optionElements = elements;
-                var j = 0;
-                let amountOfAnswers = elements.length;
-                if ($.isNumeric(x_currentPageXML.getAttribute("numberAnswers"))) {
-                    amountOfAnswers = Math.min(amountOfAnswers, Number(x_currentPageXML.getAttribute("numberAnswers")));
-                }
 				
 				var answerFieldLabel = x_currentPageXML.getAttribute("answerFieldLabel");
                 if (answerFieldLabel == undefined) {
                     answerFieldLabel = "Answer";
                 }
-                for (i = 0; i < amountOfAnswers; i++) {
+
+                for (i = 0; i < nrInteractions; i++) {
 					const actualFieldLabel = answerFieldLabel + ' ' + (i+1);
                     const $div = $('<div class="answer"><input class="input-answer" id="input-answer-'+i+'" aria-label="'+actualFieldLabel+'"/><span id="topXQ-result-' + i + '"></span></div>')
                                     .data("label", actualFieldLabel);
 					$optionHolder.append($div);
-                    j++;
+                    XTEnterInteraction(x_currentPage, i, "fill-in", x_GetTrackingTextFromHTML(x_currentPageXML.getAttribute("prompt"), ""), [], correctOptions, $pageContents.data('correctOptionsFeedback'), x_currentPageXML.getAttribute("grouping"));
                 }
 				
                 var answers = [];
@@ -247,51 +249,44 @@
                 if (checkBtnTxt == undefined) {
                     checkBtnTxt = "Submit";
                 }
-                var attempt = 1;
-				
 				$("#checkButton")
 					.button({
 						label: checkBtnTxt
 					})
 					.click(function () {
-						if ($('#OptionHolder .input-answer').length == $('#OptionHolder .input-answer').filter(function(){ return !$(this).val().trim(); }).length) {
+						const $answerInputs = $('#OptionHolder .input-answer');
+						const emptyCount = $answerInputs.filter(function(){ return !$(this).val().trim(); }).length;
+						const requireAll = !x_multipleAttemptsAllowed() || (judge && x_currentPageXML.getAttribute("required") == "true");
+
+						if (emptyCount === $answerInputs.length || (requireAll && emptyCount > 0)) {
                             $("#attempts").find(".noAttempt").remove();
                             $("#attempts").append('<p class="noAttempt">' + (x_currentPageXML.getAttribute("noattemptTxt") != undefined ? x_currentPageXML.getAttribute("noattemptTxt") : "Please attempt the activity") + '</p>');
-							
+
 						} else {
-							var tries;
-							if (x_currentPageXML.getAttribute("amountOfTries") != undefined && $.isNumeric(x_currentPageXML.getAttribute("amountOfTries")) && judge) {
-								tries = parseInt(x_currentPageXML.getAttribute("amountOfTries"));
-								$pageContents.data('amountofTries', $pageContents.data('amountofTries')-1);
+                            $("#attempts").find(".noAttempt").remove();
 
-								if ($pageContents.data('amountofTries') > 0) {
-									$attempts.html('<p>' + attemptLabel + ": "+ $pageContents.data('amountofTries') + '</p>');
-								}else{
-									$attempts.html("");
-								}
-							} else {
-                                $attempts.html("");
+                            let triesLeft = $pageContents.data('triesLeft');
+                            if (triesLeft !== undefined) {
+                                triesLeft = triesLeft - 1;
+                                $pageContents.data('triesLeft', triesLeft);
+                                if (triesLeft > 0) {
+                                    $attempts.html('<p>' + attemptLabel + ": "+ triesLeft + '</p>');
+                                } else {
+                                    $attempts.html("");
+                                }
                             }
 
-                            let numberAnswers = $(x_currentPageXML).children().length;
-                            if ($.isNumeric(x_currentPageXML.getAttribute("numberAnswers"))) {
-                                numberAnswers = Math.min(numberAnswers, Number(x_currentPageXML.getAttribute("numberAnswers")));
-                            }
-							for (i = 0; i < numberAnswers; i++) {
-								XTEnterInteraction(x_currentPage, i, "fill-in", x_GetTrackingTextFromHTML(x_currentPageXML.getAttribute("prompt"), ""), "", "-", $pageContents.data('correctOptionsFeedback'), x_currentPageXML.getAttribute("grouping"));
-							}
-
-							showFeedback = function () {
+							function showFeedback() {
 								var answers = $pageContents.data('answers');
 
-								AllAnswersCheckt = function(){
+								function AllAnswersCheckt(){
 									var inputs = $pageContents.data('inputs'),
 										answers = $pageContents.data('answers');
-									
+
 									for (i=0; i<answers.length; i++) {
 										answers[i].counter2 = 0;
 									}
-					
+
 									var amountOfGood = 0;
                                     for (i = 0; i < inputs.length; i++) {
                                         for (j = 0; j < answers.length; j++) {
@@ -304,7 +299,7 @@
                                                     correctAnswer = correctAnswer.toLowerCase();
                                                 }
 
-                                                if (givenAnswer === correctAnswer || !judge) {
+                                                if (givenAnswer === correctAnswer) {
                                                     answers[j].counter2++;
                                                     amountOfGood++;
                                                     if (answers[j].counter2 > 1) {
@@ -315,7 +310,7 @@
                                             }
                                         }
                                     }
-									
+
 									$pageContents.data('answers', answers);
 									if (amountOfGood === inputs.length){
 										return true;
@@ -324,7 +319,7 @@
 
 								var passedTxt = x_currentPageXML.getAttribute("passed");
 								if (passedTxt == undefined) {
-									passedTxt = "Well done, you have completed the activity";
+									passedTxt = "You have completed the activity";
 								}
 
 								var failedTxt = x_currentPageXML.getAttribute("failed");
@@ -341,6 +336,7 @@
                                     passed = AllAnswersCheckt();
                                     if (passed === true) {
                                         passedOrFailed = passedTxt;
+                                        $attempts.html("");
                                     } else {
                                         passedOrFailed = failedTxt;
                                     }
@@ -349,50 +345,52 @@
                                 $("#result").html('<p><span id="finalResult"></span>' + passedOrFailed + '</p>');
 
                                 if (judge) {
-                                    // show all answers
-                                    $("#correctAnswer").html('');
-                                    if (x_currentPageXML.getAttribute("showAnswers") === "true") {
-                                        var correctAnswersLabel = x_currentPageXML.getAttribute("correctAnswersLabel");
-                                        $("#correctAnswer").append('<h3>' + correctAnswersLabel + '</h3><ul>');
+                                    if (passed || triesLeft === 0) {
+                                        // show all answers
+                                        $("#correctAnswer").html('');
+                                        if (x_currentPageXML.getAttribute("showAnswers") === "true") {
+                                            var correctAnswersLabel = x_currentPageXML.getAttribute("correctAnswersLabel");
+                                            $("#correctAnswer").append('<h3>' + correctAnswersLabel + '</h3><ul>');
 
-                                        if ($('#correctAnswer ul').has("li").length === 0) {
-                                            for (i = 0; i < answers.length; i++) {
-                                                $("#correctAnswer ul").append("<li>" + answers[i].options + "<span id='topXQ-correctAnswer-" + i + "'></span> </li>");
-                                            }
-                                        }
-
-                                        // only show answers that haven't been submitted
-                                    } else if (x_currentPageXML.getAttribute("showAnswers") === "others") {
-                                        var otherCorrectAnswersLabel = x_currentPageXML.getAttribute("otherCorrectAnswersLabel") != undefined ? x_currentPageXML.getAttribute("otherCorrectAnswersLabel") : 'Other possible answers';
-                                        $("#correctAnswer").append('<h3>' + otherCorrectAnswersLabel + '</h3><ul>');
-
-                                        if ($('#correctAnswer ul').has("li").length === 0) {
-                                            for (i = 0; i < answers.length; i++) {
-                                                var used = false;
-                                                for (j = 0; j < answers[i].options.length; j++) {
-                                                    var inputs = $pageContents.data('inputs');
-                                                    for (k = 0; k < inputs.length; k++) {
-                                                        let givenAnswer = inputs[k].trim();
-                                                        let correctAnswer = answers[i].options[j].trim();
-
-                                                        if (x_currentPageXML.getAttribute("caseSensitivity") === "false") {
-                                                            givenAnswer = givenAnswer.toLowerCase();
-                                                            correctAnswer = correctAnswer.toLowerCase();
-                                                        }
-
-                                                        if (givenAnswer === correctAnswer) {
-                                                            used = true;
-                                                        }
-                                                    }
-                                                }
-                                                if (used == false) {
+                                            if ($('#correctAnswer ul').has("li").length === 0) {
+                                                for (i = 0; i < answers.length; i++) {
                                                     $("#correctAnswer ul").append("<li>" + answers[i].options + "<span id='topXQ-correctAnswer-" + i + "'></span> </li>");
                                                 }
                                             }
-                                        }
 
-                                        if ($("#correctAnswer ul li").length == 0) {
-                                            $('#correctAnswer').empty();
+                                            // only show answers that haven't been submitted
+                                        } else if (x_currentPageXML.getAttribute("showAnswers") === "others") {
+                                            var otherCorrectAnswersLabel = x_currentPageXML.getAttribute("otherCorrectAnswersLabel") != undefined ? x_currentPageXML.getAttribute("otherCorrectAnswersLabel") : 'Other possible answers';
+                                            $("#correctAnswer").append('<h3>' + otherCorrectAnswersLabel + '</h3><ul>');
+
+                                            if ($('#correctAnswer ul').has("li").length === 0) {
+                                                for (i = 0; i < answers.length; i++) {
+                                                    var used = false;
+                                                    for (j = 0; j < answers[i].options.length; j++) {
+                                                        var inputs = $pageContents.data('inputs');
+                                                        for (k = 0; k < inputs.length; k++) {
+                                                            let givenAnswer = inputs[k].trim();
+                                                            let correctAnswer = answers[i].options[j].trim();
+
+                                                            if (x_currentPageXML.getAttribute("caseSensitivity") === "false") {
+                                                                givenAnswer = givenAnswer.toLowerCase();
+                                                                correctAnswer = correctAnswer.toLowerCase();
+                                                            }
+
+                                                            if (givenAnswer === correctAnswer) {
+                                                                used = true;
+                                                            }
+                                                        }
+                                                    }
+                                                    if (used == false) {
+                                                        $("#correctAnswer ul").append("<li>" + answers[i].options + "<span id='topXQ-correctAnswer-" + i + "'></span> </li>");
+                                                    }
+                                                }
+                                            }
+
+                                            if ($("#correctAnswer ul li").length == 0) {
+                                                $('#correctAnswer').empty();
+                                            }
                                         }
                                     }
 
@@ -408,94 +406,59 @@
                                             .addClass("fa").addClass("fa-fw").addClass("fa-x-cross");
                                     }
                                 }
-								
-								var mainFeedback = x_currentPageXML.getAttribute("feedback");
-								if (mainFeedback === null) {
-									mainFeedback = "";
-								}
 
-								if (mainFeedback != '') {
+								var mainFeedback = x_currentPageXML.getAttribute("feedback").trim();
+                                if (mainFeedback === null) {
+                                    mainFeedback = "";
+                                }
+
+								if (mainFeedback != '' && (!judge || passed || triesLeft === 0)) {
 									$("#mainFeedback").html((x_currentPageXML.getAttribute("feedbackLabel") != undefined && x_currentPageXML.getAttribute("feedbackLabel").trim() != '' ? '<h3>' + x_currentPageXML.getAttribute("feedbackLabel") + '</h3>' : '') + mainFeedback);
 								}
 							};
-							
-							topXQ.fillInputs();
-							
-							var checkAnswers = $pageContents.data('checkAnswers'),
-								wrong = checkAnswers.length;
 
-							if ((attempt < tries && wrong > 0) || tries === undefined) {
-								for (var i = 0; i < checkAnswers.length; i++) {
-									if (checkAnswers[i].correct === false) {
-										topXQ.checkSingleAnswer(i);
-									}
-									if (checkAnswers[i].correct === true) {
-										//disable the input field
-										$("#input-answer-" + i).prop('readonly', true);
-										if(judge) {
+							topXQ.fillInputs();
+
+							var checkAnswers = $pageContents.data('checkAnswers'),
+								wrong = 0;
+
+								for (var i=0; i<checkAnswers.length; i++) {
+									topXQ.checkSingleAnswer(i);
+									if (checkAnswers[i].correct) {
+										if (judge) {
+											$("#input-answer-" + i).prop('readonly', true);
 											$("#topXQ-result-" + i)
 												.removeClass("fa-x-cross")
 												.addClass("fa").addClass("fa-fw").addClass("fa-x-tick")
                                                 .parents(".answer").find(".input-answer").attr("aria-label", $("#topXQ-result-" + i).parents(".answer").data("label") + " " + tickTxt);
                                         }
-										wrong --;
-									}else{
+									} else {
+										wrong++;
+										if (judge) {
 										$("#topXQ-result-" + i)
 											.removeClass("fa-x-tick")
 											.addClass("fa").addClass("fa-fw").addClass("fa-x-cross")
                                             .parents(".answer").find(".input-answer").attr("aria-label", $("#topXQ-result-" + i).parents(".answer").data("label") + " " + crossTxt);
-									}
-
-								}
-								attempt++;
-								
-								if (tries === undefined) {
-									showFeedback();
-									topXQ.exitPage();
-								}
-								
-
-							} else {
-								$('#checkButton').hide();
-								
-								for (var i = 0; i < checkAnswers.length; i++) {
-									$("#input-answer-" + i).prop('readonly', true);
-									
-									if (tries == 1 && checkAnswers[i].correct === true){
-										$("#topXQ-result-" + i)
-											.removeClass("fa-x-cross")
-											.addClass("fa").addClass("fa-fw").addClass("fa-x-tick")
-                                            .parents(".answer").find(".input-answer").attr("aria-label", $("#topXQ-result-" + i).parents(".answer").data("label") + " " + tickTxt);
-									}
-
-									if (checkAnswers[i].correct === false) {
-										topXQ.checkSingleAnswer(i);
-										if(checkAnswers[i].correct === false) {
-											if (attempt === tries) {
-												$("#topXQ-result-" + i)
-													.removeClass("fa-x-tick")
-													.addClass("fa").addClass("fa-fw").addClass("fa-x-cross")
-                                                    .parents(".answer").find(".input-answer").attr("aria-label", $("#topXQ-result-" + i).parents(".answer").data("label") + " " + crossTxt);
-											}
-										}else{
-											$("#topXQ-result-" + i)
-												.removeClass("fa-x-cross")
-												.addClass("fa").addClass("fa-fw").addClass("fa-x-tick")
-                                                .parents(".answer").find(".input-answer").attr("aria-label", $("#topXQ-result-" + i).parents(".answer").data("label") + " " + tickTxt);
 										}
 									}
 								}
-								
-								showFeedback();
-								topXQ.exitPage();
-							}
-							
-							if (wrong === 0) {
+
+							const lastAttempt = !x_multipleAttemptsAllowed() || (triesLeft !== undefined && triesLeft <= 0);
+							const finished = lastAttempt || (judge && wrong === 0);
+
+                            showFeedback();
+							if (finished) {
+								$answerInputs.prop('readonly', true);
 								$('#checkButton').hide();
-								showFeedback();
-								topXQ.exitPage();
+								//showFeedback();
+								topXQ.exitPage(true);
+							} else {
+								if (!judge) {
+									//showFeedback();
+								}
+								topXQ.exitPage(false);
 							}
-						}
+                        }
 					})
 					.show();
 
@@ -509,7 +472,6 @@
     topXQ.init();
 
 </script>
-
 
 <div id="pageContents">
 
