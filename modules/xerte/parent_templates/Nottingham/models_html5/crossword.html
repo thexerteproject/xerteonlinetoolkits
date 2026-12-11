@@ -36,18 +36,41 @@
 			active = 0;
 			nextPosition = undefined;
 			best_grid = $pageContents.data("best_grid");
+			var removeHighlight = $pageContents.data("crosswordRemoveHighlight");
+			if ($pageContents.data("crosswordFinished") && typeof removeHighlight === "function") {
+				removeHighlight();
+			}
+			this.bindSubmitButton();
+			this.move();
 			
             this.resize();
 		}
+
+        this.leavePage = function () {
+            $(window).off("keyup.crossword");
+        }
 
 		// function called every time the size of the LO is changed
 		this.sizeChanged = function () {
             this.resize()
         }
 
+		// each crossword page stores its own submit function so a later page cannot overwrite it
+		this.bindSubmitButton = function () {
+			$("#show_button").off("click.crossword").on("click.crossword", function () {
+				var fn = $("#pageContents").data("crosswordSubmit");
+				if (typeof fn === "function") {
+					fn();
+				}
+			});
+		}
+
 		// function sorts highlighting in crossword and focus when typing or using tab / keyboard arrows to navigate around grid
         this.move = function (){
-            $("#crossword").keydown(function(e) {
+            $("#crossword").off("keydown.crossword").on("keydown.crossword", function(e) {
+                if ($pageContents.data("crosswordFinished")) {
+                    return;
+                }
                 var inp = String.fromCharCode(e.keyCode);
                 if (!(/[a-zA-Z0-9-_ ]/.test(inp) || e.keyCode == 96)){
                     reCalculate(e);
@@ -62,14 +85,52 @@
             });
 			
 			// force 1st word in crossword to be selected when 1st tabbed to
-			$(window).keyup(function (e) {
+            $(window).off("keyup.crossword").on("keyup.crossword", function (e) {
+                if ($pageContents.data("crosswordFinished")) {
+                    return;
+                }
                 var code = (e.keyCode ? e.keyCode : e.which);
                 if (code == 9 && $('#crossword input:eq(0):focus').length && e.shiftKey == false) {
                     $("#clue1").click();
                 }
 			});
 
-            $('#crossword-table td').click(function() {
+            $("#crossword").off("input.crossword").on("input.crossword", e => {
+                if (e.target && e.target.readOnly) {
+                    return;
+                }
+                var keyCode;
+                var x;
+                var y;
+
+                if (e.originalEvent.data == null && e.originalEvent.inputType == 'deleteContentBackward')
+                {
+                    keyCode = 8;
+                }
+                else {
+                    keyCode = e.originalEvent.data.charCodeAt(0);
+                }
+                if(keyCode > 96 && keyCode < 155){
+                    keyCode^=32
+                    var id = e.target.id
+                    var coorList = id.split(',')
+                    x = parseInt(coorList[0])
+                    y = parseInt(coorList[1])
+
+                }else if(keyCode > 64 && keyCode < 91){
+                    var id = e.target.id
+                    var coorList = id.split(',')
+                    x = parseInt(coorList[0])
+                    y = parseInt(coorList[1])
+                }
+                next(keyCode, x, y)
+
+            });
+
+            $('#crossword-table td').off("click.crossword").on("click.crossword", function() {
+                if ($pageContents.data("crosswordFinished")) {
+                    return;
+                }
                 active = $(this).closest('table tbody').find('td').index(this);
                 if($('#crossword-table tbody tr td').eq(active).find('input')[0] !== undefined) {
 					rePosition();
@@ -442,7 +503,7 @@
                 }
             }
 
-            next = function (e, x, y){
+            var next = function (e, x, y){
                 var columns = $('#crossword-table tbody tr:eq(0) td').length;
 
                 var tabColumns = x * columns
@@ -524,7 +585,7 @@
                 var input = $('#crossword-table tbody tr td').eq(active).find('input').focus();
             }
 
-            removeHighlight = function (){
+            var removeHighlight = function (){
                 var rows = $('#crossword-table tbody tr').length;
                 var columns = $('#crossword-table tbody tr:eq(0) td').length;
                 var total = rows*columns
@@ -534,7 +595,11 @@
 
             }
 
-            addHighlightHint = function (id, direction){
+            var addHighlightHint = function (id, direction){
+                if ($pageContents.data("crosswordFinished")) {
+                    removeHighlight();
+                    return;
+                }
                 removeHighlight();
 
                 var rows = $('#crossword-table tbody tr').length;
@@ -583,7 +648,10 @@
                 }
             }
 
-            addHighlight = function (active, position, rows, columns, type, ctrl){
+            var addHighlight = function (active, position, rows, columns, type, ctrl){
+                if ($pageContents.data("crosswordFinished")) {
+                    return;
+                }
                 var p = 1;
                 if(ctrl){
                     p = 0
@@ -691,6 +759,11 @@
                 }
             }
 
+			$pageContents.data("crosswordNext", next);
+			$pageContents.data("crosswordRemoveHighlight", removeHighlight);
+			$pageContents.data("crosswordAddHighlightHint", addHighlightHint);
+			$pageContents.data("crosswordAddHighlight", addHighlight);
+
             function scrollInView() {
                 var target = $('#crossword-table tbody tr td:eq(' + active + ')');
                 if (target.length) {
@@ -722,20 +795,20 @@
             if (x_browserInfo.mobile === false) {
                 if (position == "Right") {
                     $pageContents.append(
-                        '<div id="pageContents-innerContainer" class="crosswordLeft"><div id="crosswordHolder" ><div id="crossword"></div><div id="showButton"><button id="show_button" onclick=\"Check()\">' + btnLabel + '</button></div></div><div id="clues-container"><div id="Across"><div id="clues-across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul class="table-hint" id="across" aria-labelledby="acrossTitle"></ul></div></div><div id="Down"><div id="clues-down"><h3 id="downTitle">' + downTxt + '</h3><ul class="table-hint" id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div></div></div>'
+                        '<div id="pageContents-innerContainer" class="crosswordLeft"><div id="crosswordHolder" ><div id="crossword"></div><div id="showButton"><button id="show_button" >' + btnLabel + '</button></div></div><div id="clues-container"><div id="Across"><div id="clues-across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul class="table-hint" id="across" aria-labelledby="acrossTitle"></ul></div></div><div id="Down"><div id="clues-down"><h3 id="downTitle">' + downTxt + '</h3><ul class="table-hint" id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div></div></div>'
                     );
                 } else if (position == "Left") {
                     $pageContents.append(
-                        '<div id="pageContents-innerContainer" class="crosswordRight"><div id="clues-container"><div id="Across"><div id="clues-across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul class="table-hint" id="across" aria-labelledby="acrossTitle"></ul></div></div><div id="Down"><div id="clues-down"><h3 id="downTitle">' + downTxt + '</h3><ul class="table-hint" id="down" aria-labelledby="downTitle"></ul></div></div<div id="attempt" aria-live="polite"></div></div><div id="crosswordHolder"><div id="crossword"></div><div id="showButton"><button id="show_button" onclick=\"Check()\">' + btnLabel + '</button></div></div></div>'
+                        '<div id="pageContents-innerContainer" class="crosswordRight"><div id="clues-container"><div id="Across"><div id="clues-across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul class="table-hint" id="across" aria-labelledby="acrossTitle"></ul></div></div><div id="Down"><div id="clues-down"><h3 id="downTitle">' + downTxt + '</h3><ul class="table-hint" id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div></div><div id="crosswordHolder"><div id="crossword"></div><div id="showButton"><button id="show_button" >' + btnLabel + '</button></div></div></div>'
                     );
                 } else if (position == "Bottom") {
                     $pageContents.append(
-                        '<div id="crosswordHolder" class="crosswordTop"><div id="crossword"></div><div id="showButton"><button id="show_button" onclick=\"Check()\">' + btnLabel + '</button></div></div><div id="clues" class="bottom"><div id="Across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul id="across" aria-labelledby="acrossTitle"></ul></div><div id="Down"><h3 id="downTitle">' + downTxt + '</h3><ul id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div>'
+                        '<div id="crosswordHolder" class="crosswordTop"><div id="crossword"></div><div id="showButton"><button id="show_button" >' + btnLabel + '</button></div></div><div id="clues" class="bottom"><div id="Across"><h3 id="acrossTitle">' + acrossTxt + '</h3><ul id="across" aria-labelledby="acrossTitle"></ul></div><div id="Down"><h3 id="downTitle">' + downTxt + '</h3><ul id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div>'
                     );
                 }
             }else{
                 $pageContents.append(
-                    '<div class="panelContent panel"><div id="crossword"></div><div id="showButton"><button id="show_button" onclick=\"Check()\">' + btnLabel + '</button></div></div><div id="clues" class="bottom"><div><h3 id="acrossnTitle">' + acrossTxt + '</h3><ul id="across" aria-labelledby="acrossTitle"></ul></div><div><h3 id="downTitle">' + downTxt + '</h3><ul id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div>'
+                    '<div class="panelContent panel"><div id="crossword"></div><div id="showButton"><button id="show_button" >' + btnLabel + '</button></div></div><div id="clues" class="bottom"><div><h3 id="acrossTitle">' + acrossTxt + '</h3><ul id="across" aria-labelledby="acrossTitle"></ul></div><div><h3 id="downTitle">' + downTxt + '</h3><ul id="down" aria-labelledby="downTitle"></ul></div></div><div id="attempt" aria-live="polite"></div>'
                 );
             }
 			
@@ -783,23 +856,31 @@
 						str.push(bad_words[i].word);
 					}
 					alert("A grid could not be created with these words, because there are no similar characters:\n" + str.join("\n"));
-					return;
-				}
+					$("#crosswordHolder, #clues-container").hide();
+				} else {
+					// turn the crossword grid into HTML
+					var show_answers = true;
+					document.getElementById("crossword").innerHTML = CrosswordUtils.toHtml(grid, show_answers);
+					$pageContents.data("startPositionArray", startPositionArray);
 
-				// turn the crossword grid into HTML
-				var show_answers = true;
-				document.getElementById("crossword").innerHTML = CrosswordUtils.toHtml(grid, show_answers);
-				$pageContents.data("startPositionArray", startPositionArray);
+					// make a nice legend for the clues
+					var legend = cw.getLegend(grid);
+					addLegendToPage(legend);
+					
+					if (x_currentPageXML.getAttribute("capitalise") == "true") {
+						$("#crossword").addClass("upper");
+					}
+					
+					$('#show_button').button(); // do this so button styling is consistent with other pages
+					this.bindSubmitButton();
 
-				// make a nice legend for the clues
-				var legend = cw.getLegend(grid);
-				addLegendToPage(legend);
-				
-				if (x_currentPageXML.getAttribute("capitalise") == "true") {
-					$("#crossword").addClass("upper");
+					// set up tracking - one fill-in per word
+					XTSetPageType(x_currentPage, 'numeric', words.length, XENITH.SCORE.pageWeight());
+
+					for (let i=0; i<words.length; i++) {
+						XTEnterInteraction(x_currentPage, i, 'fill-in', x_GetTrackingTextFromHTML(hints[i], (i+1) + ""), [], [words[i]], "Correct", x_currentPageXML.getAttribute("grouping"));
+					}
 				}
-				
-				$('#show_button').button(); // do this so button styling is consistent with other pages
 				
 			} else {
 				$("#crosswordHolder, #clues-container").hide();
@@ -880,7 +961,7 @@
                     let $thisClue = $("<div><div class='clueTxt'>" + groups[k][i]['clue'] + "</div></div>");
                     $thisClue.append("<span class='letterCount'>&nbsp;(" + letterCount + ")</span>");
                     $thisClue.append("<span class='clueMarking'></span>");
-                    html.push("<li class='li-clue' name='"+k+"' id='clue"+ groups[k][i]['position']+ "'><strong class='hint-number'>" + groups[k][i]['position'] + ". </strong>" + $thisClue.html() + "</li>");
+                    html.push("<li class='li-clue' name='"+k+"' id='clue"+ groups[k][i]['position']+ "' data-word-index='" + groups[k][i]['index'] + "'><strong class='hint-number'>" + groups[k][i]['position'] + ". </strong>" + $thisClue.html() + "</li>");
                 }
                 document.getElementById(k).innerHTML = html.join("\n");
             }
@@ -888,7 +969,10 @@
             $("li.li-clue")
                 .attr("tabindex", "0")
                 .click(function() {
-                    hintClick(this);
+                    var hintClick = $("#pageContents").data("crosswordHintClick");
+                    if (typeof hintClick === "function") {
+                        hintClick(this);
+                    }
                 })
                 .keyup(function (e) {
                     var charCode = e.charCode || e.keyCode;
@@ -1266,126 +1350,298 @@
 				return best;
 			}
 
-			var attempts = x_currentPageXML.getAttribute("attempts");
-            attempts = parseInt(attempts);
+			// project-level single attempt overrides the page attempts property
+			var attemptsAllowed = !x_multipleAttemptsAllowed() ? 1 : parseInt(x_currentPageXML.getAttribute("attempts"), 10);
+			if (isNaN(attemptsAllowed) || attemptsAllowed < 1) {
+				attemptsAllowed = 1;
+			}
+			var attemptsLeft = attemptsAllowed;
+			var puzzleFinished = false;
+			var canToggleAnswers = false;
+			var showingAnswers = false;
+			var submittedGrid = {};
 
-			Check = function (){
-			    if(attempts === 1){
-			        showAnswers();
-                }else{
-			        checkAttempt();
-                }
-            }
-
-			checkAttempt = function (){
-                var coordinates = [];
-                var letters = [];
-                var coordinate = ""
-                var table = document.getElementById('crossword-table');
-                var grid = cw.getSquareGrid(tries);
-                for(var d = 0; d < grid.length; d++){
-                    for(var c = 0; c < grid[d].length; c++){
-                        if(grid[d][c] !== null){
-                            coordinate = d + "," + c;
-                            coordinates.push(coordinate);
-                            letters.push(grid[d][c].char);
-                        }
-                    }
-                }
-				
-				var incorrectLetters = 0;
-                for(var coor = 0; coor < coordinates.length; coor++){
-                    var inputValue = document.getElementById(coordinates[coor]).value.toLowerCase();
-                    if(letters[coor].toLowerCase() === inputValue){
-                        //make border green
-                    }else{
-                        //replace letter
-                        document.getElementById(coordinates[coor]).value =  document.getElementById(coordinates[coor]).value.replace(/[^\d,]/g,'');
-						incorrectLetters += 1;
-                    }
-                }
-				
-				if (incorrectLetters == 0) {
-					showAnswers();
-				} else {
-					attempts--;
-                    var again = x_currentPageXML.getAttribute("again")
-                    if(again === null || again===undefined){
-                        again = "Try again, you have /a attempt(s) left"
-                    }
-                    var again = again.replace("/a", attempts);
-                    var p = $('<p>').append(again);
-                    $("#attempt").html(p);
+			function pageLang(attr, fallback) {
+				var value = x_currentPageXML.getAttribute(attr);
+				if (value == undefined || String(value).trim() === "" || $("<div/>").html(value).text().trim() === "") {
+					return fallback;
 				}
-            }
+				return value;
+			}
 
-            showAnswers = function () {
-			    removeHighlight();
-			    var coordinates = [];
-                var letters = [];
-                var coordinate = ""
-                var indices = [];
-                var table = document.getElementById('crossword-table');
-                var grid = cw.getSquareGrid(10);
-			    for(var d = 0; d < grid.length; d++){
-                    for(var c = 0; c < grid[d].length; c++){
-                        if(grid[d][c] !== null){
-                            coordinate = d + "," + c;
-                            coordinates.push(coordinate)
-                            letters.push(grid[d][c].char)
-                            indices.push(grid[d][c].across ? (grid[d][c].down ? [ grid[d][c].across.index, grid[d][c].down.index ] : grid[d][c].across.index) :	grid[d][c].down.index);
-                        }
-                    }
-                }
-
-                var incorrectIndices = [];
-			    for(var coor = 0; coor < coordinates.length; coor++){
-                    var inputValue = document.getElementById(coordinates[coor]).value.toLowerCase()
-                    if(letters[coor].toLowerCase() === inputValue){
-                        //make bg green
-                        $(document.getElementById(coordinates[coor])).addClass('correct');
-                    }else{
-                        //replace letter
-                        document.getElementById(coordinates[coor]).value =  document.getElementById(coordinates[coor]).value.replace(/[^\d,]/g,'')
-                        document.getElementById(coordinates[coor]).value = letters[coor];
-                        if (Array.isArray(indices[coor])) {
-							indices[coor].forEach(function(ind) {
-								if (incorrectIndices.indexOf(ind) === -1) incorrectIndices.push(ind);
+			function getLetterCells() {
+				var grid = cw.getSquareGrid(tries);
+				var cells = [];
+				var wordCells = [];
+				for (var i = 0; i < words_in.length; i++) {
+					wordCells.push([]);
+				}
+				for (var r = 0; r < grid.length; r++) {
+					for (var c = 0; c < grid[r].length; c++) {
+						if (grid[r][c] !== null) {
+							var id = r + "," + c;
+							if (grid[r][c].across) {
+								wordCells[grid[r][c].across.index].push(id);
+							}
+							if (grid[r][c].down) {
+								wordCells[grid[r][c].down.index].push(id);
+							}
+							cells.push({
+								id: id,
+								letter: grid[r][c].char
 							});
 						}
-						else if (incorrectIndices.indexOf(indices[coor]) === -1) {
-                            incorrectIndices.push(indices[coor]);
-                        }
-                    }
-					
-					document.getElementById(coordinates[coor]).readOnly = true;
-                }
-                var incorrectClues = [];
-                incorrectIndices.forEach(function(index){ incorrectClues.push(x_getAriaText(clues_in[index]).trim());});
-                $(".li-clue > .clueTxt").each(function(index, element){
-                    const $tempClone = $(element).clone();
-                    var clue = x_getAriaText($tempClone.text()).trim();
-                    if (incorrectClues.indexOf(clue) !== -1) {
-                        $(element).parents(".li-clue").find(".clueMarking").append('<span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("cross")[0], "title", "incorrect") + '</span><span class="fa fa-fw fa-x-cross"></span>');
-                    }
-                    else if (clue.length>0) {
-                        $(element).parents(".li-clue").find(".clueMarking").append('<span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + '</span><span class="fa fa-fw fa-x-tick"></span>');
-                    }
-                });
-
-                $(document.getElementById("show_button")).hide();
-
-				if (x_currentPageXML.getAttribute("feedback") != undefined && x_currentPageXML.getAttribute("feedback") != '') {
-					var fbHeading =  x_currentPageXML.getAttribute("feedbackLabel") != undefined ? x_currentPageXML.getAttribute("feedbackLabel") : 'Feedback';
-					$('#attempt').html('<h3>' + fbHeading + '</h3><div id="feedback">' + x_currentPageXML.getAttribute("feedback") + '</div>');
-				} else {
-					$("#attempt").html("");
+					}
 				}
-            }
+				return { cells: cells, wordCells: wordCells };
+			}
 
-            hintClick = function (hint){
-                addHighlightHint(hint.id.substring(4), hint.attributes.name.value)
+			function cellInput(id) {
+				return document.getElementById(id);
+			}
+
+			function cellLetter(input) {
+				return input == null ? "" : $.trim(input.value);
+			}
+
+			function cellIsCorrect(cell) {
+				var typed = cellLetter(cellInput(cell.id));
+				return typed !== "" && typed.toLowerCase() === cell.letter.toLowerCase();
+			}
+
+			function wordAnswerString(ids) {
+				var answer = "";
+				for (var i = 0; i < ids.length; i++) {
+					var typed = cellLetter(cellInput(ids[i]));
+					answer += typed === "" ? "_" : typed.toLowerCase();
+				}
+				return answer;
+			}
+
+			function markClue(wordIndex, correct, showCross) {
+				var $mark = $(".li-clue[data-word-index='" + wordIndex + "']").find(".clueMarking");
+				if (correct) {
+					if ($mark.find(".fa-x-tick").length === 0) {
+						$mark.html('<span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("tick")[0], "title", "Correct") + '</span><span class="fa fa-fw fa-x-tick"></span>');
+					}
+				} else if (showCross) {
+					$mark.html('<span class="ui-helper-hidden-accessible"> ' + x_getLangInfo(x_languageData.find("cross")[0], "title", "incorrect") + '</span><span class="fa fa-fw fa-x-cross"></span>');
+				}
+			}
+
+			function scoreText(correctWords) {
+				return pageLang("score", "You have scored {i} out of {n}")
+					.replace(/\{i\}/g, correctWords)
+					.replace(/\{n\}/g, words_in.length);
+			}
+
+			function attemptsRemainingText(remaining) {
+				// /a is the original placeholder; {i} is also replaced so older/custom strings still work
+				return pageLang("again", "Attempts remaining: /a")
+					.replace(/\/a/g, remaining)
+					.replace(/\{i\}/g, remaining);
+			}
+
+			function showScoreFeedback(correctWords, finished) {
+				var html = '<div class="scoreFb">' + scoreText(correctWords) + '</div>';
+				if (!finished) {
+					html += '<div class="attemptsFb">' + attemptsRemainingText(attemptsLeft) + '</div>';
+				} else if (x_currentPageXML.getAttribute("feedback") != undefined && x_currentPageXML.getAttribute("feedback").trim() != '') {
+					var fbHeading = pageLang("feedbackLabel", "Feedback");
+					html += '<h3>' + fbHeading + '</h3><div id="feedback">' + x_currentPageXML.getAttribute("feedback") + '</div>';
+				}
+				$("#attempt").html(html);
+			}
+
+			function trackSubmit(wordCells, incorrectWords, correctWords, complete) {
+				for (var i = 0; i < words_in.length; i++) {
+					var success = !incorrectWords[i];
+					var result = {
+						success: success,
+						score: success ? 100 : 0,
+						judge: true
+					};
+					XTExitInteraction(x_currentPage, i, result, null, wordAnswerString(wordCells[i]), null, x_currentPageXML.getAttribute("trackinglabel"));
+				}
+				XTSetPageScore(x_currentPage, 100 * (correctWords / words_in.length), complete);
+			}
+
+			function storeCorrectLetters(cells) {
+				for (var i = 0; i < cells.length; i++) {
+					var input = cellInput(cells[i].id);
+					if (input) {
+						input.setAttribute("data-correct-letter", cells[i].letter);
+					}
+				}
+			}
+
+			function clearHighlight() {
+				var removeHighlight = $pageContents.data("crosswordRemoveHighlight");
+				if (typeof removeHighlight === "function") {
+					removeHighlight();
+				}
+			}
+
+			function toggleAnswerView() {
+				clearHighlight();
+				showingAnswers = !showingAnswers;
+				var $btn = $("#show_button");
+				for (var id in submittedGrid) {
+					if (!submittedGrid.hasOwnProperty(id)) continue;
+					var input = cellInput(id);
+					if (!input) continue;
+					var saved = submittedGrid[id];
+					if (showingAnswers) {
+						input.value = saved.letter;
+						$(input).removeClass("incorrect");
+						if (saved.correct) {
+							$(input).addClass("correct");
+						} else {
+							$(input).removeClass("correct");
+						}
+					} else {
+						input.value = saved.value;
+						$(input).toggleClass("correct", saved.correct);
+						$(input).toggleClass("incorrect", !saved.correct && $.trim(saved.value) !== "");
+					}
+				}
+				$btn.button("option", "label", showingAnswers ? pageLang("yourAnswersLabel", "Show your answers") : pageLang("showAnswersLabel", "Show correct answers"));
+			}
+
+			var submitCrossword = function () {
+				if (puzzleFinished) {
+					if (canToggleAnswers) {
+						toggleAnswerView();
+					}
+					return;
+				}
+
+				var gridInfo = getLetterCells();
+				var cells = gridInfo.cells;
+				var wordCells = gridInfo.wordCells;
+				storeCorrectLetters(cells);
+
+				var lastAttempt = attemptsLeft <= 1;
+				var allFilled = true;
+				var attemptedEditable = false;
+				var anyFilled = false;
+
+				$("#crossword-table input.crossword-input").each(function() {
+					var typed = $.trim(this.value);
+					if (typed === "") {
+						allFilled = false;
+					} else {
+						anyFilled = true;
+						if (!this.readOnly) {
+							attemptedEditable = true;
+						}
+					}
+				});
+
+				// an empty grid is always incomplete; single attempt also requires every square
+				var incomplete = !anyFilled;
+				if (!incomplete) {
+					if (attemptsAllowed === 1) {
+						incomplete = !allFilled;
+					} else if (!lastAttempt) {
+						incomplete = !attemptedEditable;
+					}
+				}
+
+				if (incomplete) {
+					$("#attempt").html('<div class="incompletePrompt">' + pageLang("incomplete", "Complete the activity") + '</div>');
+					return;
+				}
+
+				var incorrectWords = {};
+				var correctWords = 0;
+				for (var w = 0; w < wordCells.length; w++) {
+					var wordCorrect = true;
+					for (var c = 0; c < wordCells[w].length; c++) {
+						var id = wordCells[w][c];
+						var input = cellInput(id);
+						var typed = cellLetter(input);
+						var letter = input ? input.getAttribute("data-correct-letter") : "";
+						if (typed === "" || typed.toLowerCase() !== String(letter).toLowerCase()) {
+							wordCorrect = false;
+							break;
+						}
+					}
+					if (wordCorrect) {
+						correctWords++;
+					} else {
+						incorrectWords[w] = true;
+					}
+				}
+
+				var allCorrect = correctWords === words_in.length;
+				var finish = lastAttempt || allCorrect;
+
+				// snapshot and track before incorrect letters are cleared
+				trackSubmit(wordCells, incorrectWords, correctWords, finish);
+
+				clearHighlight();
+
+				for (var i = 0; i < cells.length; i++) {
+					var input = cellInput(cells[i].id);
+					if (!input) continue;
+					var correct = cellIsCorrect(cells[i]);
+
+					if (finish) {
+						submittedGrid[cells[i].id] = {
+							value: input.value,
+							letter: cells[i].letter,
+							correct: correct
+						};
+						input.readOnly = true;
+						$(input).toggleClass("correct", correct);
+						$(input).toggleClass("incorrect", !correct && cellLetter(input) !== "");
+					} else if (correct) {
+						input.readOnly = true;
+						$(input).addClass("correct").removeClass("incorrect");
+					} else if (!input.readOnly) {
+						input.value = "";
+						$(input).removeClass("correct incorrect");
+					}
+				}
+
+				for (var w = 0; w < wordCells.length; w++) {
+					markClue(w, !incorrectWords[w], finish);
+				}
+
+				if (!finish) {
+					attemptsLeft--;
+				}
+
+				showScoreFeedback(correctWords, finish);
+
+				if (finish) {
+					puzzleFinished = true;
+					$pageContents.data("crosswordFinished", true);
+					$pageContents.addClass("crosswordLocked");
+					var $btn = $("#show_button");
+					if (allCorrect) {
+						$btn.hide();
+					} else {
+						canToggleAnswers = true;
+						showingAnswers = false;
+						$btn.button("option", "label", pageLang("showAnswersLabel", "Show correct answers"));
+					}
+				}
+			}
+
+			$pageContents.data("crosswordSubmit", submitCrossword);
+
+            var hintClick = function (hint){
+                if ($pageContents.data("crosswordFinished")) {
+                    return;
+                }
+                var addHighlightHint = $pageContents.data("crosswordAddHighlightHint");
+                if (typeof addHighlightHint === "function") {
+                    addHighlightHint(hint.id.substring(4), hint.attributes.name.value);
+                }
             }
+			$pageContents.data("crosswordHintClick", hintClick);
 
 
 			var clear = function () {
@@ -1415,35 +1671,6 @@
 				return b.word.length - a.word.length;
 			});
 		}
-
-        $(document).on('input', e => {
-            var keyCode;
-            var x;
-            var y;
-
-            if (e.originalEvent.data == null && e.originalEvent.inputType == 'deleteContentBackward')
-            {
-                keyCode = 8;
-            }
-            else {
-                keyCode = e.originalEvent.data.charCodeAt(0);
-            }
-            if(keyCode > 96 && keyCode < 155){
-                keyCode^=32
-                var id = e.target.id
-                var coorList = id.split(',')
-                x = parseInt(coorList[0])
-                y = parseInt(coorList[1])
-
-            }else if(keyCode > 64 && keyCode < 91){
-                var id = e.target.id
-                var coorList = id.split(',')
-                x = parseInt(coorList[0])
-                y = parseInt(coorList[1])
-            }
-            next(keyCode, x, y)
-
-        })
 
 		var CrosswordUtils = {
 			toHtml: function (grid, show_answers) {

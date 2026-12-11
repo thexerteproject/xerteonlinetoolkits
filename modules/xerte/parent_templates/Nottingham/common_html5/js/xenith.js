@@ -320,7 +320,9 @@ x_projectDataLoaded = function(xmlData) {
 						}
 					}
 
-					// ** this info for users about what the local storage is keeping track of needs to be surfaced somewhere
+					/* TODO **
+					- this info for users about what the local storage is keeping track of needs to be surfaced somewhere
+					 */
 					const fallBack = "<h1>Project progress storage</h1><p>To help you this Xerte stores information about your progress through this project in your web browser. This may include pages you have viewed and answers you have submitted. This information is stored locally in your browser so that you can resume the project if you refresh the page or return to it later. The stored data is not something that you or anyone else can read, it is just used to help you resume if required.</p><p>This information remains in your browser and is not transmitted to or accessible by the Xerte server or the project author. It is used solely to provide the project-resumption functionality.</p><p>When saved progress for this project is found in your browser, you will always be asked whether you want to restore the project to its previous state. If you choose not to restore it, the project will be shown in its original state and the previous session's data will be deleted.</p><h2>Limitations of project progress storage</h2><p>This information is not stored permanently and cannot be accessed across devices, or other browsers on the same device. If you later view this project on another device, or another browser, or if your browser deletes the locally stored data, Xerte will not be able to restore your previous progress.</p>";
 					const saveProgressInfoTxt = x_saveProgressInfo !== "" ? x_saveProgressInfo : x_getLangInfo(x_languageData.find("localStorageInfo")[0], "text", fallBack);
 					//console.log(saveProgressInfoTxt);
@@ -8512,11 +8514,10 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 
 	// declare local variables
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
-	const judgedModels = ["categories", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
-		"interactiveVideo", // ** to review
-		"crossword", "mediaLesson"]; // ** not currently tracked
-	const opinionModels = ["inventory", "modelAnswer", "modify", "opinion", "textHighlight",
-		"decision", "documentation"]; // ** not currently tracked
+	const judgedModels = ["categories", "crossword", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+		"interactiveVideo", "mediaLesson"]; // ** review interactiveVideo & add similar tracking to mediaLesson
+	const opinionModels = ["documentation", "inventory", "modelAnswer", "modify", "opinion", "textHighlight",
+		"decision"]; // ** add tracking
 
 	// function finds all pages that may contribute to the score
 	function init() {
@@ -8660,8 +8661,10 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 			}
 		}
 
-		// ** does lti do a score that is weighted against completion? do I need to change this?
-		// ** what about results page tailored feedback - if viewed midway through a project this will be different to currently
+		/* QUESTIONS **
+		- does lti do a score that is weighted against completion? do I need to change this?
+		- what about results page tailored feedback - if viewed midway through a project this will be different to currently? but perhaps that will make more sense anyway
+		 */
 		console.log("page score data:");
 		console.log(pageScoreData);
 
@@ -8672,6 +8675,10 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 		} else {
 			console.log("score viewed pages only");
 		}
+
+		/* TODO **
+
+		 */
 	}
 
 	// function returns the tracking weight for a page

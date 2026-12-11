@@ -122,9 +122,17 @@
  .highlighted .crossword-input[type=text]{
      background-color: yellow;
  }
+
+ #pageContents.crosswordLocked .highlighted .crossword-input[type=text]:not(.correct):not(.incorrect) {
+	 background-color: transparent;
+ }
  
  #crossword .correct {
 	 background-color: #24FF00;
+ }
+
+ #crossword .incorrect {
+	 background-color: #ff6b6b;
  }
 
  #pageContents-innerContainer{
@@ -228,4 +236,8 @@
 
 .x_crossword_page #crosswordHolder + #textHolder {
     margin-top: 1em;
+}
+
+.scoreFb {
+    margin-bottom: 1em;
 }
