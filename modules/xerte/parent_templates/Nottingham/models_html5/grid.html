@@ -41,6 +41,12 @@
 			separator = $pageContents.data("separator");
 			columnLength = $pageContents.data("columnLength");
 			judge = XENITH.SCORE.pageJudge();
+
+			try {
+				MathJax.Hub.Queue(function() {
+					grid.sizeChanged();
+				});
+			} catch (e) {}
 		}
 
 		this.leavePage = function() {
@@ -155,7 +161,6 @@
 		// content width of text on one line (parent width must not squeeze it)
 		this.unwrappedTextWidth = function($sourceLi, text) {
 			const $probe = $sourceLi.clone()
-				.empty()
 				.removeAttr("tabindex")
 				.css({
 					position: "absolute",
@@ -169,9 +174,10 @@
 					whiteSpace: "nowrap",
 					overflow: "visible"
 				})
-				.text(text != undefined ? text : $sourceLi.text())
 				.appendTo($sourceLi.parent());
-			const w = Math.ceil($probe.width());
+
+			$probe.find("script[id^='MathJax-Element']").remove();
+			const w = Math.ceil($probe[0].scrollWidth);
 			$probe.remove();
 			return w;
 		}
@@ -687,6 +693,11 @@
 				grid.sortData(x_currentPageXML.getAttribute("data").split("||"));
 				this.sizeChanged();
 				x_pageLoaded();
+				try {
+					MathJax.Hub.Queue(["Typeset", MathJax.Hub, $("#pageContents")[0]], function() {
+						grid.sizeChanged();
+					});
+				} catch (e) {}
 			}
 		}
 
