@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
+
 	var documentation = new function() {
 		var currentPage = 0,
 			docData = {
@@ -55,29 +55,42 @@
 		}
 
 		this.startTracking = function(data) {
-
 			let itemCount = 0;
 			let items = [];
 
-			for(let page of data.pages) {
+			for (let page of data.pages) {
+				if (!page) {
+					continue;
+				}
 				let pageName = page.pageName;
-				for(let section of page.sections){
-					let prefix = pageName + " - "
+
+				for (let section of (page.sections || [])){
+					if (!section) {
+						continue;
+					}
+					let prefix = pageName != null && $("<div/>").html(pageName).text() !== "" ? pageName + " - " : "";
 					if(section.sectionName != null){
 						prefix += section.sectionName + " - ";
 					}
-					for(let item of section.items){
-						if(item.itemName == null | item.itemValue == "")
-							continue;
-						items.push(prefix + item.itemName);
-						itemCount += 1;
+
+					for (let item of section.items){
+						if (item && item.track === true) {
+							if (item.itemName != null && item.itemValue !== "") {
+								items.push(prefix + item.itemName);
+							} else {
+								items.push(prefix + (itemCount+1));
+							}
+							itemCount += 1;
+						}
 					}
 				}
 			}
-            XTSetPageType(x_currentPage, 'numeric', itemCount, this.weighting);
+
+            XTSetPageType(x_currentPage, 'numeric', itemCount, XENITH.SCORE.pageWeight());
+
 			for(i = 0; i < items.length; i++){
-				let name = items[i];
-				XTEnterInteraction(x_currentPage, i, 'fill-in', name, ["-"], ["-"], null /* never used*/, x_currentPageXML.getAttribute("grouping"));
+				let name = $("<div>").html(items[i]).text();
+				XTEnterInteraction(x_currentPage, i, 'fill-in', name, [], [], null /* never used*/, x_currentPageXML.getAttribute("grouping"));
 			}
 		}
 
@@ -89,14 +102,7 @@
 			$('#pageContents').data('downloadStyles', styles);
 
 			let hLevel = 1;
-		
 			var pageIndex = 0;
-
-			this.weighting = 0.0;
-            if (x_currentPageXML.getAttribute("trackingWeight") != undefined)
-            {
-                this.weighting = x_currentPageXML.getAttribute("trackingWeight");
-            }
 
 			// Set up main layout structure & add in all non-subpage text
 			$("#textHolder").append(x_currentPageXML.getAttribute("text"));
@@ -140,7 +146,7 @@
 				var pageXML = $(x_currentPageXML).children()[page];
 				
 				if ($(pageXML).children().length != 0 || pageXML.getAttribute('name') != "" || pageXML.getAttribute('text') != "") {
-					docData.pages[page] = {};
+					docData.pages[page] = { sections: [] };
 
 					// Create the pages and hide them all
 					$page = $('<div>')
@@ -172,7 +178,6 @@
 
 					// Create any sections
 					if ($(pageXML).children().length > 0) {
-						docData.pages[page].sections = [];
 						for (var section=0, noSections=$(pageXML).children().length; section<noSections; section++) {
 							let newLevel = hLevel;
 							var sectionXML = $(pageXML).children()[section];
@@ -248,19 +253,15 @@
 					$('#pages').append($page);
 				}
 			}
-			if(x_currentPageXML.getAttribute("track") == "true"){
-				this.startTracking(docData);
-			}
+
+			this.startTracking(docData);
 
 			// Add download button
-			var $downloadBtn = $('<button id="downloadBtn">');
-			var $submitBtn = $('<button id="submitBtn">');
 			var $finishSection = $('<div class="item"></div>');
+			var $downloadBtn = $('<button id="downloadBtn">');
+			var $submitBtn = $('<button id="submitBtn">').appendTo($finishSection);
 			if(x_currentPageXML.getAttribute("showDownload") != "false"){
 				$downloadBtn.appendTo($finishSection);
-			}
-			if(x_currentPageXML.getAttribute("track") == "true"){
-				$submitBtn.appendTo($finishSection);
 			}
 			if (x_currentPageXML.getAttribute('download') && x_currentPageXML.getAttribute('download') == 'extra') {
 				$page = $('<div>')
@@ -273,30 +274,34 @@
 			else {
 				$finishSection.insertAfter($('#pages').children().last().children().last());
 			}
-			
+
+			// keeping this for backwards compatibility but in new pages there will not be a 'Click the download button to save a copy of your answers' instruction
 			if (x_currentPageXML.getAttribute('instructions') && x_currentPageXML.getAttribute('instructions') != "") {
 				$('<p>'+ x_currentPageXML.getAttribute('instructions') + '</p>').insertBefore($downloadBtn);
 			}
 
+			let fbTxt = "";
 			if (x_currentPageXML.getAttribute('submittedTxt') && x_currentPageXML.getAttribute('submittedTxt') != "") {
-				$('<p class="submitted">'+ x_currentPageXML.getAttribute('submittedTxt') + '</p>').insertAfter($submitBtn).hide();
-			}else { // TODO: should remove
-				$('<p class="submitted">Your answers have been submitted</p>').insertAfter($submitBtn).hide();
+				fbTxt += '<p class="submitted">'+ x_currentPageXML.getAttribute('submittedTxt') + '</p>';
+			}
+			if (x_currentPageXML.getAttribute('feedback') && x_currentPageXML.getAttribute('feedback').trim() != "") {
+				fbTxt += '<p class="feedback">'+ x_currentPageXML.getAttribute('feedback') + '</p>';
+			}
+			if (fbTxt !== "") {
+				$('<div id="feedbackBlock">'+ fbTxt + '</div>').insertAfter($downloadBtn.length > 0 ? $downloadBtn : $submitBtn).hide();
 			}
 			
 			$("#pageContents").data("numPages", $("#pages").children(".page").length);
 
+			$submitBtn.button({
+				icons: {
+					primary: "fa fa-share"
+				},
+				label: x_currentPageXML.getAttribute('submitTxt') != undefined ? x_currentPageXML.getAttribute('submitTxt') : "Submit"
+			}).click(function () {
+				documentation.track();
+			});
 
-			if(x_currentPageXML.getAttribute("track") == "true"){
-				$submitBtn.button({
-					icons: {
-						primary: "fa fa-share"
-					},
-					label: x_currentPageXML.getAttribute('submitTxt') != undefined ? x_currentPageXML.getAttribute('submitTxt') : "Submit"
-				}).click(function () {
-					documentation.track();
-				});
-			}
 			if(x_currentPageXML.getAttribute("showDownload") != "false"){
 				$downloadBtn.button({
 					icons: {
@@ -358,7 +363,7 @@
 			if (xml.getAttribute('exclude')) {
 				exclude = xml.getAttribute('exclude');
 			}
-			
+
 			if (exclude != 'doc') {
 				docData.pages[page].sections[section].items[item] = {};
 				if (xml.getAttribute('name') != undefined && xml.getAttribute('name') != '') {
@@ -371,6 +376,8 @@
 				} else {
 					docData.pages[page].sections[section].items[item].itemValue = documentation.formatTableForDownload(this.createTable(xml, 'tableDoc ' + xml.getAttribute("borders")), '');
 				}
+
+				docData.pages[page].sections[section].items[item].track = xml.nodeName !== 'media' && xml.nodeName !== 'description' && xml.nodeName !== 'line';
 			}
 			
 			if (exclude != 'lo') {
@@ -414,11 +421,8 @@
 						.html(xml.getAttribute('text'))
 						.appendTo($item);
 				}
-			
-				// Work out which Not Answered option to use
-				var notAnsweredText = notAnsweredDefault;
-				if (xml.getAttribute('notAnswered')) notAnsweredText = xml.getAttribute('notAnswered');
 
+				var notAnsweredText = "-"; // changed to a dash for consistency with other pages
 				var $element;
 				switch (xml.nodeName) {
 					case 'textarea':
@@ -595,16 +599,16 @@
 													$input.on('change', function () {
 														var checkbox = [];
 														$("input[name='" + ('idP' + page + 'S' + section + 'I' + item) + "']:checked").map(function(_, el) {
-															checkbox.push($(el).val());
+															checkbox.push($("<div/>").html($(el).val()).text().trim());
 														}).get();
-														documentation.updateData(p, s, i, checkbox.length > 0 ? checkbox.join('') : notAnsweredText);
+														documentation.updateData(p, s, i, checkbox.length > 0 ? checkbox.join(', ') : notAnsweredText);
 													})
 												})(page, section, item, display);
 												break;
 											case 'radio':
 												(function (p, s, i, d) {
 													$input.on('change', function () {
-														documentation.updateData(p, s, i, $(this).val());
+														documentation.updateData(p, s, i, $("<div/>").html($(this).val()).text().trim());
 													})
 												})(page, section, item, display);
 										}
@@ -825,7 +829,14 @@
 		this.track = function() {
 			if (documentation.checkRequired(currentPage)) {
 				documentation.sendToXAPI($("#pageContents").data("docData"));
-				$(".submitted").show();
+				$("#feedbackBlock").show();
+
+				if (!x_multipleAttemptsAllowed()) {
+					// single attempt only so disable buttons & form fields
+					$("#submitBtn").hide();
+					$('#prevBtn').prop('disabled', true);
+					$(".question textarea, .question input, .tableDoc .editable textarea").prop('disabled', true);
+				}
     		}
 		}
 
@@ -835,45 +846,50 @@
 
 		this.sendToXAPI = function(data){
 			let itemCount = 0;
-			let items = [];
 
-			for(let page of data.pages) {
+			for (let page of data.pages) {
+				if (!page) {
+					continue;
+				}
 				let pageName = page.pageName;
-				for(let section of page.sections){
+				for(let section of (page.sections || [])){
+					if (!section) {
+						continue;
+					}
 					let prefix = pageName + " - "
-					if(section.sectionName != null){
+					if (section.sectionName != null) {
 						prefix += section.sectionName + " - ";
 					}
-					for(let item of section.items){
-						if(!(item.itemName == null | item.itemValue == "")){
-						let result = {
-							success: true,
-							score: 100,
-							judge: false
-						}
-						if (item.itemValue.indexOf("<table") == -1) {
-							XTExitInteraction(x_currentPage, itemCount, result, null/* ignored for fill-in*/, item.itemValue, null/*not used*/);
-						} else {
-							let tableCSV = "";
-							let columnCount = 0;
-							$(item.itemValue).find("table thead tr th").each(function(index){
-								columnCount++;
-								if(index === 0){
-									tableCSV += $(this).text();
-								} else {
-									tableCSV += "," + $(this).text();
-								}
-							});
-							$(item.itemValue).find("table tbody tr td").each(function(index){
-								if(index%columnCount == 0){
-									tableCSV += "\n" + $(this).text();
-								} else {
-									tableCSV += "," + $(this).text();
-								}
-							});
-							XTExitInteraction(x_currentPage, itemCount, result, null/* ignored for fill-in*/, tableCSV, null/*not used*/);
-						}
-						itemCount += 1;
+					for (let item of section.items) {
+						if (item && item.track === true) {
+							let result = {
+								success: true,
+								score: 100,
+								judge: false
+							}
+							if (item.itemValue.indexOf("<table") == -1) {
+								XTExitInteraction(x_currentPage, itemCount, result, null, item.itemValue, null, x_currentPageXML.getAttribute("trackinglabel"));
+							} else {
+								let tableCSV = "";
+								let columnCount = 0;
+								$(item.itemValue).find("table thead tr th").each(function (index) {
+									columnCount++;
+									if (index === 0) {
+										tableCSV += $(this).text();
+									} else {
+										tableCSV += ", " + $(this).text();
+									}
+								});
+								$(item.itemValue).find("table tbody tr td").each(function (index) {
+									if (index % columnCount == 0) {
+										tableCSV += "\n" + $(this).text();
+									} else {
+										tableCSV += ", " + $(this).text();
+									}
+								});
+								XTExitInteraction(x_currentPage, itemCount, result, null, tableCSV, null, x_currentPageXML.getAttribute("trackinglabel"));
+							}
+							itemCount += 1;
 						}
 					}
 				}

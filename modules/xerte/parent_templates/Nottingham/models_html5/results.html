@@ -54,7 +54,7 @@
       globalPDFname, globalPDFcomplete, globalPDFdetails, globalPDFweighting, globalPDFscore,
       specificPDFcolumns = [],
       specificPDFrows = [],
-      specificPDFcheck, specificPDFanswer,
+      specificPDFcheck, specificPDFanswer, specificPDFlearner,
       filesToLoad = [
         'NotoSerif-Bold.js',
         'NotoSerif-Normal.js',
@@ -521,6 +521,11 @@
               const correctAnswerVal = y.correctAnswer == null ? '' : String(y.correctAnswer).trim();
               const displayCorrect = (judge && correctAnswerVal !== '' && correctAnswerVal !== '-') ? y.correctAnswer : naTxt;
               const displayCorrectPDF = (judge && correctAnswerVal !== '' && correctAnswerVal !== '-') ? displayCorrect : '-';
+
+              const learnerAnswerVal = y.learnerAnswer == null ? '' : String(y.learnerAnswer).trim();
+              const displayLearner = (learnerAnswerVal !== '' && learnerAnswerVal !== '-') ? y.learnerAnswer : naTxt;
+              const displayLearnerPDF = (learnerAnswerVal !== '' && learnerAnswerVal !== '-') ? y.learnerAnswer : '-';
+
               // set up the header row
               if (specificHeaderRow) {
                 let specificPDFcolumn = [];
@@ -538,6 +543,8 @@
                       specificPDFcheck = specificPDFcolumn.length-1;
                     } else if (specificColumns[i].col == 'Correct' && specificPDFanswer == null) {
                       specificPDFanswer = specificPDFcolumn.length-1;
+                    } else if (specificColumns[i].col == 'Answer' && specificPDFlearner == null) {
+                      specificPDFlearner = specificPDFcolumn.length-1;
                     }
                   }
                 }
@@ -550,7 +557,7 @@
 
               // add a row of info
               let thisRow = '';
-              const rowData = ['', y.question, y.learnerAnswer, displayCorrect];
+              const rowData = ['', y.question, displayLearner, displayCorrect];
               let specificPDFrow = [];
 
               for (let i=0; i<specificColumns.length; i++) {
@@ -574,7 +581,7 @@
                     } else {
                       thisRow += '<td>' + rowData[i] + '</td>';
                     }
-                    if (specificColumns[i].col == 'Correct' && displayCorrectPDF === '-') {
+                    if ((specificColumns[i].col == 'Correct' && displayCorrectPDF === '-') || (specificColumns[i].col == 'Answer' && displayLearnerPDF === '-')) {
                       specificPDFrow.push("-");
                     } else {
                       specificPDFrow.push(rowData[i]);
@@ -852,7 +859,7 @@
               didParseCell: function(chd) {
                 if (chd.section === 'body' &&
                         (chd.column.dataKey === specificPDFcheck ||
-                        (chd.column.dataKey === specificPDFanswer && chd.cell.raw === '-'))) {
+                        ((chd.column.dataKey === specificPDFanswer || chd.column.dataKey === specificPDFlearner) && chd.cell.raw === '-'))) {
                   chd.cell.text = '';
                 }
               },
@@ -865,7 +872,7 @@
                         );
                     }
                 }
-                if (chd.section === 'body' && chd.column.dataKey === specificPDFanswer && chd.cell.raw === '-') {
+                if (chd.section === 'body' && (chd.column.dataKey === specificPDFanswer || chd.column.dataKey === specificPDFlearner) && chd.cell.raw === '-') {
                     if(chd.cell.raw !== '') {
                       pdf.addImage(
                             nacomplete, 'png',
