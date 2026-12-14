@@ -36,6 +36,9 @@
 
 	<copy label="Copy Overview Option" type="CheckBox" optional="true" defaultValue="true" tooltip="Adds a button to the overview screen that presents users with an easy to copy version of their answers and results."/>
 	<number label="Question Numbering" type="CheckBox" optional="true" defaultValue="true" tooltip="Displays question / step numbers"/>
+
+	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
+  	<trackData label="Tracked Data" type="ComboBox" options="Result step only,Every step" data="result,all" defaultValue="result" conditionTrigger="true" optional="true" tooltip="By default, only the result step the user ends at will be tracked. Use this option to change tracking of this page so that every step taken is tracked instead."/>
 	
 	<newBtnLabel label="Refresh Button" type="TextInput" wysiwyg="true" language="true"/>
 	<viewThisBtn label="Overview Button" type="TextInput" wysiwyg="true" language="true"/>
@@ -74,10 +77,10 @@
     </QFGroup>
 
 	<newNodes>
-		<resultStep><![CDATA[<resultStep name="e.g. R1" text="" destinationBtn="Continue"/>]]></resultStep>
-		<infoStep><![CDATA[<infoStep name="e.g. I1" targetNew="" text=""/>]]></infoStep>
-		<sliderStep><![CDATA[<sliderStep name="e.g. Q1" text="" unit="e.g. £" min="0" max="100" step="1" value="0"/>]]></sliderStep>
-		<mcqStep><![CDATA[<mcqStep name="e.g. Q1" text="" format="radio"/>]]></mcqStep>
+		<resultStep><![CDATA[<resultStep name="e.g. R1" label="" text="" destinationBtn="Continue"/>]]></resultStep>
+		<infoStep><![CDATA[<infoStep name="e.g. I1" label="" targetNew="" text=""/>]]></infoStep>
+		<sliderStep><![CDATA[<sliderStep name="e.g. Q1" label="" text="" unit="e.g. £" min="0" max="100" step="1" value="0"/>]]></sliderStep>
+		<mcqStep><![CDATA[<mcqStep name="e.g. Q1" label="" text="" format="radio"/>]]></mcqStep>
 	</newNodes>
 	
   </decision>
@@ -85,6 +88,7 @@
   <mcqStep icon="icComments" remove="true" duplicate="true" menuItem="Multiple Choice Question">
 	
 	<name label="Unique ID" type="TextInput"/>
+	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Question" type="TextArea" height="100" placeholder="Enter question text here"/>
 	<format label="Question Type" type="ComboBox" options="Radio buttons,Drop down menu" data="radio,menu" defaultValue="radio" width="200"/>
 	<helpTxt label="More Information" type="TextArea" height="100" optional="true" tooltip="Allows access to extra information via a button and popup dialog."/>
@@ -110,6 +114,7 @@
 
   <sliderStep icon="icComment" remove="true" duplicate="true" menuItem="Slider Question">
 	<name label="Unique ID" type="TextInput"/>
+	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Question" type="TextArea" height="100" placeholder="Enter question text here"/>
 	<unit label="Unit of answer" type="TextInput" wysiwyg="true"/>
 	<min label="Minimum value" type="TextInput"/>
@@ -141,6 +146,7 @@
 
   <infoStep icon="icPageWhiteInfo" remove="true" duplicate="true" menuItem="Information Step">
 	<name label="Unique ID" type="TextInput"/>
+  	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Text" type="TextArea" height="100" placeholder="Enter text here"/>
 	<target label="Target ID" type="TextInput" optional="true" deprecated="This property has been deprecated. Use the Target ID drop down menu to select the target step instead. The ID entered in this field will continue to work until the drop down menu is used"/>
 	<targetNew label="Target ID" type="pageList" listTarget="0" defaultValue="" mandatory="true"/>
@@ -153,15 +159,17 @@
 
   <resultStep icon="icLightbulb" remove="true" duplicate="true" menuItem="Result">
 	<name label="Unique ID" type="TextInput"/>
+  	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Text" type="TextArea" height="100" placeholder="Enter result text here"/>
 	
 	<collate label="Compile Stored Results" type="CheckBox" optional="true" tooltip="Include Stored Result Text (optional property) from steps in the result."/>
 	<destination label="Go to Page ID" type="pageList" optional="true" tooltip="Adds a button link to a page of your choice."/>
 	<displayTxt label="Progress Text" type="TextArea" height="100" optional="true" tooltip="Adds extra text below the Intro Text. Any Progress Text will remain on screen throughout subsequent steps until Clear Progress Text (optional property) is used."/>
 	<clear label="Clear Progress Text" type="CheckBox" optional="true" tooltip="Clears any Progress Text added in previous steps."/>
+
+	<correct label="Correct Result" type="CheckBox" optional="true" defaultValue="true" tooltip="Consider this to be a successful result with a score of 100%. When no result steps have been marked as 'correct' this page will be treated as an opinion gathering task rather than a scored task."/>
 	
 	<destinationBtn label="Go Button Label" type="TextInput" language="true"/>
   </resultStep>
-
 
 </wizard>

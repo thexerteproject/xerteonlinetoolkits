@@ -8514,10 +8514,9 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 
 	// declare local variables
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
-	const judgedModels = ["categories", "crossword", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
+	const judgedModels = ["categories", "crossword", "decision", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
 		"interactiveVideo", "mediaLesson"]; // ** review interactiveVideo & add similar tracking to mediaLesson
-	const opinionModels = ["documentation", "inventory", "modelAnswer", "modify", "opinion", "textHighlight",
-		"decision"]; // ** add tracking
+	const opinionModels = ["documentation", "inventory", "modelAnswer", "modify", "opinion", "textHighlight"];
 
 	// function finds all pages that may contribute to the score
 	function init() {
@@ -8632,6 +8631,29 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 						});
 
 						if (!hasQuestion) {
+							continue;
+						}
+
+					} else if (x_pages[i].nodeName === "decision") {
+						// only judged if it contains a results step set as a correct result
+						if ($(x_pages[i]).children("resultStep").length > 0) {
+							let hasCorrect = false;
+							$(x_pages[i]).children("resultStep").each(function() {
+								if (this.getAttribute("correct") === "true") {
+									hasCorrect = true;
+									return false;
+								}
+							});
+
+							if (!hasCorrect) {
+								// no correct result - treat as opinion only & skip if score isn't taking these into account
+								if (x_params.scoreTasks === "all") {
+									judgeOverride = false;
+								} else {
+									continue;
+								}
+							}
+						} else {
 							continue;
 						}
 					}

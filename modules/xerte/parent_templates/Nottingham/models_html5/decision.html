@@ -26,6 +26,8 @@
 		
 		var $pageContents, $backBtn, $fwdBtn, $stepHolder, $submitBtn, $helpBtn, $overviewHolder,
 			currentStepInfo;
+
+		let judge;
 		
 		// Called from xenith if tab level deeplinking is available
 		this.deepLink = function(item) {
@@ -42,6 +44,7 @@
 			$helpBtn		= $("#helpBtn");
 			$overviewHolder	= $("#overviewHolder");
 			currentStepInfo = $pageContents.data("currentStepInfo");
+			judge = XENITH.SCORE.pageJudge();
 		}
 		
 		// function called every time the size of the LO is changed
@@ -72,6 +75,21 @@
 				"currentStep": 0,
 				"currentStepInfo": 0
 			});
+
+			judge = XENITH.SCORE.pageJudge();
+
+			const correctResults = [];
+			$(x_currentPageXML).children("resultStep").each(function() {
+				const resultId = this.getAttribute("label") != undefined && this.getAttribute("label").trim() !== "" ? this.getAttribute("label").trim() : x_GetTrackingTextFromHTML(this.getAttribute("name"), "");
+				if (this.getAttribute("correct") === "true" && resultId !== "") {
+					correctResults.push(resultId);
+				}
+			});
+
+			const label = x_currentPageXML.getAttribute("trackinglabel") != null && x_currentPageXML.getAttribute("trackinglabel") != "" ? x_currentPageXML.getAttribute("trackinglabel") : x_GetTrackingTextFromHTML(x_currentPageXML.getAttribute("name"), "Result");
+
+			XTSetPageType(x_currentPage, 'numeric', 1, XENITH.SCORE.pageWeight());
+			XTEnterInteraction(x_currentPage, 0, 'fill-in', label, [], correctResults, judge ? "Correct" : null, x_currentPageXML.getAttribute("grouping"));
 
 			// divs for every bit of display text are added to displayInfo div below as you go through steps - every div has class info* where * is step num that it goes with (so we can hide if we go backwards)
 			// divs will have class of clear if text from previous steps are to be hidden
@@ -119,7 +137,7 @@
 					.click(function() {
 						if ($overviewHolder.is(":visible")) {
 							decision.showHideHolders($stepHolder);
-							if ($pageContents.data("currentStep") == 0) {
+							if ($pageContents.data("currentStep") == 0 || !x_multipleAttemptsAllowed()) {
 								$(this).button("disable");
 							}
 							if ($pageContents.data("currentStep") + 1 >= $pageContents.data("decisionHistory").length) {
@@ -231,11 +249,11 @@
 							$pageContents.data("decisionHistory")[$pageContents.data("decisionHistory").length-1].option = $stepHolder.find("#amount").val();
 							
 							var exists = false;
+
 							currentStepInfo.options.each(function(i) {
 								var $this = $(this),
 									$slider = $stepHolder.find("#slider");
-								
-								if ($slider.slider("value") >= $this.attr("min") && $slider.slider("value") <= $this.attr("max")) {
+								if ($slider.slider("value") >= Number($this.attr("min")) && $slider.slider("value") <= Number($this.attr("max"))) {
 									// store resultTxt associated with this answer (optional) so it can be shown as collated result at the end
 									$pageContents.data("storedResultTxt").push($this.attr("resultTxt"));
 									
@@ -288,7 +306,7 @@
 							$("#pageContents").append('<div id="helpDialog" class="x_popupDialog"/>');
 							var $helpDialog = $("#helpDialog");
 							
-							$dialog = $helpDialog
+							var $dialog = $helpDialog
 								.dialog({
 									closeOnEscape:  true,
 									title:		x_currentPageXML.getAttribute("helpString") ? x_currentPageXML.getAttribute("helpString") : "More information",
@@ -395,7 +413,7 @@
 				
 				if ($pageContents.data("currentStep") == 0) {
 					$backBtn.button("disable");
-				} else {
+				} else if (currentStepInfo.type !== "resultStep" || x_multipleAttemptsAllowed()) {
 					$backBtn.button("enable");
 				}
 				
@@ -784,8 +802,53 @@
 		}
 		
 		
+		// _____ LEARNER ANSWER FOR TRACKING _____
+		// default: id of the result they reached
+		// trackData=all: shows all steps in the format: Q1: Yes → Q3: 40 → R2
+		this.trackingAnswer = function() {
+			const resultId = currentStepInfo.label != undefined && currentStepInfo.label.trim() !== "" ? currentStepInfo.label.trim() : x_GetTrackingTextFromHTML(currentStepInfo.name, "");
+			if (x_currentPageXML.getAttribute("trackData") !== "all") {
+				return resultId;
+			}
+
+			const decisionHistory = $pageContents.data("decisionHistory");
+			const steps = [];
+			for (let i=0; i<decisionHistory.length; i++) {
+				const thisStep = this.findStep(decisionHistory[i].id);
+				let infoForThisStep = thisStep.label != undefined && thisStep.label.trim() !== "" ? thisStep.label.trim() : x_GetTrackingTextFromHTML(thisStep.name, "");
+				if (thisStep.type === "mcqStep") {
+					const option = thisStep.options[decisionHistory[i].option];
+					const answer = option != undefined ? x_GetTrackingTextFromHTML($(option).attr("name"), "") : "";
+					if (answer !== "") {
+						infoForThisStep += ": " + answer;
+					}
+				} else if (thisStep.type === "sliderStep") {
+					infoForThisStep += ": " + decisionHistory[i].option;
+				}
+				steps.push(infoForThisStep);
+			}
+
+			return steps.length > 0 ? steps.join(" → ") : resultId;
+		}
+
 		// _____ BUILD RESULT STEP _____
 		this.setUpR = function(isNew) {
+			if (isNew) {
+				const success = !judge || currentStepInfo.correct === "true";
+				const result = {
+					success: success,
+					score: success ? 100.0 : 0.0,
+					judge: judge
+				};
+				XTExitInteraction(x_currentPage, 0, result, null, this.trackingAnswer(), null, x_currentPageXML.getAttribute("trackinglabel"));
+				XTSetPageScore(x_currentPage, result.score, true);
+			}
+
+			if (!x_multipleAttemptsAllowed()) {
+				$backBtn.button("disable");
+				$("#newBtn").button("disable");
+			}
+
 			if (currentStepInfo.built != false && currentStepInfo.collate != "true") {
 				
 				// _____ RESULT ALREADY BUILT - RELOAD IT _____
@@ -800,7 +863,7 @@
 				}
 				
 				var goBtn = "";
-				if (currentStepInfo.destination != undefined && currentStepInfo != "") {
+				if (currentStepInfo.destination != undefined && currentStepInfo.destination != "") {
 					goBtn = '<button id="goBtn"/>';
 				}
 				
@@ -821,6 +884,8 @@
 							$overviewHolder.append('<div id="dec">' + decision.createDecStr("html") + '</div>');
 							$(".x_popupDialog").parent().detach();
 							$overviewHolder.scrollTop(0);
+
+							$backBtn.button("enable");
 						});
 				} else {
 					$("#viewThisBtn").remove();
@@ -957,7 +1022,7 @@
 					
 				} else if (thisStep.type == "infoStep") {
 					if (type == "html") {
-						string += '<div><i class="fa fa-fw fa-x-info"/> &nbsp' + $text.prop('outerHTML') + '</div>';
+						string += '<div><i class="fa fa-fw fa-x-info"/> &nbsp;' + $text.prop('outerHTML') + '</div>';
 					} else {
 						string += '<p>' + $text.text() + '</p>';
 						string += '<p>-------------------------------------------------</p>';

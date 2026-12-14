@@ -4746,6 +4746,9 @@
 
 	<copy label="Copy Overview Option" type="CheckBox" optional="true" defaultValue="true" tooltip="Adds a button to the overview screen that presents users with an easy to copy version of their answers and results."/>
 	<number label="Question Numbering" type="CheckBox" optional="true" defaultValue="true" tooltip="Displays question / step numbers"/>
+
+	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+  	<trackData label="Tracked Data" type="ComboBox" options="Result step only,Every step" data="result,all" defaultValue="result" conditionTrigger="true" optional="true" tooltip="By default, only the result step the user ends at will be tracked. Use this option to change tracking of this page so that every step taken is tracked instead."/>
 	
 	<newBtnLabel label="Refresh Button" type="TextInput" wysiwyg="true" language="true"/>
 	<viewThisBtn label="Overview Button" type="TextInput" wysiwyg="true" language="true"/>
@@ -4784,10 +4787,10 @@
     </QFGroup>
 
 	<newNodes>
-		<resultStep><![CDATA[<resultStep name="e.g. R1" text="" destinationBtn="Continue"/>]]></resultStep>
-		<infoStep><![CDATA[<infoStep name="e.g. I1" targetNew="" text=""/>]]></infoStep>
-		<sliderStep><![CDATA[<sliderStep name="e.g. Q1" text="" unit="e.g. £" min="0" max="100" step="1" value="0"/>]]></sliderStep>
-		<mcqStep><![CDATA[<mcqStep name="e.g. Q1" text="" format="radio"/>]]></mcqStep>
+		<resultStep><![CDATA[<resultStep name="e.g. R1" label="" text="" destinationBtn="Continue"/>]]></resultStep>
+		<infoStep><![CDATA[<infoStep name="e.g. I1" label="" targetNew="" text=""/>]]></infoStep>
+		<sliderStep><![CDATA[<sliderStep name="e.g. Q1" label="" text="" unit="e.g. £" min="0" max="100" step="1" value="0"/>]]></sliderStep>
+		<mcqStep><![CDATA[<mcqStep name="e.g. Q1" label="" text="" format="radio"/>]]></mcqStep>
 	</newNodes>
 	
   <resources label="Resource files / links" type="DataGrid" gridTxt="Resources can be URLs, uploaded files or other pages within this resource.&lt;br/&gt;Either enter a URL / upload a file to the resource field or select a page from the Xerte page link drop down menu." columns="4" colWidths="20,15,15,50" editable="1,1,1,1" cellType="textInput,media,pageList,textArea" wysiwyg="false,false,false,true" controls="1" headers="Title,Resource,Xerte Page Link,Description" newRow=",,," defaultValue="|" optional="true" tooltip="A list of additional resources related to the page content" common="true"/><narrate type="group" label="Narration" optional="true" tooltip="Add an audio player to the bottom of the page" common="true">
@@ -4899,6 +4902,7 @@
     </pageHeaderGroup><milestone label="Milestone" type="CheckBox" defaultValue="true" optional="true" tooltip="Make this page a milestone which will be highlighted on the progress bar" common="true"/></decision><mcqStep icon="icComments" remove="true" duplicate="true" menuItem="Multiple Choice Question">
 	
 	<name label="Unique ID" type="TextInput"/>
+	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Question" type="TextArea" height="100" placeholder="Enter question text here"/>
 	<format label="Question Type" type="ComboBox" options="Radio buttons,Drop down menu" data="radio,menu" defaultValue="radio" width="200"/>
 	<helpTxt label="More Information" type="TextArea" height="100" optional="true" tooltip="Allows access to extra information via a button and popup dialog."/>
@@ -4976,6 +4980,7 @@
 		<textApi label="AI model" type="comboBox_ai" defaultValue="mistral" width="120" condition="(((overrideAiSettings=='true' || useAiInterpret=='true') &amp;&amp; serviceType=='retrieve') || (useAiInterpret=='true'&amp;&amp;serviceType=='generate'))" optional="true"/>
 	</imgSearchAndHelpGroup></mcqStepOption><sliderStep icon="icComment" remove="true" duplicate="true" menuItem="Slider Question">
 	<name label="Unique ID" type="TextInput"/>
+	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Question" type="TextArea" height="100" placeholder="Enter question text here"/>
 	<unit label="Unit of answer" type="TextInput" wysiwyg="true"/>
 	<min label="Minimum value" type="TextInput"/>
@@ -5059,6 +5064,7 @@
 		<textApi label="AI model" type="comboBox_ai" defaultValue="mistral" width="120" condition="(((overrideAiSettings=='true' || useAiInterpret=='true') &amp;&amp; serviceType=='retrieve') || (useAiInterpret=='true'&amp;&amp;serviceType=='generate'))" optional="true"/>
 	</imgSearchAndHelpGroup></sliderStepOption><infoStep icon="icPageWhiteInfo" remove="true" duplicate="true" menuItem="Information Step">
 	<name label="Unique ID" type="TextInput"/>
+  	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" condition="parent.trackData=='all'" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Text" type="TextArea" height="100" placeholder="Enter text here"/>
 	<target label="Target ID" type="TextInput" optional="true" deprecated="This property has been deprecated. Use the Target ID drop down menu to select the target step instead. The ID entered in this field will continue to work until the drop down menu is used"/>
 	<targetNew label="Target ID" type="pageList" listTarget="0" defaultValue="" mandatory="true"/>
@@ -5097,12 +5103,15 @@
 		<textApi label="AI model" type="comboBox_ai" defaultValue="mistral" width="120" condition="(((overrideAiSettings=='true' || useAiInterpret=='true') &amp;&amp; serviceType=='retrieve') || (useAiInterpret=='true'&amp;&amp;serviceType=='generate'))" optional="true"/>
 	</imgSearchAndHelpGroup></infoStep><resultStep icon="icLightbulb" remove="true" duplicate="true" menuItem="Result">
 	<name label="Unique ID" type="TextInput"/>
+  	<label label="Label" type="TextInput" mandatory="true" defaultValue="" wysiwyg="false" tooltip="The label is used to identify this step on the results page and when tracking results, e.g. via SCORM/LTI/xAPI. The unique ID will be used if this is left blank."/>
 	<text label="Text" type="TextArea" height="100" placeholder="Enter result text here"/>
 	
 	<collate label="Compile Stored Results" type="CheckBox" optional="true" tooltip="Include Stored Result Text (optional property) from steps in the result."/>
 	<destination label="Go to Page ID" type="pageList" optional="true" tooltip="Adds a button link to a page of your choice."/>
 	<displayTxt label="Progress Text" type="TextArea" height="100" optional="true" tooltip="Adds extra text below the Intro Text. Any Progress Text will remain on screen throughout subsequent steps until Clear Progress Text (optional property) is used."/>
 	<clear label="Clear Progress Text" type="CheckBox" optional="true" tooltip="Clears any Progress Text added in previous steps."/>
+
+	<correct label="Correct Result" type="CheckBox" optional="true" defaultValue="true" tooltip="Consider this to be a successful result with a score of 100%. When no result steps have been marked as 'correct' this page will be treated as an opinion gathering task rather than a scored task."/>
 	
 	<destinationBtn label="Go Button Label" type="TextInput" language="true"/>
   <imgSearchAndHelpGroup type="group" label="Image Search and Help Tool" tooltip="Find images, using royalty-free sites Pexels or Pixabay, or generate new ones. Images will be saved to the Media folder ready for you to add to your project." optional="true" lightbox="form" condition="(vendor_is_available('imagegen', 'all') &amp;&amp; hasrole('aiuser')) || (vendor_is_available('image','all'))" subgroup="assistant" scope="all" common="true">
