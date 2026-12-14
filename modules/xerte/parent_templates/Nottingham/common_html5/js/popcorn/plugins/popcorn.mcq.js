@@ -80,7 +80,11 @@ optional: feedback page synch play enable
 				l_answers.push(x_GetTrackingTextFromHTML(options.childNodes[v].getAttribute("text"), (v+1) + ""));
 				l_feedback.push("");
   		    });
-		    $learningObjectParent.questions[ia_nr] = allValid;
+			$learningObjectParent.questions[ia_nr] = allValid;
+			if (!$learningObjectParent.mcqAnswers) {
+				$learningObjectParent.mcqAnswers = [];
+			}
+			$learningObjectParent.mcqAnswers[ia_nr] = selected.slice();
 		    var scormScore = 0;
 			var score = 0;
 			for (var i=0; i<numOfQuestions; i++)
@@ -104,8 +108,16 @@ optional: feedback page synch play enable
             $learningObjectParent.enableControls(media.media, true);
     };
 
+	var lockMcq = function() {
+		$optHolder.find("input, select, button").prop("disabled", true);
+		$optHolder.find("button").button("disable");
+		if ($checkBtn) {
+			$checkBtn.hide();
+		}
+	};
+
 		// Feedback Manager
-		var answerSelected = function() {
+		var answerSelected = function(replay) {
 			// put together feedback string;
 			var feedbackTxt = "",
 				action = -1,
@@ -130,7 +142,6 @@ optional: feedback page synch play enable
 			// feedback if question has true/false answers
 			if (judge) {
 				var fb;
-				finishTracking(options);
 				if (options.answerType == "multiple" && options.type == "radio") {
 					fb = "multiRight";
 					for (var i=0; i<options.childNodes.length; i++) {
@@ -165,8 +176,12 @@ optional: feedback page synch play enable
 				
 			
 				feedbackTxt += options[fb] != "" ? '<div class="feedback"><p>' + options[fb] + '</p></div>' : "";
-			}else {
+			}
+			if (!replay) {
 				finishTracking(options);
+			}
+			if (!x_multipleAttemptsAllowed()) {
+				lockMcq();
 			}
 			
 			if (options.childNodes[index].getAttribute("enable") == "true" || (enable == true && ((options.childNodes[index].getAttribute("page") == undefined || options.childNodes[index].getAttribute("page") == "") && (options.childNodes[index].getAttribute("synch") == undefined || options.childNodes[index].getAttribute("synch") == "")))) {
@@ -187,19 +202,19 @@ optional: feedback page synch play enable
 				$continueBtn.show();
 				x_pageContentsUpdated();
 
-				//#Warning: unused by Xerte at the current time.
-				if (action >= 0) {
+				if (!replay && action >= 0) {
+					//#Warning: unused by Xerte at the current time.
 					$(".mcqContinueBtn").hide();
 					$('<button>')
 						.appendTo($feedbackDiv)
 						.button({"label": options.continueBtnTxt != "" ? options.continueBtnTxt : "Continue"})
-						.click(function() {
+						.click(function () {
 							doAction(action);
 						});
 				}
 			
 			// no feedback needed so do change page / play / change media current time immediately
-			} else if (action >= 0) {
+			} else if (!replay && action >= 0) {
 				doAction(action);
 			} else {
 				$continueBtn.show();
@@ -562,39 +577,57 @@ optional: feedback page synch play enable
 					label = x_GetTrackingTextFromHTML(options.text, ia_nr + "");
 				}
 				XTEnterInteraction(x_currentPage, ia_nr, 'multiplechoice', label, correctOptions, correctAnswers, correctFeedback, x_currentPageXML.getAttribute("grouping"));
-				if ($(options.childNodes).length > 0) {
-					// reset any previous answers given
+
+				var iaAnswered = $learningObjectParent.questions[ia_nr] === true || $learningObjectParent.questions[ia_nr] === false;
+				if (iaAnswered && !x_multipleAttemptsAllowed()) {
+					selected = ($learningObjectParent.mcqAnswers && $learningObjectParent.mcqAnswers[ia_nr]) ? $learningObjectParent.mcqAnswers[ia_nr].slice() : [];
 					if (options.type == "radio") {
-						$optHolder.find("input:checked").each(function() {
-							this.checked = false;
+						$optHolder.find("input").each(function() {
+							this.checked = $.inArray($(this).data("index"), selected) >= 0;
 						});
 					} else if (options.type == "list") {
-						$optHolder.find("select")[0].selectedIndex = 0;
+						$optHolder.find("option").each(function() {
+							if ($(this).data("xmlIndex") != undefined && $.inArray($(this).data("xmlIndex"), selected) >= 0) {
+								this.selected = true;
+							}
+						});
 					}
-					selected = [];
-					
-					$feedbackDiv
-						.html("")
-						.find("button").remove();
-					if ($showHs) {
-						$optHolder.hide();
-						$checkBtn.hide();
-					} else {
-						formattedQuestionText = options.name != "" ? '<h4>' + options.name + '</h4>' + x_addLineBreaks(options.text) : x_addLineBreaks(options.text);
-						if (!$target.html().includes(formattedQuestionText)) {
-							$target.prepend(formattedQuestionText);
+					answerSelected(true);
+				} else {
+					if ($(options.childNodes).length > 0) {
+						// reset any previous answers given
+						if (options.type == "radio") {
+							$optHolder.find("input:checked").each(function () {
+								this.checked = false;
+							});
+						} else if (options.type == "list") {
+							$optHolder.find("select")[0].selectedIndex = 0;
 						}
-                        if ($checkBtn) {
-                            $checkBtn
-                                .show()
-                                .button("disable");
-                        }
-                    }
-					
-					if (options.disable == "true") {
-						$learningObjectParent.enableControls(this.media, false);
-					} else {
-						$learningObjectParent.enableControls(this.media, true);
+						selected = [];
+
+						$feedbackDiv
+							.html("")
+							.find("button").remove();
+						if ($showHs) {
+							$optHolder.hide();
+							$checkBtn.hide();
+						} else {
+							formattedQuestionText = options.name != "" ? '<h4>' + options.name + '</h4>' + x_addLineBreaks(options.text) : x_addLineBreaks(options.text);
+							if (!$target.html().includes(formattedQuestionText)) {
+								$target.prepend(formattedQuestionText);
+							}
+							if ($checkBtn) {
+								$checkBtn
+									.show()
+									.button("disable");
+							}
+						}
+
+						if (options.disable == "true") {
+							$learningObjectParent.enableControls(this.media, false);
+						} else {
+							$learningObjectParent.enableControls(this.media, true);
+						}
 					}
 				}
 				if (options.overlayPan) {
@@ -610,7 +643,9 @@ optional: feedback page synch play enable
 							"overflow-x": "hidden"
 						});
 						$optHolder.show();
-						$checkBtn.show();
+						if (!(iaAnswered && !x_multipleAttemptsAllowed()) && $checkBtn) {
+							$checkBtn.show();
+						}
 					}
 					else {
 						var hh = $(".mainMedia").height();
