@@ -8514,8 +8514,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 
 	// declare local variables
 	// the page models that contribute to the score - these can be either judged (with possible option to turn judge off) or opinion only
-	const judgedModels = ["categories", "crossword", "decision", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "mcq", "media360", "quiz", "textCorrection", "textMatch", "timeline", "topXQ",
-		"interactiveVideo", "mediaLesson"]; // ** review interactiveVideo & add similar tracking to mediaLesson
+	const judgedModels = ["categories", "crossword", "decision", "dialog", "dictation", "dragDropLabel", "gapFill", "grid", "hangman", "hotSpotQuestion", "interactiveTable", "interactiveText", "interactiveVideo", "mcq", "media360", "mediaLesson", "quiz", "textCorrection", "textMatch", "timeline", "topXQ"];
 	const opinionModels = ["documentation", "inventory", "modelAnswer", "modify", "opinion", "textHighlight"];
 
 	// function finds all pages that may contribute to the score
@@ -8530,6 +8529,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 				// now check whether each page is being judged or not
 				let pageJudge;
 				let weightFallback = 1; // default tracking weight is normally 1 when no trackingWeight property added
+				let videoScoring = false;
 
 				if ($.inArray(x_pages[i].nodeName, opinionModels) > -1) {
 					// these pages are never judged
@@ -8566,33 +8566,43 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 						if (x_pages[i].nodeName === "quiz") {
 							options = $(x_pages[i]).children().children();
 						} else if (x_pages[i].nodeName === "mediaLesson") {
-							options = $(x_pages[i]).children().children("synchMCQ").children();
+							const videoMCQ = $(x_pages[i]).children().children("synchMCQ");
+							options = videoMCQ.children();
+							videoScoring = checkVideoScoring(x_pages[i], videoMCQ);
 						} else if (x_pages[i].nodeName === "interactiveVideo") {
-							options = $(x_pages[i]).children().children("ivSynchMCQ").children();
+							const videoMCQ = $(x_pages[i]).children().children("ivSynchMCQ");
+							options = videoMCQ.children();
+							videoScoring = checkVideoScoring(x_pages[i], videoMCQ);
 						}
 
 						if (options.length === 0) {
-							continue;
-						}
-
-						let hasCorrectOption = false;
-						options.each(function () {
-							if ((x_pages[i].nodeName === "mediaLesson" || x_pages[i].nodeName === "interactiveVideo") &&
-								this.parent().getAttribute("judge") !== "false" && this.getAttribute(correctProperty) === "true") {
-								// mediaLesson & interactiveVideo have an extra judge property at question level too
-								hasCorrectOption = true;
-								return false;
-
-							} else if (this.getAttribute(correctProperty) === "true") {
-								hasCorrectOption = true;
-								return false;
+							// media lesson & interactive video pages may be scored based on video progress instead of MCQs
+							// check whether this is the case before deciding that it is not being tracked
+							if ((x_pages[i].nodeName === "mediaLesson" || x_pages[i].nodeName === "interactiveVideo") && videoScoring) {
+								// scored based on video progress - so no marking against correct answers
+								judgeOverride = false;
+							} else {
+								continue;
 							}
-						});
 
-						if (!hasCorrectOption) {
-							judgeOverride = false;
 						} else {
-							if (x_pages[i].nodeName === "mcq") {
+							let hasCorrectOption = false;
+							options.each(function () {
+								if (x_pages[i].nodeName === "mediaLesson" || x_pages[i].nodeName === "interactiveVideo") {
+									if (this.parentNode.getAttribute("judge") !== "false" && this.getAttribute("correct") === "true") {
+										// mediaLesson & interactiveVideo have an extra judge property at question level too
+										hasCorrectOption = true;
+										return false;
+									}
+								} else if (this.getAttribute(correctProperty) === "true") {
+									hasCorrectOption = true;
+									return false;
+								}
+							});
+
+							if (!hasCorrectOption) {
+								judgeOverride = false;
+							} else if (x_pages[i].nodeName === "mcq") {
 								judgeProperty = "markFeedback";
 							}
 						}
@@ -8669,7 +8679,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 					pageJudge = judgeOverride !== undefined ? judgeOverride : resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
 				}
 
-				const pageWeight = resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge);
+				const pageWeight = resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge || videoScoring);
 
 				// don't just exclude pages from here that have tasks that don't contribute to the score as this data may be used in the page models too
 				const pageData = {
@@ -8677,7 +8687,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 					type: x_pages[i].nodeName,
 					judge: pageJudge,
 					weight: pageWeight,
-					score: (x_params.scoreTasks === "all" || pageJudge) && pageWeight > 0
+					score: (x_params.scoreTasks === "all" || pageJudge || videoScoring) && pageWeight > 0
 				};
 				pageScoreData.push(pageData);
 			}
@@ -8697,10 +8707,12 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 		} else {
 			console.log("score viewed pages only");
 		}
+	}
 
-		/* TODO **
-
-		 */
+	// function returns whether interactiveVideo or mediaLesson pages are scored by video progress (rather than by MCQs)
+	function checkVideoScoring(page, $questions) {
+		const setting = page.getAttribute("trackVideo") != null ? page.getAttribute("trackVideo") : "no_mcqs";
+		return setting === "yes" || setting === "only_video" || (setting === "no_mcqs" && ($questions.length === 0 || $questions.children().length === 0));
 	}
 
 	// function returns the tracking weight for a page
@@ -8750,6 +8762,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	self.init = init;
 	self.pageWeight = pageWeight;
 	self.pageJudge = pageJudge;
+	self.checkVideoScoring = checkVideoScoring;
 
 	return parent;
 

@@ -74,7 +74,7 @@ optional: feedback page synch play enable
 				l_options.push({
 							id: (v + 1) + "",
 							answer: x_GetTrackingTextFromHTML(options.childNodes[v].getAttribute("text"), (v+1) + ""),
-							result: options.childNodes[i].getAttribute("correct") === "true"
+							result: options.childNodes[v].getAttribute("correct") === "true"
 				});
 
 				l_answers.push(x_GetTrackingTextFromHTML(options.childNodes[v].getAttribute("text"), (v+1) + ""));
@@ -99,7 +99,7 @@ optional: feedback page synch play enable
 			};
 
 			//Push results
-			XTSetPageScore(x_currentPage, scormScore);
+			XTSetPageScore(x_currentPage, scormScore, false);
 			XTExitInteraction(x_currentPage, ia_nr, result, l_options, l_answers, l_feedback);
             $learningObjectParent.enableControls(media.media, true);
     };
@@ -250,6 +250,7 @@ optional: feedback page synch play enable
 				(options.childNodes).each(function(i) {
 					elements.push(
 						{
+							xmlIndex:	i,
 							label:		this.getAttribute("name"),
 							text:		this.getAttribute("text"),
 							correct:	this.getAttribute("correct"),
@@ -308,14 +309,15 @@ optional: feedback page synch play enable
 								}
 							}
 						}
-						
+
 						if (options.type == "button") {
+							const xmlIndex = this.xmlIndex;
 							$('<button/>')
 								.appendTo($optHolder)
 								.button({"label": this.text + authorSupport})
 								.click(function() {
 									$feedbackDiv.html("");
-									selected = [i];
+									selected = [xmlIndex];
 									
 									answerSelected();
 								});
@@ -338,7 +340,7 @@ optional: feedback page synch play enable
 										"id": options.target + "_option" + i,
 										"value": this.text
 									})
-									.data("index", i)
+									.data("index", this.xmlIndex)
 									.change(function() {
 										$feedbackDiv.html("");
 										var $selected = $optHolder.find("input:checked");
@@ -391,8 +393,8 @@ optional: feedback page synch play enable
 											{
 												$checkBtn.show();
 											}
-											
-											selected = [this.selectedIndex-1];
+
+											selected = [$(this).find("option:selected").data("xmlIndex")];
 										})
 										.css("font-size", $x_body.css("font-size"))
 										.find("option").html(options.topOption);
@@ -405,7 +407,8 @@ optional: feedback page synch play enable
 								
 								$option
 									.attr("value", this.text)
-									.html(this.text + authorSupport);
+									.html(this.text + authorSupport)
+									.data("xmlIndex", this.xmlIndex);
 							}
 						}
 					});
@@ -533,6 +536,9 @@ optional: feedback page synch play enable
 				var correctOptions = [];
 				var correctAnswers = [];
 				var correctFeedback = [];
+				if (options.tracking_nr == undefined || $(options.childNodes).length === 0) {
+					return;
+				}
 				var ia_nr = Number(options.tracking_nr);
 				$(options.childNodes).each(function(i, v){
 					correctOptions.push(

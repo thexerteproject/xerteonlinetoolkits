@@ -31,7 +31,6 @@
             isMuted = false,
             trackBarEnabled = true;
 
-
         // function called every time the page is viewed after it has initially loaded
         this.pageChanged = function() {
             this.panelbaseid = "panel_" + x_currentPage + '_';
@@ -250,28 +249,30 @@
             // This will also account for last video segment, so there might be race conditions
             // Also we do let popcorn handle the destruction (doNotCloseTrackiong parameter in loadMedia) of popcorn, so we need to do that hear at the end
             vidFullWatched.segment.end = vidFullWatched.lastTime || -1;
+
             // Calculate page score
             var questions = x_currentPageXML.getElementsByTagName("ivSynchMCQ");
-            var numOfQuestions = questions.length;
-            var trackVideo = numOfQuestions == 0;  // Default is no_mcqs
-            if (x_currentPageXML.getAttribute('trackVideo') != undefined)
-            {
-                trackVideo = x_currentPageXML.getAttribute('trackVideo') === 'yes' ||
-                    x_currentPageXML.getAttribute('trackVideo') === 'only_video' ||
-                    x_currentPageXML.getAttribute('trackVideo') === 'no_mcqs' && numOfQuestions == 0;
-            }
+            let numQs = 0;
+            $(questions).each(function() {
+                if (this.children.length > 0) {
+                    numQs++;
+                }
+            });
+
+            const $questions = $(questions);
+            const videoScoring = XENITH.SCORE.checkVideoScoring(x_currentPageXML, $questions);
 
             score = 0;
-            for (var i = 0; i < numOfQuestions; i++) {
+            for (var i = 0; i < numQs; i++) {
                 if ($this.questions[i]) {
                     score++;
                 }
             }
-            mcqScore = score / numOfQuestions;
+            mcqScore = numQs > 0 ? score / numQs : 0;
 
             let videoState = $this.popcornInstance.videoState;
             let progress = 0;
-            if (videoState != undefined && trackVideo) {
+            if (videoState != undefined && videoScoring) {
                 // Calculate progress
                 progress = XThelperDetermineProgress(videoState);
             }
@@ -288,14 +289,14 @@
                     totalScore = progress;
                     break;
                 case 'no_mcqs':
-                    if (numOfQuestions == 0) {
+                    if (numQs == 0) {
                         totalScore = progress;
                     } else {
                         totalScore = mcqScore;
                     }
                     break;
                 case 'no':
-                    if (numOfQuestions == 0) {
+                    if (numQs == 0) {
                         // count as page with no interactions
                         totalScore = 1;
                     } else {
@@ -303,7 +304,14 @@
                     }
             }
             totalScore = Math.round(totalScore * 10000.0) / 100.0;
-            XTSetPageScore(x_currentPage, totalScore);
+            let complete = true;
+            for (let i=0; i<numQs; i++) {
+                if ($this.questions[i] !== true && $this.questions[i] !== false) {
+                    complete = false;
+                    break;
+                }
+            }
+            XTSetPageScore(x_currentPage, totalScore, complete);
 
             //Destroy popcornInstance
             if ($this.popcornInstance) {
@@ -353,33 +361,35 @@
             }
         }
 
-        this.initTracking = function(){
-            var questions = x_currentPageXML.getElementsByTagName("ivSynchMCQ");
-            var numOfQuestions = questions.length;
-            // Number the quesion in the order they appear in the editor
-
+        this.initTracking = function() {
+            // Number the question in the order they appear in the editor
             trackinglabel = $('<div>').html(x_currentPageXML.getAttribute("name")).text();
             if (x_currentPageXML.getAttribute("trackinglabel") != undefined && x_currentPageXML.getAttribute("trackinglabel") != "")
             {
                 trackinglabel = x_currentPageXML.getAttribute("trackinglabel");
             }
-            interactiveVideo.questions = [];
-            var nr=0;
-            $(questions).each(function(key, value){
-                value.setAttribute("total_questions", numOfQuestions);
-                value.setAttribute("tracking_nr",nr);
-                interactiveVideo.questions[nr] = false;
-                nr++;
-            });
-            this.weighting = 1.0;
-            if (x_currentPageXML.getAttribute("trackingWeight") != undefined)
-            {
-                this.weighting = x_currentPageXML.getAttribute("trackingWeight");
+            if (!interactiveVideo.questions) {
+                interactiveVideo.questions = [];
             }
+            var questions = x_currentPageXML.getElementsByTagName("ivSynchMCQ");
+            var nr = 0;
+            $(questions).each(function(key, value) {
+                if (this.children.length > 0) {
+                    value.setAttribute("tracking_nr", nr);
+                    if (interactiveVideo.questions[nr] === undefined) {
+                        interactiveVideo.questions[nr] = null;
+                    }
+                    nr++;
+                }
+            });
+            $(questions).each(function() {
+                if (this.children.length > 0) {
+                    this.setAttribute("total_questions", nr);
+                }
+            });
 
             window.correctQuestions = 0;
-            XTSetPageType(x_currentPage, 'numeric',numOfQuestions , this.weighting);
-            //XTVideo(x_currentPage, trackinglabel, "", "initialized", vidFullWatched, x_currentPageXML.getAttribute("grouping"));
+            XTSetPageType(x_currentPage, 'numeric',nr , XENITH.SCORE.pageWeight());
         };
 
         // function loads the popcorn files
@@ -526,21 +536,6 @@
 
             // _____ LOAD MEDIA _____
             // Loading media is now handled by the mediaconstructor plugin. (22/12/2021)
-            var mcqBool = true;
-            this.isMCQ = (node) => {
-               var childs = node.childNodes
-               for (var i = 0; i < childs.length; i++) {
-                   if (childs[i].nodeName === 'synchMCQ') {
-                       mcqBool = false;
-                   }
-                   this.isMCQ(childs[i]);
-               }
-            }
-
-            this.isMCQ(x_currentPageXML);
-            var trackVideo = x_currentPageXML.getAttribute('trackVideo') === 'yes' ||
-            x_currentPageXML.getAttribute('trackVideo') === 'only_video' ||
-            x_currentPageXML.getAttribute('trackVideo') === 'no_mcqs' &&  mcqBool;
             var mediaPanelData = $(x_currentPageXML).children("ivMediaPanel");
             if (mediaPanelIndex != -1) {
                 this.popcornInstance = loadMedia(
@@ -557,7 +552,7 @@
                         audioImage: mediaPanelData.attr("audioImage"),
                         audioImageTip: mediaPanelData.attr("audioImageTip"),
                         pageName: "interactiveVideo",
-                        trackMedia: true,
+                        trackMedia: XENITH.SCORE.checkVideoScoring(x_currentPageXML, $(x_currentPageXML).children().children("ivSynchMCQ")),
                         doNotCloseTracking: true
                     },
                     true
