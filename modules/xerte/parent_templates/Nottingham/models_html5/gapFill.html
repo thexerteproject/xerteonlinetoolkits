@@ -18,10 +18,10 @@
  * limitations under the License.
  */
 
-// ** drag drop - mark immediately only contributes to the score after all labels have been dropped
-// ** fill in blank - mark immediately never contributes to the score
-// ** add a require answer option?
-
+/* TODO **
+- add a require answer option?
+- check the compatibility of attempts (multiple / single) with attempts no. & attempts before hint - ensure consistency with other pages
+ */
 	
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
@@ -29,21 +29,21 @@
 
 		var labelTxt,
 			delimiter,
-			finished = false,
-			correct_answers = 0,
-			total = 0,
-			score = 0,
-			attempts = 0,
+			finished,
+			correct_answers,
+			total,
+			attempts,
 			casesensitive,
 			answerData,
 			allDropDownAnswers,
-			labelAnswers = {},
+			labelAnswers,
 			$pageContents,
 			$targetHolder,
 			$feedbackTxt,
 			$audioHolder;
 
 		let judge;
+		let markAtEnd;
 
 		this.tickTxt = x_getLangInfo(x_languageData.find("tick")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("tick")[0], "title") : "Correct";
 		this.crossTxt = x_getLangInfo(x_languageData.find("cross")[0], "title") != undefined ? x_getLangInfo(x_languageData.find("cross")[0], "title") : "Incorrect";
@@ -62,13 +62,9 @@
 			allDropDownAnswers = $pageContents.data('allDropDownAnswers');
 			labelAnswers = $pageContents.data('labelAnswers');
 			finished = $pageContents.data('finished');
-			score = $pageContents.data('score');
 			attempts = $pageContents.data('attempts');
+			markAtEnd = $pageContents.data('markAtEnd');
 			judge = XENITH.SCORE.pageJudge();
-
-			if (!x_multipleAttemptsAllowed()) {
-				this.singleAttemptAllowed = true;
-			}
 			
 			$pageContents.find("#hint").remove();
 		}
@@ -82,8 +78,8 @@
 				'allDropDownAnswers': allDropDownAnswers,
 				'labelAnswers': labelAnswers,
 				'finished': finished,
-				'score': score,
-				'attempts': attempts
+				'attempts': attempts,
+				'markAtEnd': markAtEnd
 			});
         };
 		
@@ -132,20 +128,20 @@
 			$feedbackTxt = $("#feedbackTxt");
 			$audioHolder = $("#audioHolder");
 
+			finished = false;
+			correct_answers = 0;
+			total = 0;
+			attempts = 0;
+			labelAnswers = {};
+
 			$("#showBtn").hide();
 
 			// get the delimiter used to mark up the gaps in the gap fill text
 			delimiter = x_currentPageXML.getAttribute("answerDelimiter") != undefined && x_currentPageXML.getAttribute("answerDelimiter") != "" ? x_currentPageXML.getAttribute("answerDelimiter")  : ",";
 
-			// behaviour of labels & feedback will depend on whether multiple attempts are allowed
-			if (!x_multipleAttemptsAllowed()) {
-                this.singleAttemptAllowed = true;
-            } else {
-				this.singleAttemptAllowed = false;
-			}
-
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
 			judge = XENITH.SCORE.pageJudge();
+			markAtEnd = x_currentPageXML.getAttribute("interactivity") === "Drop Down Menu" || !judge || x_currentPageXML.getAttribute("markEnd") === "true";
 
 			$("#mainText").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
 
@@ -282,9 +278,12 @@
 			// continue with set up specific to each mode
 			if (x_currentPageXML.getAttribute("interactivity") == "Drag Drop") {
 				// store data about all possible combo box answers
-				$gapFillTxt.find(".target").each(function() {
+				$gapFillTxt.find(".target").each(function(i) {
 					// save decoded answer in data attribute for later use when checking answers
-					$(this).data("answer", $(this).text());
+					$(this).data({
+						"answer": $(this).text(),
+						"index": i
+					});
 				});
 				$("#dragDropHolder").addClass('dragDrop');
 				this.setUpDragDrop();
@@ -394,48 +393,55 @@
 			}
 
 			// drop down menu mode can only be set to mark at end - no immediate marking option available
-			// set up submit button
+			let btnLabel = x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check";
+			if (!judge && x_currentPageXML.getAttribute("submitBtn") != undefined && x_currentPageXML.getAttribute("submitBtn").trim() != "") {
+				btnLabel = x_currentPageXML.getAttribute("submitBtn");
+			}
 			$("#submitBtn")
 				.button({
-					label:	x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check"
+					label: btnLabel
 				})
 				.click(function() {
                     gapFill.dropDownSubmit();
 				});
 
-			// set up button to show correct answers
-			$("#showBtn")
-				.button({
-					label:	x_currentPageXML.getAttribute("showBtn") != undefined && x_currentPageXML.getAttribute("showBtn") != "" ? x_currentPageXML.getAttribute("showBtn") : "Show Answers"
-				})
-				.click(function() {
-					// show the correct answers for gaps that aren't already filled correctly
-					$targetHolder.find("select").each(function(i) {
-						var $this = $(this);
-						if (!$this.hasClass("correct")) {
-							// remove the screen reader only 'incorrect' text
-							if ($this.hasClass("incorrect") && $this.prev().hasClass("sr-only")) {
-								$this.prev().remove();
-							}
+			if (judge) {
+				// set up button to show correct answers
+				$("#showBtn")
+						.button({
+							label: x_currentPageXML.getAttribute("showBtn") != undefined && x_currentPageXML.getAttribute("showBtn") != "" ? x_currentPageXML.getAttribute("showBtn") : "Show Answers"
+						})
+						.click(function () {
+							// show the correct answers for gaps that aren't already filled correctly
+							$targetHolder.find("select").each(function (i) {
+								var $this = $(this);
+								if (!$this.hasClass("correct")) {
+									// remove the screen reader only 'incorrect' text
+									if ($this.hasClass("incorrect") && $this.prev().hasClass("sr-only")) {
+										$this.prev().remove();
+									}
 
-							$this
-								.val(answerData[i][0]) // if there are several correct answers - show the first
-								.attr("disabled", "disabled")
-								.addClass("answerShown")
-								.removeClass("incorrect")
-								.before('<span class="sr-only"> ' + gapFill.correctedTxt + ': </span>');
-						}
-					});
+									$this
+											.val(answerData[i][0]) // if there are several correct answers - show the first
+											.attr("disabled", "disabled")
+											.addClass("answerShown")
+											.removeClass("incorrect")
+											.before('<span class="sr-only"> ' + gapFill.correctedTxt + ': </span>');
+								}
+							});
 
-					// show feedback & hide buttons
-					$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
-					x_pageContentsUpdated();
-					gapFill.audioFbResize(true);
-					$(this).hide();
-					$("#submitBtn").hide();
-					
-					finished = true;
-				});
+							// show feedback & hide buttons
+							$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
+							x_pageContentsUpdated();
+							gapFill.audioFbResize(true);
+							$(this).hide();
+							$("#submitBtn").hide();
+
+							finished = true;
+						});
+			} else {
+				$("#showBtn").remove();
+			}
 
 			// reset feedback everytime answers are changed
 			$targetHolder.find("select").on("change", function() {
@@ -473,7 +479,7 @@
 				});
 
 			// mark immediately
-			if ((x_currentPageXML.getAttribute("markEnd") == undefined || x_currentPageXML.getAttribute("markEnd") == "false") && !this.singleAttemptAllowed && judge) {
+			if (!markAtEnd) {
 				$("#submitBtn, #showBtn").remove();
 				
 				$targetHolder.find("input")
@@ -504,17 +510,31 @@
 
 									$pageContents.find("#hint").remove();
 
-									// exercise completed (all correct answers entered) - show feedback
+									// exercise completed (all correct answers entered) - show feedback & track as complete
 									if ($targetHolder.find("input.correct").length == $targetHolder.find("input").length) {
 										$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 										x_pageContentsUpdated();
 										gapFill.audioFbResize(true);
+
+										total = $targetHolder.find("input").length;
+										correct_answers = total;
+										$targetHolder.find("input").each(function() {
+											const $this = $(this);
+											const result = {
+												success: true,
+												score: 100.0,
+												judge: judge
+											};
+											XTExitInteraction(x_currentPage, $this.data("index"), result, [], $this.val().trim(), "Correct", x_currentPageXML.getAttribute("trackinglabel"));
+										});
+										gapFill.finishTracking();
+										finished = true;
 									}
 
 								} else {
 									// wrong answer currently entered
 									if (x_currentPageXML.getAttribute("showHint") != "false") {
-										// start showing hint after 3 wrong characters entered
+										// start showing hint after x no. wrong characters entered
 										// only show hint if there's only 1 possible correct answer for the gap
 										var wrong = 0;
 										for (i=0; i<$this.val().length; i++) {
@@ -616,9 +636,13 @@
 					});
 
 				// set up submit button to marks answers
+				let btnLabel = x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check";
+				if (!judge && x_currentPageXML.getAttribute("submitBtn") != undefined && x_currentPageXML.getAttribute("submitBtn").trim() != "") {
+					btnLabel = x_currentPageXML.getAttribute("submitBtn");
+				}
 				$("#submitBtn")
 					.button({
-						label:	x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check"
+						label: btnLabel
 					})
 					.click(function() {
                         gapFill.fillInSubmit();
@@ -685,63 +709,87 @@
 			}
 
 			// mark immediately (can only drop labels on correct targets)
-			if (!this.singleAttemptAllowed && (x_currentPageXML.getAttribute("markEnd") == undefined || x_currentPageXML.getAttribute("markEnd") == "false")) {
-                $("#submitBtn").hide();
+			if (!markAtEnd) {
+				$("#submitBtn, #showBtn").remove();
 				$("#feedbackTxt").prepend("<div id='tryAgain' aria-live='polite'></div>");
 
 			// mark when submit button clicked
-			// if mark at end is off but tracking is on then it will mark at end anyway
 			} else {
 				// set up submit button
+				let btnLabel = x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check";
+				if (!judge && x_currentPageXML.getAttribute("submitBtn") != undefined && x_currentPageXML.getAttribute("submitBtn").trim() != "") {
+					btnLabel = x_currentPageXML.getAttribute("submitBtn");
+				}
 				$("#submitBtn")
 					.button({
-						label:	x_currentPageXML.getAttribute("checkBtn") != undefined && x_currentPageXML.getAttribute("checkBtn") != "" ? x_currentPageXML.getAttribute("checkBtn") : "Check"
+						label: btnLabel
 					})
 					.click(function() {
 						gapFill.dragDropSubmit();
 					});
 
-				// set up button to show correct answers
-				$("#showBtn")
-					.button({
-						label:	x_currentPageXML.getAttribute("showBtn") != undefined && x_currentPageXML.getAttribute("showBtn") != "" ? x_currentPageXML.getAttribute("showBtn") : "Show Answers"
-					})
-					.click(function() {
-						// disable targets that haven't had correct labels placed on them
-						var $incorrectTargets = $("#targetHolder .target").filter(function () {
-							return $(this).data("correct") != true || !$(this).hasClass("correct");
-						});
-
-						$incorrectTargets.each(function() {
-							if ($(this).data("width") != undefined) {
-								$(this).width("auto");
-							}
-						});
-
-						$incorrectTargets
-							.addClass("answerShown highlight")
-							.removeClass("incorrect highlightDark")
-							.removeAttr("aria-label tabindex")
-							.off("keypress focusin focusout click")
-							.each(function() {
-								// add correct answer text to the target
-								$(this)
-									.html($(this).data("answer"))
-									.prepend('<span class="sr-only"> ' + gapFill.correctedTxt + ': </span>');
+				if (judge) {
+					// set up button to show correct answers
+					$("#showBtn")
+						.button({
+							label:	x_currentPageXML.getAttribute("showBtn") != undefined && x_currentPageXML.getAttribute("showBtn") != "" ? x_currentPageXML.getAttribute("showBtn") : "Show Answers"
+						})
+						.click(function() {
+							// disable targets that haven't had correct labels placed on them
+							var $incorrectTargets = $("#targetHolder .target").filter(function () {
+								return $(this).data("correct") != true || !$(this).hasClass("correct");
 							});
 
-						// hide any labels that haven't been placed
-						$("#labelHolder").hide();
+							$incorrectTargets.each(function() {
+								if ($(this).data("width") != undefined) {
+									$(this).width("auto");
+								}
+							});
 
-						// show feedback & hide buttons
-						$(this).hide();
-						$("#submitBtn").hide();
-						$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
-						x_pageContentsUpdated();
-						gapFill.audioFbResize(true);
-						
-						finished = true;
-					});
+							$incorrectTargets
+								.addClass("highlight")
+								.removeClass("incorrect highlightDark")
+								.removeAttr("aria-label tabindex")
+								.off("keypress focusin focusout click")
+								.each(function() {
+									// add correct answer text to the target (just get first unused one if more than one answer is correct)
+									const $this = $(this);
+									const answers = answerData[$this.data("index")];
+									const used = [];
+									$("#targetHolder .target").not($incorrectTargets).add($incorrectTargets.filter(".answerShown")).each(function() {
+										const $clone = $(this).clone();
+										$clone.find(".sr-only").remove();
+										used.push($clone.html());
+									});
+
+									let text = answers[0];
+									for (let a=0; a<answers.length; a++) {
+										if (used.indexOf(answers[a]) == -1) {
+											text = answers[a];
+											break;
+										}
+									}
+									$this
+										.addClass("answerShown")
+										.html(text)
+										.prepend('<span class="sr-only"> ' + gapFill.correctedTxt + ': </span>');
+								});
+
+							// hide any labels that haven't been placed
+							$("#labelHolder").hide();
+
+							// show feedback & hide buttons
+							$(this).hide();
+							$("#submitBtn").hide();
+							$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
+							x_pageContentsUpdated();
+							gapFill.audioFbResize(true);
+
+							finished = true;
+						});
+				} else {
+					$("#showBtn").remove();
+				}
 			}
 
 			// strings used for label & target titles (for screen readers)
@@ -823,7 +871,7 @@
 			this.setUpTargetListeners($targetHolder.find(".target"));
 
 			// allow labels to be dragged back to the target holder unless mark at end is off (as not needed as will only be placed on correct targets)
-			if (this.singleAttemptAllowed || x_currentPageXML.getAttribute("markEnd") == "true") {
+			if (markAtEnd) {
 				$("#labelHolder").droppable({
 					drop: function (event, ui) {
 						gapFill.dropLabel($(this), ui.draggable)
@@ -926,7 +974,7 @@
 			// if mark at end is off - labels can only be dropped on correct targets
 			for (i=0; i<$("#targetHolder .target").length; i++) {
 				$("#targetHolder .target:eq(" + i + ")").droppable({
-					accept:	(!this.singleAttemptAllowed && (x_currentPageXML.getAttribute("markEnd") == undefined || x_currentPageXML.getAttribute("markEnd") == "false")) ?
+					accept:	!markAtEnd ?
 						$("#labelHolder .label").filter(function() {
 							return $(this).data("answer") == $("#targetHolder .target:eq(" + i + ")").data("answer");
 						}) : $("#labelHolder .label")
@@ -967,25 +1015,18 @@
 						.html("")
 						.droppable("option", "disabled", false)
 						.addClass("highlight")
-						.remove("ui-droppable-disabled")
 						.attr("tabindex", "0");
 
 				gapFill.setUpTargetListeners(prevHolder);
 
-				// sort any score changes caused by removing from previous target
-				if (this.singleAttemptAllowed || x_currentPageXML.getAttribute("markEnd") == "true") {
-					if ($thisLabel.data("answer") == prevHolder.data("answer")) {
-						score--;
-						$thisLabel.add(prevHolder).data("correct", false);
-					}
-				} else {
+				// sort any marking caused by removing from previous target
+				if (!markAtEnd) {
 					prevHolder.removeClass("correct");
-					if ($thisLabel.data("answer") == prevHolder.data("answer")) {
-						score--;
-						$thisLabel.add(prevHolder).data("correct", false);
-					}
 				}
-				delete labelAnswers[prevHolder.data("answer")];
+				if ($thisLabel.data("answer") == prevHolder.data("answer")) {
+					$thisLabel.add(prevHolder).data("correct", false);
+				}
+				delete labelAnswers[prevHolder.data("index")];
 			}
 
 			// label might have been dragged onto a target in the gap fill text
@@ -996,18 +1037,12 @@
 						.data("dragged", true)
 						.css("opacity", 0);
 
-				// sort any score changes caused by moving to current target
-				if (this.singleAttemptAllowed || x_currentPageXML.getAttribute("markEnd") == "true") {
-					if ($thisLabel.data("answer") == $thisTarget.data("answer")) {
-						score++;
-						$thisLabel.add($thisTarget).data("correct", true);
-					}
-				} else {
+				// sort any marking changes caused by moving to current target
+				if (!markAtEnd) {
 					$thisTarget.addClass("correct");
-					if ($thisLabel.data("answer") == $thisTarget.data("answer")) {
-						score++;
-						$thisLabel.add($thisTarget).data("correct", true);
-					}
+				}
+				if ($thisLabel.data("answer") == $thisTarget.data("answer")) {
+					$thisLabel.add($thisTarget).data("correct", true);
 				}
 
 				// this ensures that MathJax isn't duplicated next time x_pageContentsUpdated()
@@ -1035,7 +1070,7 @@
 					left: $thisTarget.position().left - $thisLabel.data("leftOffset")
 				});
 
-				if(x_currentPageXML.getAttribute("markEnd") == "true" || this.singleAttemptAllowed) {
+				if (markAtEnd) {
 					// prevent label from being tabbed to while hidden
 					$thisLabel.data("prevHolder", $thisTarget);
 					$thisLabel.removeAttr("tabindex");
@@ -1047,10 +1082,10 @@
 						.append('<span class="sr-only"> ' + gapFill.tickTxt + '</span>');
 				}
 
-				labelAnswers[$thisTarget.data("answer")] = $thisLabel.data("answer");
+				labelAnswers[$thisTarget.data("index")] = $thisLabel.clone().children(".sr-only").remove().end().html();
 
 				// if marking is done immediately (so can only drop on correct targets), show feedback immediately when all labels have been placed
-				if (!this.singleAttemptAllowed && (x_currentPageXML.getAttribute("markEnd") != "true" && $targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0)) {
+				if (!markAtEnd && $targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0) {
 					$("#labelHolder").hide();
 					$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 					gapFill.audioFbResize(true);
@@ -1123,7 +1158,7 @@
 			if ($selectedLabel != undefined && $selectedLabel != "") {
 				const $tempLabel = $selectedLabel.clone();
 				$tempLabel.find(".sr-only").remove();
-				if ($(this).is($("#labelHolder")) || answerData[$(this).data("index")].indexOf($tempLabel.html()) != -1 || (x_currentPageXML.getAttribute("markEnd") != undefined && x_currentPageXML.getAttribute("markEnd") != "false") || gapFill.singleAttemptAllowed) {
+				if ($(this).is($("#labelHolder")) || answerData[$(this).data("index")].indexOf($tempLabel.html()) != -1 || markAtEnd) {
 					// drop label: either because mark at end is on so labels can be dropped on any target or target is correct one
 					gapFill.dropLabel($(this), $selectedLabel);
 
@@ -1205,22 +1240,18 @@
 			}
 		}
 
-		// drop down mode: submit answers - either because submit button clicked or on leaving the page
-		this.dropDownSubmit = function(forced) {
+		// drop down mode: submit answers
+		this.dropDownSubmit = function() {
 			$feedbackTxt.find("#txt").html("");
 
 			// no answers given
 			if ($targetHolder.find('select option:selected[value=" "]').parent().length == $targetHolder.find('select').length) {
-				// prompt to complete exercise unless this has been triggered by leaving the page
-				if (forced != true) {
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
-				}
+				this.completePrompt();
 				
 			// an attempt (even if partial) has been made
 			} else {
 				// mark exercise (unless just one attempt allowed & exercise is incomplete)
-				if ($targetHolder.find('select option:selected[value=" "]').parent().length == 0 || !this.singleAttemptAllowed) {
+				if ($targetHolder.find('select option:selected[value=" "]').parent().length == 0 || (judge && x_multipleAttemptsAllowed())) {
 					var wrong = 0,
 						correct,
 						result,
@@ -1238,10 +1269,11 @@
 						options = [];
 						answer = $this.val();
 						total++;
-						
-						if ($.inArray($this.val(), answerData[i]) != -1) {
+						correct = false;
+
+						if ($.inArray($this.val(), answerData[i]) != -1 || (!judge && $this.val().trim() != "")) {
 							// correct answer
-							if (!$this.hasClass("correct")) {
+							if (judge && !$this.hasClass("correct")) {
 								$this
 									.attr("disabled", "disabled")
 									.addClass('correct')
@@ -1251,13 +1283,12 @@
 							correct = true;
 							correct_answers++;
 
-						} else {
+						} else if (judge) {
 							// incorrect answer
 							wrong++;
-							correct = false;
 
 							// only one attempt allowed - prevent further attempts
-							if (gapFill.singleAttemptAllowed) {
+							if (!x_multipleAttemptsAllowed()) {
 								$this
 									.attr("disabled", "disabled")
 									.addClass('incorrect')
@@ -1269,31 +1300,39 @@
 						answers.push(answer);
 						result = {
 							success: correct,
-							score: (correct ? 100.0 : 0.0)
+							score: (correct ? 100.0 : 0.0),
+							judge: judge
 						};
-						$this.find(":selected").each(function(j) {
+						$this.find(":selected").each(function() {
 							$this = $(this);
 							options.push({
 								id: $.inArray($this.val(), allDropDownAnswers[i]) + 1 + "",
 								answer: $this.val(),
-								result: ($.inArray($this.val(), answerData[i]) != -1)
+								result: correct
 							});
 						});
 						
 						XTExitInteraction(x_currentPage, i, result, options, answers, [], x_currentPageXML.getAttribute("trackinglabel"));
 					});
 
-					gapFill.finishTracking();
-
-					if (wrong == 0) {
-						// all correct - show feedback & hide buttons
-						$("#submitBtn, #showBtn").hide();
+					if (wrong == 0 && $targetHolder.find('select option:selected[value=" "]').parent().length == 0) {
+						gapFill.finishTracking();
+						// all correct (if judged) or all filled (if not judged)
 						$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 						gapFill.audioFbResize(true);
 						x_pageContentsUpdated();
-						finished = true;
-						
+
+						if (judge || !x_multipleAttemptsAllowed()) {
+							if (!judge) {
+								$targetHolder.find("select").attr("disabled", "disabled");
+							}
+							$("#submitBtn, #showBtn").hide();
+							finished = true;
+						}
+
 					} else {
+						gapFill.finishTracking();
+
 						// one or more incorrect answers
 						if (x_currentPageXML.getAttribute("showHint") != "false") {
 							// show the show answers button if required
@@ -1312,7 +1351,7 @@
 						var gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrong") != undefined && x_currentPageXML.getAttribute("gapFillWrong") != "" ? x_currentPageXML.getAttribute("gapFillWrong") : "You have not filled any gaps correctly. Try again."),
 							gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrong") != undefined && x_currentPageXML.getAttribute("gapFillPartWrong") != "" ? x_currentPageXML.getAttribute("gapFillPartWrong") : "Your correct answers are shown in green. Try again with those you have got wrong.");
 						
-						if (this.singleAttemptAllowed) {
+						if (!x_multipleAttemptsAllowed()) {
 							gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillWrongTracking") : "You have not filled any gaps correctly.");
 							gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillPartWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillPartWrongTracking") : "Your correct answers are shown in green.");
 
@@ -1329,30 +1368,23 @@
 						x_pageContentsUpdated();
 					}
 					
-				// if force tracking mode is on then you must fully complete before checking answers
+				// if single attempt allowed then you must fully complete before checking answers
 				} else {
-					// prompt to complete exercise
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
+					this.completePrompt();
 				}
 			}
         };
 
-		// fill blank mode: submit answers - either because submit button clicked or on leaving the page
-		this.fillInSubmit = function(forced) {
-
+		// fill blank mode: submit answers
+		this.fillInSubmit = function() {
 			// no answers submitted
 			if ($targetHolder.find("input").filter(function() { return $(this).val() != ""; }).length == 0) {
-				// prompt to complete exercise unless this has been triggered by leaving the page
-				if (forced != true) {
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
-				}
+				this.completePrompt();
 				
 			// an attempt (even if partial) has been made
-			} else if (x_currentPageXML.getAttribute("markEnd") == "true" || this.singleAttemptAllowed || !judge) {
+			} else {
 				// mark exercise (unless just one attempt is allowed & exercise is incomplete)
-				if ($targetHolder.find("input").filter(function() { return $(this).val() == ""; }).length == 0 || !this.singleAttemptAllowed) {
+				if ($targetHolder.find("input").filter(function() { return $(this).val() == ""; }).length == 0 || (judge && x_multipleAttemptsAllowed())) {
 					// show the 'show answers' button if correct no. attempts have been made
 					if (x_currentPageXML.getAttribute("showHint") != "false" && judge) {
 						attempts++;
@@ -1376,8 +1408,8 @@
 							$this.addClass("judged");
 						}
 
-						// correct answer entered (or it's not being judged)
-						if ((answerData.length > 0 && answerData[$this.data("index")].indexOf(currvalue) != -1) || !judge) {
+						// correct answer entered (or it's not being judged & any answer has been entered)
+						if ((answerData.length > 0 && answerData[$this.data("index")].indexOf(currvalue) != -1) || (!judge && currvalue !== "")) {
 							if (!$this.hasClass("correct")) {
 								$this.removeAttr("incorrect");
 
@@ -1398,12 +1430,12 @@
 							correct_answers++;
 
 						// incorrect answer entered
-						} else {
+						} else if (judge) {
 							$this.attr("incorrect", "incorrect");
 							wrong++;
 
 							// only one attempt allowed
-							if (gapFill.singleAttemptAllowed) {
+							if (!x_multipleAttemptsAllowed()) {
 								$this
 									.attr({
 										"readonly": "readonly",
@@ -1423,36 +1455,36 @@
 						
 						XTExitInteraction(x_currentPage, $this.data("index") , result, [], answer, feedback, x_currentPageXML.getAttribute("trackinglabel"));
 					});
-
-					gapFill.finishTracking();
 					
 					// show feedback - might be different depending on whether a single or multiple attempts are allowed
 					var gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrong") != undefined && x_currentPageXML.getAttribute("gapFillWrong") != "" ? x_currentPageXML.getAttribute("gapFillWrong") : "You have not filled any gaps correctly. Try again."),
 						gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrong") != undefined && x_currentPageXML.getAttribute("gapFillPartWrong") != "" ? x_currentPageXML.getAttribute("gapFillPartWrong") : "Your correct answers are shown in green. Try again with those you have got wrong.");
 					
-					if (this.singleAttemptAllowed) {
+					if (!x_multipleAttemptsAllowed()) {
 						gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillWrongTracking") : "You have not filled any gaps correctly.");
 						gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillPartWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillPartWrongTracking") : "Your correct answers are shown in green.");
-						
-						finished = true;
 					}
 
 					// all correct - show final feedback & hide buttons
-					if (wrong == 0) {
+					if (wrong == 0 && $targetHolder.find("input").filter(function() { return $(this).val() == ""; }).length == 0) {
+						gapFill.finishTracking();
 						$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 						gapFill.audioFbResize(true);
 						x_pageContentsUpdated();
-
-						if (judge) {
+						if (judge || !x_multipleAttemptsAllowed()) {
+							if (!judge) {
+								$targetHolder.find("input").attr({
+									"readonly": "readonly",
+									"disabled": "true"
+								});
+							}
 							$("#showBtn, #submitBtn").hide();
-						}
-
-						if (judge) {
 							finished = true;
 						}
 
-					// one or more incorrect answers submitted - give appropriate feedback
 					} else {
+						// one or more incorrect answers submitted - give appropriate feedback
+						gapFill.finishTracking();
 						if (wrong == $targetHolder.find("input").length) {
 							$("#feedbackTxt #txt").html('<p>' + gapFillWrong + '</p>');
 						} else {
@@ -1460,56 +1492,56 @@
 						}
 						x_pageContentsUpdated();
 
-						if (this.singleAttemptAllowed) {
+						if (!x_multipleAttemptsAllowed()) {
 							$("#submitBtn").hide();
 							$("#showBtn").show();
 						}
 					}
-				
-				// if force tracking mode is on then you must fully complete before checking answers
+
+				// if single attempt allowed then you must fully complete before checking answers
 				} else {
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
+					this.completePrompt();
 				}
 			}
 		};
 
 		// drag drop mode: submit answers - either because submit button clicked or marking is done immediately & all labels placed correctly
-		this.dragDropSubmit = function(forced) {
-			
+		this.dragDropSubmit = function() {
 			// no labels placed in targets
 			if ($targetHolder.find(".target.ui-droppable-disabled").length == 0) {
-				// prompt to complete exercise unless this has been triggered by leaving the page
-				if (forced != true) {
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
-				}
+				this.completePrompt();
 				
 			// an attempt (even if partial) has been made
 			} else {
 				// mark exercise (unless only single attempt allowed & exercise is incomplete)
-				if ($targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0 || !this.singleAttemptAllowed) {
-					// add correct styling & ticks to correctly filled targets
-					$("#targetHolder .target").filter(function () { return $(this).data("correct") == true && !$(this).hasClass("correct"); })
-						.addClass("correct")
-						.removeClass("highlightDark")
-						.off("keypress focusin focusout click")
-						.removeAttr("tabindex aria-label")
-						.append('<span class="sr-only"> ' + gapFill.tickTxt + '</span>');
+				if ($targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0 || (judge && x_multipleAttemptsAllowed())) {
+					if (judge) {
+						// add correct styling & ticks to correctly filled targets
+						$("#targetHolder .target").filter(function () {
+							return $(this).data("correct") == true && !$(this).hasClass("correct");
+						})
+								.addClass("correct")
+								.removeClass("highlightDark")
+								.off("keypress focusin focusout click")
+								.removeAttr("tabindex aria-label")
+								.append('<span class="sr-only"> ' + gapFill.tickTxt + '</span>');
 
-					// disable correctly dropped labels so they can't be moved
-					$("#labelHolder .label").filter(function () { return $(this).data("correct") == true; })
-						.draggable("disable")
-						.off("keypress focusin focusout click")
-						.removeAttr("aria-label tabindex");
+						// disable correctly dropped labels so they can't be moved
+						$("#labelHolder .label").filter(function () {
+							return $(this).data("correct") == true;
+						})
+								.draggable("disable")
+								.off("keypress focusin focusout click")
+								.removeAttr("aria-label tabindex");
 
-					// populate arrays of incorrectly filled or placed targets & labels
-					var $incorrectTargets = $("#targetHolder .target").filter(function () {
-						return !($(this).data("correct") == true || $(this).hasClass("correct")) && $(this).hasClass("ui-droppable-disabled");
-					});
-					var $incorrectLabels = $("#labelHolder .label").filter(function () {
-						return $(this).data("correct") != true;
-					});
+						// populate arrays of incorrectly filled or placed targets & labels
+						var $incorrectTargets = $("#targetHolder .target").filter(function () {
+							return !($(this).data("correct") == true || $(this).hasClass("correct")) && $(this).hasClass("ui-droppable-disabled");
+						});
+						var $incorrectLabels = $("#labelHolder .label").filter(function () {
+							return $(this).data("correct") != true;
+						});
+					}
 					
 					// track before moving back labels or else results page looks like you haven't attempted to answer
 					var l_options = [];
@@ -1518,14 +1550,16 @@
 					total = 0;
 					correct_answers = 0;
 					for (var interactionNumber = 0; interactionNumber < answerData.length; interactionNumber++) {
-           				var correctAnswer = answerData[interactionNumber][0];
-						var labelSource = labelAnswers[correctAnswer] == undefined ? " " : labelAnswers[correctAnswer];
-						var option = {source: labelSource, target: interactionNumber+''};
-						l_options.push(option);
-						if (correctAnswer == labelSource) {
+						var labelSource = labelAnswers[interactionNumber] == undefined ? " " : labelAnswers[interactionNumber];
+						if (!judge) {
+							if (labelSource.trim() != "") {
+								correct_answers++;
+							}
+						} else if (answerData[interactionNumber].indexOf(labelSource) != -1) {
 							correct_answers++;
 						}
-
+						var option = {source: labelSource, target: interactionNumber+''};
+						l_options.push(option);
 						var l_answer = labelSource + "-->" + interactionNumber;
 						l_answers.push(l_answer);
 						total++;
@@ -1533,101 +1567,122 @@
 					const correct = (total == correct_answers);
 					const result = {
 						success: correct,
-						score: (correct_answers * 100.0)/total
+						score: (correct_answers * 100.0)/total,
+						judge: judge
 					};
 					if (!correct) { feedback = "Incorrect"; }
-					XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, feedback);
-					gapFill.finishTracking();
-					
-					if (!this.singleAttemptAllowed) {
-						// multiple attempts allowed - reset incorrect labels/targets so you can try again
-						$incorrectTargets.each(function() {
-							if ($(this).data("width") != undefined) {
-								$(this).width($(this).data("width"));
-							}
-						});
 
-						$incorrectTargets
-							.html("")
-							.droppable("option", "disabled", false)
-							.addClass("highlight")
-							.attr("tabindex", "0");
+					if (!judge) {
+						XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, feedback, x_currentPageXML.getAttribute("trackinglabel"));
+						gapFill.finishTracking();
 
-						gapFill.setUpTargetListeners($incorrectTargets);
-
-						// clear text from incorrect targets
-						$incorrectTargets.each(function() {
-							delete labelAnswers[$(this).data("answer")];
-						});
-
-						$incorrectLabels
-							.draggable("option", "disabled", false)
-							.data({
-								"prevHolder": null,
-								"dragged": false
-							})
-							.css({
-								"opacity": 1,
-								"left": "auto",
-								"top": "auto"
-							})
-							.attr("tabindex", "0");
-
-						this.setUpLabelListeners($incorrectLabels);
-
-						if ($targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0) {
-							// complete - hide buttons
-							$("#submitBtn, #showBtn").hide();
-
-						} else if (x_currentPageXML.getAttribute("showHint") != "false") {
-							// show the 'show answers' button if correct no. attempts have been made
-							attempts++;
-							if (attempts >= (x_currentPageXML.getAttribute("attemptsBeforeHint") != undefined && $.isNumeric(x_currentPageXML.getAttribute("attemptsBeforeHint")) ? Number(x_currentPageXML.getAttribute("attemptsBeforeHint")) : 2)) {
-								$("#showBtn").show();
-							}
-						}
-						
-					} else {
-						// if tracked then you don't get to try again
-						$incorrectTargets
-							.addClass("incorrect")
-							.off("keypress")
-							.removeAttr("tabindex aria-label")
-							.append('<span class="sr-only"> ' + gapFill.crossTxt + '</span>');
-
-						$("#labelHolder, #submitBtn").hide();
-						finished = true;
-
-						// show the 'show answers' button if not all answers are correct
-						if (correct !== true) {
-							$("#showBtn").show();
-						}
-					}
-
-					// show feedback
-					if (score == $("#targetHolder .target").length) {
-						// all correct
-						$("#labelHolder").hide();
 						$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
 						x_pageContentsUpdated();
 						gapFill.audioFbResize(true);
-						finished = true;
-					} else {
-						if (score == 0) {
-							// none correct
-							$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillWrongTracking") : "You have not filled any gaps correctly.") + '</p>');
+
+						if (!x_multipleAttemptsAllowed()) {
+							$("#labelHolder .label").draggable("disable").off("keypress focusin focusout click").removeAttr("aria-label tabindex");
+							$("#targetHolder .target").droppable("option", "disabled", true).off("keypress focusin focusout click").removeAttr("tabindex aria-label");
+							$("#labelHolder, #submitBtn").hide();
+							finished = true;
 						} else {
-							// partially correct
-							$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillPartWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillPartWrongTracking") : "Your correct answers are shown in green.") + '</p>');
+							gapFill.dragDropPosition();
 						}
-						x_pageContentsUpdated();
+
+					} else {
+						XTExitInteraction(x_currentPage, 0, result, l_options, l_answers, feedback, x_currentPageXML.getAttribute("trackinglabel"));
+						gapFill.finishTracking();
+
+						if (x_multipleAttemptsAllowed()) {
+							// multiple attempts allowed - reset incorrect labels/targets so you can try again
+							$incorrectTargets.each(function () {
+								if ($(this).data("width") != undefined) {
+									$(this).width($(this).data("width"));
+								}
+							});
+
+							$incorrectTargets
+									.html("")
+									.droppable("option", "disabled", false)
+									.addClass("highlight")
+									.attr("tabindex", "0");
+
+							gapFill.setUpTargetListeners($incorrectTargets);
+
+							// clear text from incorrect targets
+							$incorrectTargets.each(function () {
+								delete labelAnswers[$(this).data("index")];
+							});
+
+							$incorrectLabels
+									.draggable("option", "disabled", false)
+									.data({
+										"prevHolder": null,
+										"dragged": false
+									})
+									.css({
+										"opacity": 1,
+										"left": "auto",
+										"top": "auto"
+									})
+									.attr("tabindex", "0");
+
+							this.setUpLabelListeners($incorrectLabels);
+
+							if ($targetHolder.find(".target:not(.ui-droppable-disabled)").length == 0) {
+								// complete - hide buttons
+								$("#submitBtn, #showBtn").hide();
+
+							} else if (x_currentPageXML.getAttribute("showHint") != "false") {
+								// show the 'show answers' button if correct no. attempts have been made
+								attempts++;
+								if (attempts >= (x_currentPageXML.getAttribute("attemptsBeforeHint") != undefined && $.isNumeric(x_currentPageXML.getAttribute("attemptsBeforeHint")) ? Number(x_currentPageXML.getAttribute("attemptsBeforeHint")) : 2)) {
+									$("#showBtn").show();
+								}
+							}
+
+						} else {
+							// no more tries if single attempt only
+							$incorrectTargets
+									.addClass("incorrect")
+									.off("keypress")
+									.removeAttr("tabindex aria-label")
+									.append('<span class="sr-only"> ' + gapFill.crossTxt + '</span>');
+
+							$("#labelHolder, #submitBtn").hide();
+							finished = true;
+
+							// show the 'show answers' button if not all answers are correct
+							if (correct !== true) {
+								$("#showBtn").show();
+							}
+						}
+
+						// show feedback
+						if (correct) {
+							// all correct
+							$("#labelHolder").hide();
+							$("#feedbackTxt #txt").html(x_addLineBreaks(x_currentPageXML.getAttribute("feedback")));
+							x_pageContentsUpdated();
+							gapFill.audioFbResize(true);
+							finished = true;
+						} else {
+							let gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrong") != undefined && x_currentPageXML.getAttribute("gapFillWrong") != "" ? x_currentPageXML.getAttribute("gapFillWrong") : "You have not filled any gaps correctly. Try again.");
+							let gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrong") != undefined && x_currentPageXML.getAttribute("gapFillPartWrong") != "" ? x_currentPageXML.getAttribute("gapFillPartWrong") : "Your correct answers are shown in green. Try again with those you have got wrong.");
+
+							if (!x_multipleAttemptsAllowed()) {
+								gapFillWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillWrongTracking") : "You have not filled any gaps correctly.");
+								gapFillPartWrong = x_addLineBreaks(x_currentPageXML.getAttribute("gapFillPartWrongTracking") != undefined && x_currentPageXML.getAttribute("gapFillPartWrongTracking") != "" ? x_currentPageXML.getAttribute("gapFillPartWrongTracking") : "Your correct answers are shown in green.");
+							}
+
+							$("#feedbackTxt #txt").html('<p>' + (correct_answers == 0 ? gapFillWrong : gapFillPartWrong) + '</p>');
+							x_pageContentsUpdated();
+						}
 					}
 
-				// if force tracking mode is on then you must fully complete before checking answers
+				// if single attempt allowed then you must fully complete before checking answers
 				} else {
-					// prompt to complete exercise
-					$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
-					x_pageContentsUpdated();
+					this.completePrompt();
 				}
 			}
 		}
@@ -1635,7 +1690,7 @@
 		// drag drop mode: ensure labels on targets are in correct position even though hidden
 		// this is important so they can be dragged off targets if needed
 		this.dragDropPosition = function() {
-			if (x_currentPageXML.getAttribute("markEnd") == "true" || this.singleAttemptAllowed) {
+			if (markAtEnd) {
 				// update initial position of the labels within the labelHolder div
 				$("#labelHolder .label").each(function() {
 					const $thisLabel = $(this);
@@ -1669,7 +1724,6 @@
 		// Starting the tracking
 		this.initTracking = function() {
 			// Track the gapfill page
-			// fill blank is only mode that allows for no judging of answers
 			if (x_currentPageXML.getAttribute("interactivity") !== "Drag Drop") {  // text fill in blank or drop down
                 XTSetPageType(x_currentPage, 'numeric', answerData.length, XENITH.SCORE.pageWeight());
 			} else { // drag & drop
@@ -1687,6 +1741,12 @@
 			{
 				XTSetPageScore(x_currentPage, 0.0);
 			}
+		}
+
+		// prompt to complete exercise
+		this.completePrompt = function() {
+			$("#feedbackTxt #txt").html('<p>' + x_addLineBreaks(x_currentPageXML.getAttribute("gapFillIncomplete") != undefined && x_currentPageXML.getAttribute("gapFillIncomplete") != "" ? x_currentPageXML.getAttribute("gapFillIncomplete") : "Please complete the exercise.") + '</p>');
+			x_pageContentsUpdated();
 		}
 	}
 	

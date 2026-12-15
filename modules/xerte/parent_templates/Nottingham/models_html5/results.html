@@ -371,17 +371,21 @@
       specificPDFcolumns = [];
 
       xtresults.interactions.forEach(function(x, index) {
-        // don't show pages where weighting is zero, unless show pages with 0 tracking weight is on
-        if (x.type == 'result' ||
-                ((!showzeroweight && (x.judge == undefined || x.judge)) && (x.completed == undefined || x.completed == "true") && x.weighting == 0) ||
-                (includePages.length > 0 && $.inArray(x.page_nr, includePages) === -1)) {
+        // don't show pages where weighting is zero, unless show pages with 0 tracking weight is on or the page is judged
+        // if weight is zero but page is judged, show page overview but no interactivity results unless show pages with 0 tracking weight is on (this can be for pages where you can't submit incorrect answers so interactivity details aren't much use)
+        const judged = (x.judge == undefined || x.judge);
+        const zeroWeight = x.weighting == 0;
+        const hideViewOnlyZero = x.type == 'page' && zeroWeight;
+        const hideTaskDetails = !showzeroweight && judged && zeroWeight && x.type != 'page';
+
+        if (x.type == 'result' || hideViewOnlyZero || (includePages.length > 0 && $.inArray(x.page_nr, includePages) === -1)) {
           return;
         }
 
         // are specific results available? If so, the details column might be included
         let interactiveToken, interactiveTokenTxt;
         if (xtresults.mode == 'full-results') {
-          if (x.type != 'page' && x.subinteractions.length > 0) {
+          if (x.type != 'page' && x.subinteractions.length > 0 && !hideTaskDetails) {
             interactiveToken = '<a href="#details' + index + '"><i class="fas fa-circle blue" title="' + detailsTooltip + '"><span class="ui-helper-hidden-accessible">' + detailsTooltip + '</span></i></a>';
             interactiveTokenTxt = "details";
           } else {
@@ -510,7 +514,7 @@
 
         // specific results tables
         if (xtresults.mode == 'full-results') {
-          if (x.subinteractions.length > 0 && x.type != 'page') {
+          if (x.subinteractions.length > 0 && x.type != 'page' && !hideTaskDetails) {
             let detailstable = $("<table class='details header shaded' id='details" + index + "'>");
             let specificHeaderRow = true;
             altSpecificRow = false;

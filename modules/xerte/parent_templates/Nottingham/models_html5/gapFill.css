@@ -91,8 +91,8 @@
 	#targetHolder select {
 		margin:	5px 0;
 	}
-	
-	#targetHolder select[disabled] {
+
+	#targetHolder select[disabled].incorrect {
 		color: #EB0000;
 		font-weight:600;
 	}
@@ -103,12 +103,17 @@
 	
 	#targetHolder select[disabled].answerShown {
 		/*gap fill: drop down show answers styling*/
+		color: #003399;
 		opacity:1.0;
 		font-weight:400;
 		border: none;
 		background:#ffffff;
 		cursor: default;
 		padding:initial !important;
+	}
+
+	#targetHolder .target.ui-droppable-disabled {
+		opacity: 1;
 	}
 	
 	#labelHolder {
@@ -191,7 +196,7 @@
 }
 
 /*gap fill: show red crosses when incorrect and in tracking mode*/
-#targetHolder select[disabled]+span:before,
+#targetHolder select[disabled].incorrect+span:before,
 #targetHolder .target.incorrect+span:before,
 #pageContents input[readonly].judged.incorrect:not(.answerShown)+span:before{
 	font-family: FontAwesome;

@@ -1,9 +1,9 @@
 <wizard menus="Interactivity">
   <pageWizard remove="true" duplicate="false">
     <newNodes>
-      <gapFill><![CDATA[<gapFill name="Enter Page Title" text="" passage="" interactivity="Drag Drop" feedback=""
+      <gapFill><![CDATA[<gapFill name="Enter Page Title" text="" passage="" interactivity="Drag Drop" markEnd="true" feedback=""
       panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Right" panelStyle="false" removeTxt="false"
-      gapLook="bg" gapLookFilled="true" gapSize="max" gapBespokeSize="20" gapSizeFilled="true" checkBtn="Check" showBtn="Show Answers" gapFillWrong="You have not filled in any answers correctly. Please try again." gapFillWrongTracking="You have not filled in any answers correctly." gapFillIncomplete="Please complete the exercise." gapFillPartWrongTracking="Your correct answers are shown in green." gapFillPartWrong="Your correct answers are shown in green. Try again with those you have got wrong." answerFieldLabel="Answer" tryAgain="Try again"/>]]></gapFill>
+      gapLook="bg" gapLookFilled="true" gapSize="max" gapBespokeSize="20" gapSizeFilled="true" checkBtn="Check" submitBtn="Submit" showBtn="Show Answers" gapFillWrong="You have not filled in any answers correctly. Please try again." gapFillWrongTracking="You have not filled in any answers correctly." gapFillIncomplete="Please complete the exercise." gapFillPartWrongTracking="Your correct answers are shown in green." gapFillPartWrong="Your correct answers are shown in green. Try again with those you have got wrong." answerFieldLabel="Answer" tryAgain="Try again"/>]]></gapFill>
     </newNodes>
   </pageWizard>
 
@@ -14,6 +14,8 @@
     <text label="Page Text" type="TextArea" height="100" placeholder="Enter text for the page here" condition="panelWidth!='Full'||(removeTxt!='true'&amp;&amp;removeTxt!=undefined)"/>
     <passage label="Gap Fill Text" type="TextArea" height="150" placeholder="Enter interactive text here. To mark words for the exercise select the word using the mouse and right-click, choosing 'mark word' from the menu." source="true"/>
     <interactivity label="Interactivity" options="Drag Drop,Fill in Blank,Drop Down Menu" type="ComboBox" data="Drag Drop,Fill in Blank,Drop Down Menu" defaultValue="Drag Drop" width="100" conditionTrigger="true"/>
+    <markEnd label="Mark at End" type="CheckBox" defaultValue="false" mandatory="true" conditionTrigger="true" condition="interactivity!='Drop Down Menu'&amp;&amp;judge!='false'" tooltip="Allow incorrect answers to be entered or dragged before marking when the check button is clicked"/>
+
     <feedback label="Feedback" type="TextArea" height="50" placeholder="Enter feedback here"/>
 
     <gapOptions type="group" label="Gap Options" condition="interactivity=='Drag Drop'" tooltip="Customise the appearance of the gaps where labels can be dropped" mandatory="true">
@@ -47,32 +49,32 @@
         <textBottomWidth label="Full Width" type="CheckBox" optional="true" defaultValue="false" condition="panelWidth!='Full'"/>
     </textBelowGroup>
 
-    <checkBtn label="Check Button Text" type="TextInput" wysiwyg="true" language="true"/>
-	<showBtn label="Show Button Text" type="TextInput" wysiwyg="true" language="true"/>
-	<gapFillWrong label="Gap Fill All Wrong" type="TextInput" wysiwyg="true" language="true" />
-	<gapFillPartWrong label="Gap Fill Part Wrong" type="TextInput" wysiwyg="true" language="true"/>
+    <checkBtn label="Check Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitBtn label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
+	<showBtn label="Show Button Text" type="TextInput" wysiwyg="true" language="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
+	<gapFillWrong label="Gap Fill All Wrong" type="TextInput" wysiwyg="true" language="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
+	<gapFillPartWrong label="Gap Fill Part Wrong" type="TextInput" wysiwyg="true" language="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
 	<gapFillIncomplete label= "Gap Fill Incomplete" type="TextInput" wysiwyg="true" language="true"/>
 	<answerFieldLabel label="Answer Field Hidden Aria-Label" type="TextInput" wysiwyg="false" language="true" mandatory="true" defaultValue="Answer" tooltip="This is a hidden label specifically for screen reader users so that the text field where they should respond is labelled and the label is spoken to the screenreader user. e.g. Answer."/>
-	<gapFillWrongTracking label="Gap Fill All Wrong (Tracking)" type="TextInput" wysiwyg="true" language="true"/>
-	<gapFillPartWrongTracking label="Gap Fill Part Wrong (Tracking)" type="TextInput" wysiwyg="true" language="true"/>
-	<tryAgain label="Try Again" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue=""/>
+	<gapFillWrongTracking label="Gap Fill All Wrong (Tracking)" type="TextInput" wysiwyg="true" language="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
+	<gapFillPartWrongTracking label="Gap Fill Part Wrong (Tracking)" type="TextInput" wysiwyg="true" language="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
+	<tryAgain label="Try Again" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="interactivity=='Drag Drop'&amp;&amp;judge!='false'&amp;&amp;markEnd!='true'"/>
 
 	<delimiters type="group" label="Delimiters" optional="true">
 		<mainDelimiter label="Marked Word" type="textInput" defaultValue="|" optional="true" tooltip="The character used to mark words for the exercise"/>
 		<answerDelimiter label="Correct Answer" type="textInput" defaultValue="," optional="true" tooltip="The character separating each correct answer, where there is more than one correct answer for a gap, e.g. |Doctor,Dr|"/>
 		<noiseDelimiter label="Distractor" type="textInput" defaultValue=" " optional="true" tooltip="The character used to separate distractors"/>
-		<dropDownDelimiter label="Drop Down Menu Option" type="textInput" defaultValue="/" condition="interactivity=='Drop Down Menu'" optional="true" tooltip="The character separating the options that will appear within a drop down menu, e.g. |England/Scotland/Wales|, where the first in the list is the correct answer"/>
+		<dropDownDelimiter label="Drop Down Menu Option" type="textInput" defaultValue="/" condition="interactivity=='Drop Down Menu'" optional="true" tooltip="The character separating the options that will appear within a drop down menu, e.g. |England/Scotland/Wales|, where the first in the list is the correct answer (if answer is marked)"/>
 	</delimiters>
 
 	<dropDownSort label="Drop Down Menu Option Sort" options="Alphabetic,Random" type="ComboBox" data="alphabetic,random" defaultValue="alphabetic" condition="interactivity=='Drop Down Menu'" width="100" optional="true" />
 
-    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" condition="interactivity=='Drop Down Menu'||judge=='false'||markEnd=='true'" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 
-    <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="interactivity!='Fill in Blank'||judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
-    <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" condition="interactivity=='Fill in Blank'" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
+    <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(interactivity=='Drop Down Menu'||judge=='false'||markEnd=='true')&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
+    <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
-    <noise label="Distractors" type="TextInput" height="50" optional="true" wysiwyg="false" defaultValue="" placeholder="Enter a list of distractor words separated by spaces" tooltip="A list of incorrect words to be used in Drop Down Menu or Drag Drop exercises"/>
-	<markEnd label="Mark at End" type="CheckBox" defaultValue="true" optional="true" conditionTrigger="true" condition="interactivity!='Drop Down Menu'&amp;&amp;(interactivity!='Fill in Blank'||judge!='false')" tooltip="Allow incorrect answers to be entered or dragged before marking when the check button is clicked"/>
+    <noise label="Distractors" type="TextInput" height="50" optional="true" wysiwyg="false" defaultValue="" placeholder="Enter a list of distractor words separated by spaces" tooltip="A list of additional words to be used in Drop Down Menu or Drag Drop exercises"/>
 
     <AIGroup type="group" label="AI" tooltip ="Generate content automatically with the help of AI." optional="true" lightbox="form" subgroup="assistant" condition="(vendor_is_available('ai', 'all')) &amp;&amp; (hasrole('aiuser'))">
 	    <tasknr label="Task Type" options="Generate a sentence,Mark words as blanks" type="comboBox" data="task1,task2" defaultValue="task1" tooltip="Choose which action the AI should undertake. Generating a sentence will instruct the model to create a brand new sentence based on a subject. Marking words as blanks will take the existing sentence and mark all words of a specific group as blanks automatically." wysiwyg="true" conditionTrigger="true" optional="true"/>
@@ -99,9 +101,9 @@
 
 	<spaceLines label="Space Lines Evenly" type="CheckBox" defaultValue="true" optional="true"/>
 
-    <hints type="group" label="Hints" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;(interactivity!='Fill in Blank'||judge!='false')" tooltip="Show a hint tooltip (fill in blank) or show answers button (drag drop/drop down menu) if answered incorrectly">
-		<showHint label="Show Hint/Correct Answers" type="CheckBox" defaultValue="true" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;(interactivity!='Fill in Blank'||judge!='false')"/>
-    	<attemptsBeforeHint label="Attempts Before Hint" defaultValue="2" type="NumericStepper" min="0" max="10" step="1" width="100" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;(interactivity!='Fill in Blank'||judge!='false')"/>
+    <hints type="group" label="Show Answers/Hints" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'" tooltip="Show a hint tooltip (fill in blank) or show answers button (drag drop/drop down menu) if answered incorrectly">
+		<showHint label="Show Answers/Hints" type="CheckBox" defaultValue="true" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
+    	<attemptsBeforeHint label="Attempts Before Hint" defaultValue="2" type="NumericStepper" min="0" max="10" step="1" width="100" optional="true" condition="(interactivity!='Drag Drop'||markEnd=='true')&amp;&amp;judge!='false'"/>
     </hints>
 	
 	<casesensitive label="Case Sensitive" defaultValue="false" type="CheckBox" condition="interactivity=='Fill in Blank'" optional="true" tooltip="Treat fill in the gap exercise answers as case sensitive"/>

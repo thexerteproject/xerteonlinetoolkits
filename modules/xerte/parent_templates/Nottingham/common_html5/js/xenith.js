@@ -4037,13 +4037,14 @@ function x_multipleAttemptsAllowed() {
 
 //convert picker color to #value
 function formatColour(col) {
-return (col.length > 3 && col.substr(0,2) == '0x') ? '#' + col.substr(2) : col;
+	return (col.length > 3 && col.substr(0,2) == '0x') ? '#' + col.substr(2) : col;
 }
 
 // function adds / reloads narration bar above main controls on interface
 function x_addNarration(funct, arguments) {
-if (x_currentPageXML.getAttribute("narration") != null && x_currentPageXML.getAttribute("narration") != "") {
-	x_checkMediaExists(x_evalURL(x_currentPageXML.getAttribute("narration")), function(mediaExists) {
+	if (x_currentPageXML.getAttribute("narration") != null && x_currentPageXML.getAttribute("narration") != "") {
+		x_checkMediaExists(x_evalURL(x_currentPageXML.getAttribute("narration")), function(mediaExists) {
+
 		if (mediaExists) {
 			$("#x_footerBlock div:first").before('<div id="x_pageNarration" class="x_pageNarration"></div>');
 			$("#x_footerBlock #x_pageNarration").mediaPlayer({
@@ -4473,9 +4474,7 @@ function x_openMediaWindow() {
 }
 
 function x_openInfoWindow(text){
-
     window.open('','','width=300,height=450,scrollbars=yes').document.write('<p style="font-family:sans-serif; font-size:12px">' + text + '</p>');
-
 }
 
 // function returns correct phrase from language file or uses fallback if no matches / no language file
@@ -8507,7 +8506,6 @@ var XENITH = (function ($, parent) { var self = parent.SAVESESSION = {};
 
 
 // ***** PROJECT SCORING *****
-// ** this will change existing projects - document this (defaults used to be opinion included and viewed only)
 var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	// declare global variables
 	const pageScoreData = []; // will contain info about all pages in project that have the potential to contribute to the score
@@ -8610,6 +8608,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 
 					} else if (x_pages[i].nodeName === "interactiveText") {
 						// some interaction types do not make sense to contribute to the score - always skip these
+						// ** add find interaction here too as a task that is marked immediately (requires completion but no score weight)
 						const judgedInts = ["find2", "mcq"];
 						if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
 							continue;
@@ -8676,11 +8675,19 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 						if (!markAtEnd) {
 							weightOverride = 0;
 						}
+
+					} else if (x_pages[i].nodeName === "gapFill") {
+						// as above, if in mark immediately mode then no incorrect answers can be submitted so score shouldn't contribute to project score
+						// mark immediately is not an option in drop down menu gap fill pages
+						const tempJudge = resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
+						const markAtEnd = x_pages[i].getAttribute("interactivity") === "Drop Down Menu" || !tempJudge || x_pages[i].getAttribute("markEnd") === "true";
+						if (!markAtEnd) {
+							weightOverride = 0;
+						}
 					}
 
 					// some pages / interactions are always judged as it doesn't make sense to have an opinion-only version
-					if ((x_pages[i].nodeName === "gapFill" && (x_pages[i].getAttribute("interactivity") === "Drop Down Menu" || x_pages[i].getAttribute("interactivity") === "Drag Drop")) ||
-						x_pages[i].nodeName === "media360" ||
+					if (x_pages[i].nodeName === "media360" ||
 						x_pages[i].nodeName === "crossword" ||
 						x_pages[i].nodeName === "hangman") {
 							judgeOverride = true;
@@ -8703,7 +8710,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 			}
 		}
 
-		/* QUESTIONS **
+		/* TODO QUESTIONS **
 		- does lti do a score that is weighted against completion? do I need to change this?
 		- what about results page tailored feedback - if viewed midway through a project this will be different to currently? but perhaps that will make more sense anyway
 		 */
@@ -8717,6 +8724,10 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 		} else {
 			console.log("score viewed pages only");
 		}
+		/* TODO **
+			- need to do something with this data now - it is still defaulting to calculate score from all viewed tasks only (including opinion)
+			- new default will be score based on all judged tasks in the whole project
+		 */
 	}
 
 	// function returns whether interactiveVideo or mediaLesson pages are scored by video progress (rather than by MCQs)
