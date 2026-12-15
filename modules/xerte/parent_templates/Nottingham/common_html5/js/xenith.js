@@ -8530,6 +8530,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 				let pageJudge;
 				let weightFallback = 1; // default tracking weight is normally 1 when no trackingWeight property added
 				let videoScoring = false;
+				let weightOverride;
 
 				if ($.inArray(x_pages[i].nodeName, opinionModels) > -1) {
 					// these pages are never judged
@@ -8666,6 +8667,15 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 						} else {
 							continue;
 						}
+
+					} else if (x_pages[i].nodeName === "dragDropLabel") {
+						// if in mark immediately mode then no incorrect answers can be submitted so score shouldn't contribute to project score
+						// we can't just turn judge off as this will allow labels to be placed anywhere in page model code so force weight to zero
+						const tempJudge = resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
+						const markAtEnd = !tempJudge ? true : x_pages[i].getAttribute("markEnd") != undefined ? x_pages[i].getAttribute("markEnd") === "true" : x_pages[i].getAttribute("interactivity") != undefined && x_pages[i].getAttribute("interactivity") !== "" ? x_pages[i].getAttribute("interactivity") === "Match" : false;
+						if (!markAtEnd) {
+							weightOverride = 0;
+						}
 					}
 
 					// some pages / interactions are always judged as it doesn't make sense to have an opinion-only version
@@ -8679,7 +8689,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 					pageJudge = judgeOverride !== undefined ? judgeOverride : resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
 				}
 
-				const pageWeight = resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge || videoScoring);
+				const pageWeight = weightOverride !== undefined ? weightOverride : resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge || videoScoring);
 
 				// don't just exclude pages from here that have tasks that don't contribute to the score as this data may be used in the page models too
 				const pageData = {

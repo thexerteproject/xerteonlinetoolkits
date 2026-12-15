@@ -18,7 +18,15 @@
      * limitations under the License.
      */
 
-    // ** shows answers on results page even if not all labels were dragged
+    /* TODO **
+    - Check the compatibility of attempts (multiple / single) with attempts no. - ensure consistency with other pages
+
+    - Reporting of drag drop pages on results page interactivity results:
+        - column 1 should be the description of the target instead of repeating the page name
+        - column 2 should be the text from the label that is dragged there (or dash if nothing placed)
+        - column 3 should be the correct label text (or dash if opinion)
+    - what would be the knock on effects of doing this? with tracking & other drag & drop pages
+     */
 
     // pageChanged & sizeChanged functions are needed in every model file
     // other functions for model should also be in here to avoid conflicts
@@ -174,13 +182,12 @@
             // are submitted answers going to be judged against correct answers or is it collecting opinions only?
             judge = XENITH.SCORE.pageJudge();
 
-            // ** does attemptsAllowed work well with this "attempts" option?
-            allowedAttempts = judge && x_currentPageXML.getAttribute("attempts") != undefined && Number(x_currentPageXML.getAttribute("attempts")) > 0 ? Number(x_currentPageXML.getAttribute("attempts")) : 0;
-
             // whether drag & drop was marked at end (labels able to be dropped incorrectly) was previously determined by interactivity property (describe = false & match = true)
             // it's now determined by markEnd property but for projects where markEnd is undefined, interactivity should still be used for backwards compatability
             // if activity is not judged (it's asking for opinion only) - force to only mark at end as there are no correct answers
             markAtEnd = !judge ? true : x_currentPageXML.getAttribute("markEnd") != undefined ? x_currentPageXML.getAttribute("markEnd") === "true" : x_currentPageXML.getAttribute("interactivity") != undefined && x_currentPageXML.getAttribute("interactivity") !== "" ? x_currentPageXML.getAttribute("interactivity") === "Match" : false;
+
+            allowedAttempts = !markAtEnd ? 0 : judge && x_currentPageXML.getAttribute("attempts") != undefined && Number(x_currentPageXML.getAttribute("attempts")) > 0 ? Number(x_currentPageXML.getAttribute("attempts")) : 0;
 
             const scoreFb = x_currentPageXML.getAttribute("score") != undefined && x_currentPageXML.getAttribute("score").trim() != "" ? x_currentPageXML.getAttribute("score") : false;
             const generalFb = x_currentPageXML.getAttribute("feedback") != undefined && x_currentPageXML.getAttribute("feedback").trim() != "" ? x_currentPageXML.getAttribute("feedback") : false;
@@ -189,16 +196,6 @@
             const submittedFb = x_currentPageXML.getAttribute("submittedTxt") != undefined && x_currentPageXML.getAttribute("submittedTxt").trim() != "" ? x_currentPageXML.getAttribute("submittedTxt") : "Your answers have been submitted";
             const tryAgainFb = x_currentPageXML.getAttribute("tryAgainTxt") != undefined && x_currentPageXML.getAttribute("tryAgainTxt").trim() != "" ? x_currentPageXML.getAttribute("tryAgainTxt") : "Try again";
             feedback = { "scoreFb": scoreFb, "generalFb": generalFb, "correctFb": correctFb, "incorrectFb": incorrectFb, "submittedFb": submittedFb, "tryAgainFb": tryAgainFb };
-
-            if (markAtEnd === false) {
-                if (x_currentPageXML.getAttribute("answers") !== "true" && feedback.generalFb === false) {
-                    // if mark at end if off, there is no option to show answers & no general feedback, unlimited attempts are allowed
-                    allowedAttempts = 0;
-                } else if (allowedAttempts === 0) {
-                    // if there is mark at end if off & there is a show answers button &/or general feedback but no attempts no. is set - require at least 1 attempt
-                    allowedAttempts = 1;
-                }
-            }
 
             labelPosV = x_currentPageXML.getAttribute("labelPosOnImgV") != undefined && x_currentPageXML.getAttribute("labelPosOnImgV") != "" ? x_currentPageXML.getAttribute("labelPosOnImgV") : "top";
             labelPosH = x_currentPageXML.getAttribute("labelPosOnImgH") != undefined && x_currentPageXML.getAttribute("labelPosOnImgH") != "" ? x_currentPageXML.getAttribute("labelPosOnImgH") : "left";
@@ -258,6 +255,7 @@
                     })
                     .click(function () {
                         $("#infoHolder").empty();
+                        $("#tryTxt").remove();
                         dragDropLabel.showFeedBackandTrackResults();
                     });
 
@@ -268,7 +266,7 @@
 
             // show answers button will show correct answers in a lightbox
             // button appears when max. no. attempts have been made
-            if (x_currentPageXML.getAttribute("answers") === "true") {
+            if (markAtEnd && x_currentPageXML.getAttribute("answers") === "true") {
                 $("#showBtn")
                     .button({
                         label: x_currentPageXML.getAttribute("showAnswersText") != undefined ? x_currentPageXML.getAttribute("showAnswersText") : "Show Answers"
@@ -279,11 +277,11 @@
                         if ($("#labelHolder .label:not(.ui-draggable-disabled)").length > 0 && x_currentPageXML.getAttribute("warningTxt") != undefined && x_currentPageXML.getAttribute("warningTxt").trim() != "") {
                             if (confirm(x_currentPageXML.getAttribute("warningTxt"))) {
                                 dragDropLabel.showAnswers();
-                                dragDropLabel.showFeedBackandTrackResults(true, true);
+                                dragDropLabel.showFeedBackandTrackResults(true);
                             }
                         } else {
                             dragDropLabel.showAnswers();
-                            dragDropLabel.showFeedBackandTrackResults(true, true);
+                            dragDropLabel.showFeedBackandTrackResults(true);
                         }
                     })
                     .hide();
@@ -334,8 +332,7 @@
                             .data({
                                 "correct": tempData[labelNum].correct,
                                 "name": tempData[labelNum].name,
-                                "text": tempData[labelNum].text,
-                                "attempts": 0 // only used when mark answers is off
+                                "text": tempData[labelNum].text
                             });
 
                         const target = judge ? tempData[labelNum].name : tempData[labelNum].tooltip != undefined && tempData[labelNum].tooltip.trim() !== "" ? tempData[labelNum].tooltip : x_getLangInfo(x_languageData.find("interactions").find("targetArea")[0], "description", "Drop zone for") + " " + (tempData[labelNum].correct + 1)
@@ -488,27 +485,6 @@
                             // show 'try again' text
                             $("#infoHolder").empty();
                             $("#feedback").html('<div id="tryTxt"><p>' + feedback.tryAgainFb + '</p></div>');
-
-                            // if judged, reveal showBtn/feedback when a every label has been dropped incorrectly, x no. of times
-                            // the no. attempts get reset everytime a label is dragged correctly
-                            if ((x_currentPageXML.getAttribute("answers") === "true" || feedback.generalFb !== false || feedback.generalFb !== false ) && judge) {
-                                const $this = $(this);
-                                $this.data("attempts", $this.data("attempts") + 1);
-
-                                let count = 0;
-                                $("#labelHolder .label").each(function() {
-                                    // has this label been incorrectly placed x no. of times or is it already correctly placed?
-                                    if ($(this).hasClass("ui-draggable-disabled") || $(this).data("attempts") >= allowedAttempts) {
-                                        count++;
-                                    }
-                                });
-                                if (count === $("#labelHolder .label").length) {
-                                    numAttempts = allowedAttempts;
-                                    $("#labelHolder").data("fbShown", true);
-                                    dragDropLabel.showFeedBackandTrackResults();
-                                    $("#showBtn").show();
-                                }
-                            }
                         }
                         return !event;
                     }
@@ -596,15 +572,6 @@
                                 ),
                                 drop: function(event, ui) {
                                     dragDropLabel.dropLabel($(this), ui.draggable); // target, label
-
-                                    // the activity is marked at end, with feedback or showAnswers button shown after x no. attempts on each label
-                                    // reset the no. attempts after a label is dragged correctly to try to not make feedback appear too soon
-                                    if (!markAtEnd && (x_currentPageXML.getAttribute("answers") === "true" || feedback.generalFb !== false || feedback.generalFb !== false) && judge) {
-                                        // don't reset it if the feedback has already been shown
-                                        if ($("#labelHolder").data("fbShown") !== true) {
-                                            $("#labelHolder .label").data("attempts", 0);
-                                        }
-                                    }
                                 }
                             });
                         index++;
@@ -690,6 +657,7 @@
             $("#feedback").empty();
             $x_pageHolder.scrollTop(0);
             const $infoHolder = $("#infoHolder");
+            $thisLabel.removeClass("incorrect").find(".result, .ui-helper-hidden-accessible").remove();
 
             // only show the description if showText is true & if there is a description to show - don't just show the heading on its own
             const $temp = $thisLabel.clone();
@@ -775,7 +743,7 @@
 			x_pageContentsUpdated();
         };
 
-        this.showFeedBackandTrackResults = function(isAttempt, forceLock) {
+        this.showFeedBackandTrackResults = function(forceLock) {
             $x_pageHolder.scrollTop(0);
             $pageContents.data("selectedLabel", "");
 
@@ -790,11 +758,10 @@
             const l_feedback = [];
 
             // answers will be submitted if just one attempt allowed & all labels are placed, or at least one label is placed when multiple attempts are allowed
-            if ((singleAttempt && labelsPlaced == totalLabels && isAttempt !== false) || (!singleAttempt && labelsPlaced > 0) || forceLock === true || !markAtEnd) {
+            if ((singleAttempt && labelsPlaced == totalLabels) || (!singleAttempt && labelsPlaced > 0) || forceLock === true || !markAtEnd) {
                 let correct = 0;
 
-                if (isAttempt !== false && markAtEnd) {
-                    // don't increase no. attempts made if this has been triggered by leaving the page, otherwise we may end up with a locked activity that user come back to complete later
+                if (markAtEnd) {
                     numAttempts++;
                 }
 
@@ -827,7 +794,7 @@
                             correct++;
                             l_feedback.push("correct");
 
-                            if (!$this.hasClass("correct") && isAttempt !== false) {
+                            if (!$this.hasClass("correct")) {
                                 // add tick etc.
                                 dragDropLabel.markAsCorrect($this);
                             }
@@ -836,15 +803,9 @@
                             // incorrect
                             l_feedback.push("incorrect");
 
-                            if (isAttempt !== false) {
-                                if (!singleAttempt && (allowedAttempts === 0 || numAttempts < allowedAttempts) && forceLock !== true) {
-                                    // reset label position as more than one attempt allowed & it's not final attempt
-                                    dragDropLabel.revertPosition($this, true);
-
-                                } else if (!$this.hasClass("incorrect") && (($this.data("target") !== undefined && $this.data("target") !== "") || forceLock === true)) {
-                                    // add cross etc.
-                                    dragDropLabel.markAsIncorrect($this);
-                                }
+                            if (!$this.hasClass("incorrect") && (($this.data("target") !== undefined && $this.data("target") !== "") || forceLock === true)) {
+                                // add cross etc.
+                                dragDropLabel.markAsIncorrect($this);
                             }
                         }
 
@@ -860,81 +821,78 @@
                 });
 
                 // work out what feedback should be shown (if any)
-                // don't show feedback if this has been triggered by leaving the page, as user may come back to complete later
-                if (isAttempt !== false) {
-                    const $feedback = $("#feedback");
-                    $feedback.find(".fbC").remove();
+                const $feedback = $("#feedback");
+                $feedback.find(".fbC").remove();
 
-                    $("#showBtn").hide();
+                $("#showBtn").hide();
 
-                    // show score - this is shown even if more attempts allowed if marked at end
-                    if (judge && feedback.scoreFb !== false && (markAtEnd || forceLock)) {
-                        $feedback.html('<div class="fbS"><p>' + x_addLineBreaks(feedback.scoreFb.replace("{i}", correct).replace("{n}", totalLabels)) + '</p></div>');
+                // show score - this is shown even if more attempts allowed if marked at end
+                if (judge && feedback.scoreFb !== false && (markAtEnd || forceLock)) {
+                    $feedback.html('<div class="fbS"><p>' + x_addLineBreaks(feedback.scoreFb.replace("{i}", correct).replace("{n}", totalLabels)) + '</p></div>');
 
-                    } else if (!judge) {
-                        // confirm that answers have been submitted
-                        $feedback.html('<div class="fbS"><p>' + feedback.submittedFb + '</p></div>');
+                } else if (!judge) {
+                    // confirm that answers have been submitted
+                    $feedback.html('<div class="fbS"><p>' + feedback.submittedFb + '</p></div>');
+                }
+
+                // feedback shown when only 1 attempt allowed or if all correct or if max. no. attempts reached
+                if ((singleAttempt && markAtEnd) || (judge && correct === totalLabels) || numAttempts >= allowedAttempts) {
+                    // show general feedback
+                    if (feedback.generalFb !== false) {
+                        $feedback.append('<div class="fbG">' + x_addLineBreaks(feedback.generalFb) + '</div>');
                     }
 
-                    // feedback shown when only 1 attempt allowed or if all correct or if max. no. attempts reached
-                    if ((singleAttempt && markAtEnd) || (judge && correct === totalLabels) || numAttempts >= allowedAttempts) {
-                        // show general feedback
-                        if (feedback.generalFb !== false) {
-                            $feedback.append('<div class="fbG">' + x_addLineBreaks(feedback.generalFb) + '</div>');
-                        }
-
-                        // show either correct or incorrect feedback
-                        if (judge) {
-                            if (correct === totalLabels) {
-                                // all correct - show feedback
-                                if (feedback.correctFb !== false) {
-                                    $feedback.append('<div class="fbC">' + x_addLineBreaks(feedback.correctFb) + '</div>');
-                                }
-                            } else if (feedback.incorrectFb !== false && (markAtEnd || forceLock)) {
-                                // some incorrect - show feedback
-                                $feedback.append('<div class="fbC">' + x_addLineBreaks(feedback.incorrectFb) + '</div>');
+                    // show either correct or incorrect feedback
+                    if (judge) {
+                        if (correct === totalLabels) {
+                            // all correct - show feedback
+                            if (feedback.correctFb !== false) {
+                                $feedback.append('<div class="fbC">' + x_addLineBreaks(feedback.correctFb) + '</div>');
                             }
+                        } else if (feedback.incorrectFb !== false && (markAtEnd || forceLock)) {
+                            // some incorrect - show feedback
+                            $feedback.append('<div class="fbC">' + x_addLineBreaks(feedback.incorrectFb) + '</div>');
                         }
+                    }
 
-                        // rearrange the order of feedback
-                        if (x_currentPageXML.getAttribute("feedbackOrder") != undefined && x_currentPageXML.getAttribute("feedbackOrder") != "SGC") {
-                            for (let i = 0; i < x_currentPageXML.getAttribute("feedbackOrder").length; i++) {
-                                $feedback.append($feedback.find(".fb" + x_currentPageXML.getAttribute("feedbackOrder")[i]));
-                            }
+                    // rearrange the order of feedback
+                    if (x_currentPageXML.getAttribute("feedbackOrder") != undefined && x_currentPageXML.getAttribute("feedbackOrder") != "SGC") {
+                        for (let i = 0; i < x_currentPageXML.getAttribute("feedbackOrder").length; i++) {
+                            $feedback.append($feedback.find(".fb" + x_currentPageXML.getAttribute("feedbackOrder")[i]));
                         }
+                    }
 
-                        // reveal / hide the show answers button unless all are correct or it is not a judged activity
-                        if (x_currentPageXML.getAttribute("answers") === "true" && judge && correct < totalLabels) {
-                            $("#showBtn").show();
-                        }
+                    // reveal / hide the show answers button unless all are correct or it is not a judged activity
+                    if (x_currentPageXML.getAttribute("answers") === "true" && judge && correct < totalLabels) {
+                        $("#showBtn").show();
+                    }
 
-                        // prevent further attempts - because only 1 attempt allowed or all labels correctly placed or max. no. attempts reached
-                        // if max. no. attempts is not set (0), feedback will show after 1st attempt but activity will not be locked
-                        if ((singleAttempt && markAtEnd) || (judge && correct === totalLabels) || (allowedAttempts > 0 && markAtEnd) || forceLock) {
-                            this.lockFurtherAttempts();
-
-                        } else if (judge && markAtEnd) {
-                            // attempts are unlimited or this has been triggered when markAtEnd is off and a label has not just been dragged correctly - prompt to try again
-                            if ($(".fbS p").length > 0) {
-                                $(".fbS p:last-of-type").append(' ' + feedback.tryAgainFb);
-                            } else {
-                                $feedback.append('<div id="tryTxt"><p>' + feedback.tryAgainFb + '</p></div>');
-                            }
-                        } else if ($("#tryTxt").length > 0) {
-                            $feedback.append($("#tryTxt"));
-                        }
+                    // prevent further attempts - because only 1 attempt allowed or all labels correctly placed or max. no. attempts reached
+                    // if max. no. attempts is not set (0), feedback will show after 1st attempt but activity will not be locked
+                    if ((singleAttempt && markAtEnd) || (judge && correct === totalLabels) || (allowedAttempts > 0 && markAtEnd) || forceLock) {
+                        this.lockFurtherAttempts();
 
                     } else if (judge && markAtEnd) {
-                        // activity is judged, not all correct and attempts remaining so prompt to try again
+                        // attempts are unlimited
                         if ($(".fbS p").length > 0) {
                             $(".fbS p:last-of-type").append(' ' + feedback.tryAgainFb);
                         } else {
                             $feedback.append('<div id="tryTxt"><p>' + feedback.tryAgainFb + '</p></div>');
                         }
+                    } else if ($("#tryTxt").length > 0) {
+                        $feedback.append($("#tryTxt"));
+                    }
+
+                } else if (judge && markAtEnd) {
+                    // activity is judged, not all correct and attempts remaining so prompt to try again
+                    if ($(".fbS p").length > 0) {
+                        $(".fbS p:last-of-type").append(' ' + feedback.tryAgainFb);
+                    } else {
+                        $feedback.append('<div id="tryTxt"><p>' + feedback.tryAgainFb + '</p></div>');
                     }
                 }
 
-                if (markAtEnd || correct === totalLabels || isAttempt === false) {
+                if (markAtEnd || correct === totalLabels) {
                     // tracking
                     const result = {
                         success: correct === totalLabels,
@@ -943,50 +901,10 @@
                     };
 
                     XTExitInteraction(x_currentPage, 0, result, l_options, l_answer, l_feedback, x_currentPageXML.getAttribute("trackinglabel"));
-                    XTSetPageScore(x_currentPage, totalLabels === 0 ? 100 : correct * 100 / totalLabels);
+                    XTSetPageScore(x_currentPage, totalLabels === 0 ? 100 : correct * 100 / totalLabels, true);
                 }
 
-            } else if (isAttempt === false && !judge) {
-                // triggered when changing page to ensure response is tracked correctly
-                let correct = 0;
-                $("#labelHolder .label").each(function() {
-                    // get info that will be used in tracking
-                    const $this = $(this);
-                    const $temp = $this.clone();
-                    $temp.find(".sr-only").remove();
-
-                    if ($this.data("target") === undefined || $this.data("target") === "") {
-                        // label hasn't been placed on a hotspot
-                        l_options.push({source: $temp.html(), target: " "});
-                        l_answer.push($temp.html() + " -->  ");
-                    } else {
-                        // label has been placed on a hotspot
-                        const targetName = judge ? $("#targetHolder .target:eq(" + $this.data("target") + ")").data("name") : $("#targetHolder .target:eq(" + $this.data("target") + ")").data("tooltip") === false ? $("#targetHolder .target:eq(" + $this.data("target") + ")").data("title") : $("#targetHolder .target:eq(" + $this.data("target") + ")").data("tooltip");
-                        l_options.push({
-                            source: $temp.html(),
-                            target: targetName
-                        });
-                        l_answer.push($temp.html() + " --> " + targetName);
-                    }
-
-                    if ($this.data("target") != undefined && $this.data("target") !== "") {
-                        correct++;
-                        l_feedback.push("correct");
-                    } else {
-                        l_feedback.push("incorrect");
-                    }
-                });
-
-                const result = {
-                    success: correct === totalLabels,
-                    score: totalLabels === 0 ? 100.0 : correct * 100.0 / totalLabels,
-                    judge: judge
-                };
-
-                XTExitInteraction(x_currentPage, 0, result, l_options, l_answer, l_feedback, x_currentPageXML.getAttribute("trackinglabel"));
-                XTSetPageScore(x_currentPage, totalLabels === 0 ? 100 : correct * 100 / totalLabels);
-
-            } else if (isAttempt !== false) {
+            } else {
                 // at least a partial attempt (or full attempt if single attempt allowed) must have been made before it's marked
                 $("#feedback").html('<div class="fbIncomplete"><p>' + x_addLineBreaks(x_currentPageXML.getAttribute("incomplete") != undefined && x_currentPageXML.getAttribute("incomplete").trim() != "" ? x_currentPageXML.getAttribute("incomplete") : "Complete the exercise.") + '</p></div>');
 
@@ -1028,6 +946,7 @@
         this.revertPosition = function($label, onCheck) {
             // return label to its original position
             $pageContents.data("selectedLabel", "");
+            $label.removeClass("incorrect").find(".result, .ui-helper-hidden-accessible").remove();
 
             $label
                 .removeAttr("style aria-label")
@@ -1081,6 +1000,8 @@
                 $mainPanelCopy.find(".tempTarget:eq(" + i + ")").append('<div class="tempLabel panel"><span class="sr-only">' + $("#mainPanel").find(".target:eq(" + i + ")").data("title") + ': </span>' + $("#mainPanel .target:eq(" + i + ")").data("name") + '</div>');
             }
             $.featherlight($('<div id="correctAnswers"><h3>' + (x_currentPageXML.getAttribute("correctTxt") != undefined ? x_currentPageXML.getAttribute("correctTxt") : "Correct answers:") + '</h3></div>').append($mainPanelCopy));
+
+            $("#tryTxt").remove();
         }
     };
 

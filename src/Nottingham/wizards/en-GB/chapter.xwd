@@ -26,6 +26,8 @@
       <reqProgressChapter label="Include in Project Progress" type="CheckBox" defaultValue="false" condition="linkPageChapter=='true'&amp;&amp;(treeroot.progressBar!=undefined||treeroot.progressBarType=='true'||((treeroot.progressBarType=='header1'||treeroot.progressBarType=='header2'||treeroot.progressBarType=='header3')&amp;&amp;treeroot.progressSub=='false'))" optional="true" tooltip="By default stand-alone pages are excluded from contributing to the completed percentage on progress bars. Check this option to include pages within this chapter in project progress calculations."/>
     </linkGroupChapter>
 
+    <chapterNotes label="Notes" type="TextArea" height="150" defaultValue="" optional="true" tooltip="Your notes for the chapter. These are not shown in the live project."/>
+
   </chapter>
 
 </wizard>
