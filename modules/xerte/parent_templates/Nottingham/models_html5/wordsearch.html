@@ -34,6 +34,9 @@
 
 		this.init = function () {
 
+			XTSetPageType(x_currentPage, 'numeric', 1, 0); // no weight as we are only tracking so completion can be based on task completion not view
+			XTEnterInteraction(x_currentPage, 0, 'numeric', x_currentPageXML.getAttribute("name"), [], [], "", x_currentPageXML.getAttribute("grouping"));
+
 			if(x_browserInfo.touchScreen){
 				document.body.classList.add("stop-scrolling");
 			}
@@ -112,6 +115,10 @@
 					});
 					$("#words").attr("tabindex", "0").focus().removeAttr("tabindex"); // Move tab focus to the words list without highlighting first word
 					$("#words ul li").attr("tabindex", "0");//.first().focus(); // Was used to highlight first word but didn't like the effect
+
+					// this will ensure page is marked as complete now activity is complete
+					XTExitInteraction(x_currentPage, 0, { success: true, score: 100, judge: true }, [], [], [], x_currentPageXML.getAttribute("trackinglabel"));
+					XTSetPageScore(x_currentPage, 100, true);
 				})
 				.text(solveBtnTxt)
 				.toggle(!(hideSolve || hideSolveUntilTimer && hasTimer))

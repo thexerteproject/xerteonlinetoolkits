@@ -50,6 +50,9 @@
 		
 		this.init = function() {
 
+			XTSetPageType(x_currentPage, 'numeric', 1, 0); // no weight as we are only tracking so completion can be based on task completion not view
+			XTEnterInteraction(x_currentPage, 0, 'numeric', x_currentPageXML.getAttribute("name"), [], [], "", x_currentPageXML.getAttribute("grouping"));
+
 			$("#pageContents").prepend('<span class="sr-only">' + (x_getLangInfo(x_languageData.find("errorScreenReader")[0], "label") != undefined ? x_getLangInfo(x_languageData.find("errorScreenReader")[0], "label") : "This page type is not compatible with screen readers.") +  '</span>');
 
 			$("#txtHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
@@ -172,6 +175,10 @@
 
 										if ($pageContents.find(".correct").length == $pageContents.data("cardData").length) { // all matched
 											$("#button").show();
+
+											// this will ensure page is marked as complete now activity is complete
+											XTExitInteraction(x_currentPage, 0, { success: true, score: 100, judge: true }, [], [], [], x_currentPageXML.getAttribute("trackinglabel"));
+											XTSetPageScore(x_currentPage, 100, true);
 										}
 										
 										clearInterval(x_timer);

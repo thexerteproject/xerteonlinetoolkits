@@ -46,6 +46,9 @@
 
             $pageContents = $("#pageContents");
 
+			XTSetPageType(x_currentPage, 'numeric', 1, 0); // no weight as we are only tracking so completion can be based on task completion not view
+			XTEnterInteraction(x_currentPage, 0, 'numeric', x_currentPageXML.getAttribute("name"), [], [], "", x_currentPageXML.getAttribute("grouping"));
+
 			// get info about all audio clips
 			$(x_currentPageXML).children().each(function () {
 				const $this = $(this);
@@ -462,9 +465,15 @@
 				$(".fbAudio").hide();
 			}
 
-			// page level feedback only shows if this is the last audio clip to be shown & requirements for audio clip level feedback have also been met
-			if (mainFb != undefined && mainFb != "" && current + 1 >= audioInfo.length && (audioFb == "" || showAudioFb)) {
-				fbString += mainFb;
+			if (current + 1 >= audioInfo.length) {
+				// this will ensure page is marked as complete now activity is complete
+				XTExitInteraction(x_currentPage, 0, { success: true, score: 100, judge: true }, [], [], [], x_currentPageXML.getAttribute("trackinglabel"));
+				XTSetPageScore(x_currentPage, 100, true);
+
+				// page level feedback only shows if this is the last audio clip to be shown & requirements for audio clip level feedback have also been met
+				if (mainFb != undefined && mainFb != "" && (audioFb == "" || showAudioFb)) {
+					fbString += mainFb;
+				}
 			}
 
 			if (fbTitle != undefined && fbTitle != "") {
