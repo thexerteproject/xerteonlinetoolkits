@@ -18,11 +18,6 @@
  * limitations under the License.
  */
 
-/* TODO **
-  - single attempt only in find (mark at end) mode
-  - find (mark immediately) mode does not track results - perhaps there is no need for it to? - issues with feedback?
-   */
-
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
 	var interactiveText = new function() {
@@ -359,9 +354,7 @@
 					index++;
 				});
 
-				if (x_currentPageXML.getAttribute("interactivity") == "find2") {
-					this.startTracking();
-				}
+				this.startTracking();
 			}
 
 			this.setUpInteraction();
@@ -652,11 +645,29 @@
 					let btnLabel = x_currentPageXML.getAttribute("findCheckTxt") != undefined ? x_currentPageXML.getAttribute("findCheckTxt") : "Check";
 					btnLabel = !judge && x_currentPageXML.getAttribute("findCheckTxtNoJudge") != undefined && x_currentPageXML.getAttribute("findCheckTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("findCheckTxtNoJudge") : btnLabel;
 
-					$("<div id='buttonHolder'><button disabled id='markAtEnd'>Check</button></div>").insertBefore($("#feedback"));
+					$("<div id='buttonHolder'><button disabled id='markAtEnd'>Check</button><button id='showAnswersBtn'/><button id='resetFindBtn'/></div>").insertBefore($("#feedback"));
 					$("#markAtEnd").button({
 						label:	btnLabel,
 						disabled:	true
 					});
+
+					$("#showAnswersBtn")
+						.button({ label: x_currentPageXML.getAttribute("find2ShowBtn") != undefined ? x_currentPageXML.getAttribute("find2ShowBtn") : "Show Answers" })
+						.hide()
+						.click(function() {
+							interactiveText.showFindAnswers();
+						});
+
+					$("#resetFindBtn")
+						.button({ label: x_currentPageXML.getAttribute("find2ResetTxt") != undefined ? x_currentPageXML.getAttribute("find2ResetTxt") : "Reset" })
+						.hide()
+						.click(function() {
+							interactiveText.resetFind();
+						});
+
+					if (!judge) {
+						$("#showAnswersBtn").remove();
+					}
 				}
 
 				// there's only one group marked up - no need for listItems
@@ -717,20 +728,18 @@
 							.html('<h3>' + groupInfo[index].name + '</h3>' + x_addLineBreaks(groupInfo[index].text))
 							.fadeIn();
 
-						if ($.inArray(0, $pageContents.data("complete")) != -1) {
-							if (intType == "find"){
-								$("#feedback")
-									.html('<p>' + $pageContents.data("findTxt2")
-										.replace("{i}", $pageContents.data("found")[currentGroup].length)
-										.replace("{n}", groupInfo[currentGroup].numSubGroups) + '</p>')
-									.show();
-							} else if (intType == "find2" && x_currentPageXML.getAttribute("findShowNum") !== "false"){
-								$("#feedback")
-									.html('<p>' + $pageContents.data("findTxt2")
-										.replace("{i}", $pageContents.data("found")[currentGroup].length + $pageContents.data("wrongFound")[currentGroup].length)
-										.replace("{n}", groupInfo[currentGroup].numSubGroups) + '</p>')
-									.show();
-							}
+						if (intType == "find" && !$("#passageHolder").hasClass("disabled")) {
+							$("#feedback")
+								.html('<p>' + $pageContents.data("findTxt2")
+									.replace("{i}", $pageContents.data("found")[currentGroup].length)
+									.replace("{n}", groupInfo[currentGroup].numSubGroups) + '</p>')
+								.show();
+						} else if (intType == "find2" && x_currentPageXML.getAttribute("findShowNum") !== "false" && $.inArray(0, $pageContents.data("complete")) != -1) {
+							$("#feedback")
+								.html('<p>' + $pageContents.data("findTxt2")
+									.replace("{i}", $pageContents.data("found")[currentGroup].length + $pageContents.data("wrongFound")[currentGroup].length)
+									.replace("{n}", groupInfo[currentGroup].numSubGroups) + '</p>')
+								.show();
 						}
 
 						// remove all highlights
@@ -793,7 +802,7 @@
 					}
 				});
 
-				$("#markAtEnd").click(function () { interactiveText.endFindInteraction(); $("#markAtEnd").hide();});
+				$("#markAtEnd").click(function () { interactiveText.endFindInteraction(); });
 
 			// --- MCQ ---
 			// quiz asks what is highlighted
@@ -1167,12 +1176,105 @@
 			we could see the difference between a right and wrong answer that is the same word
 		*/
 		this.endFindInteraction = function() {
+			const tracked = this.trackFind(false);
+			const allCorrect = judge && tracked.correct === tracked.total;
+			const lock = !judge || !x_multipleAttemptsAllowed() || allCorrect;
+
+			if (lock) {
+				XTSetPageScore(x_currentPage, tracked.score, true);
+			}
+
+			const $feedback = $("#feedback");
+			$feedback.empty();
+
+			if (judge) {
+				const scoreTxt = (x_currentPageXML.getAttribute("mcqScore") != undefined ? x_currentPageXML.getAttribute("mcqScore") : "You scored {i} / {n}")
+						.replace("{i}", tracked.correct)
+						.replace("{n}", tracked.total);
+				$feedback.append('<p>' + scoreTxt + '</p>');
+			} else {
+				$feedback.append('<p>' + (x_currentPageXML.getAttribute("findFeedback") != undefined ? x_currentPageXML.getAttribute("findFeedback") : "You have completed this activity.") + '</p>');
+			}
+			$feedback.append(x_currentPageXML.getAttribute("mcqFB") != undefined && x_currentPageXML.getAttribute("mcqFB").trim() !== "" ? x_currentPageXML.getAttribute("mcqFB") : "");
+
+			if ($feedback.html() !== "") {
+				$feedback.show();
+			}
+
+			$pageContents.data("findTracked", tracked);
+
+			$("#markAtEnd").hide();
+			if (!allCorrect) {
+				if (judge) {
+					$("#showAnswersBtn").show();
+				}
+				if (x_multipleAttemptsAllowed()) {
+					$("#resetFindBtn").show();
+				}
+			}
+
+			$("#passageHolder").addClass("disabled");
+			$("#passageHolder .group").removeAttr("tabindex");
+		};
+
+		this.showFindAnswers = function() {
+			const tracked = $pageContents.data("findTracked");
+			if (tracked == undefined) {
+				return;
+			}
+			showAnswers(tracked.l_answers, tracked.l_options);
+			const feedbackTxt = (x_currentPageXML.getAttribute('feedbackTxt') != undefined ? x_currentPageXML.getAttribute('feedbackTxt') : "Feedback");
+			$("#feedback").prepend("<h3>" + feedbackTxt + "</h3>");
+			$("#showAnswersBtn, #resetFindBtn").hide();
+			XTSetPageScore(x_currentPage, tracked.score, true);
+		};
+
+		this.resetFind = function() {
+			const found = [], wrongFound = [], complete = [];
+			for (let i=0; i<groupInfo.length; i++) {
+				found.push([]);
+				wrongFound.push([]);
+				complete.push(groupInfo[i].numSubGroups > 0 && groupInfo[i].name != "#distractor#" ? 0 : 1);
+			}
+			$pageContents.data({
+				"found": found,
+				"wrongFound": wrongFound,
+				"complete": complete
+			});
+			$pageContents.removeData("findTracked");
+
+			$("#passageHolder").removeClass("disabled");
+			$("#passage .group, #passage span")
+					.removeClass("on")
+					.removeAttr("role")
+					.find(".sr-only").remove();
+			for (let i=0; i<groupInfo.length; i++) {
+				$("#passage span").removeClass("wrongOn" + i + " wrongGroup" + i);
+			}
+
+			$("#feedback").empty().hide();
+			$("#showAnswersBtn, #resetFindBtn").hide();
+			$("#markAtEnd").show().button("disable");
+
+			if (currentGroup != -1) {
+				$("#passageHolder:not(.disabled) #passage .group").attr("tabindex", "0");
+				if (x_currentPageXML.getAttribute("findShowNum") !== "false") {
+					$("#feedback")
+						.html('<p>' + $pageContents.data("findTxt2")
+						.replace("{i}", 0)
+						.replace("{n}", groupInfo[currentGroup].numSubGroups) + '</p>')
+						.show();
+				}
+			}
+		};
+
+		this.trackFind = function(complete) {
 			var correctFound = $pageContents.data("found");
 			var incorrectFound = $pageContents.data("wrongFound");
 			var endScore = 0;
 			var l_options = [];
 			var l_answers = [];
-			for (var group = 0; group < correctFound.length; group++){
+			for (var group = 0; group < correctFound.length; group++) {
 				if (groupInfo[group].name == "#distractor#" || groupInfo[group].numSubGroups == 0) {
 					continue;
 				}
@@ -1181,19 +1283,17 @@
 
 				var groupName = groupInfo[group].name;
 
-				for (var i = 0; i < correctFound[group].length; i++){
-					var span = $('*[data-index=' + correctFound[group][i]+ ']');
+				for (var i=0; i<correctFound[group].length; i++) {
+					var span = $('*[data-index=' + correctFound[group][i] + ']');
 					const $temp = span.clone();
 					$temp
 						.removeAttr("role")
 						.find(".sr-only").remove();
-					l_options[group].push(
-						{
-							id: span.attr("data-index"),
-							answer: $temp.text(),
-							result: true
-						}
-					);
+					l_options[group].push({
+						id: span.attr("data-index"),
+						answer: $temp.text(),
+						result: true
+					});
 					l_answers[group].push($temp.text() + "<br>");
 				}
 
@@ -1205,8 +1305,8 @@
 
 				const enterOptions = (correctOptions[group] || []).slice();
 				if (judge) {
-					for (var i=0; i<incorrectFound[group].length; i++){
-						var span = $('*[data-index=' + incorrectFound[group][i]+ ']');
+					for (var i=0; i<incorrectFound[group].length; i++) {
+						var span = $('*[data-index=' + incorrectFound[group][i] + ']');
 						const $temp = span.clone();
 						$temp
 							.removeAttr("role")
@@ -1232,25 +1332,6 @@
 				XTExitInteraction(x_currentPage, group, result, l_options[group], l_answers[group], []);
 			}
 
-			const $feedback = $("#feedback");
-
-			$feedback.empty();
-			$feedback.append(x_currentPageXML.getAttribute("mcqFB") != undefined && x_currentPageXML.getAttribute("mcqFB").trim() !== "" ? x_currentPageXML.getAttribute("mcqFB") : "");
-
-			if (judge) {
-				showAnswers(l_answers, l_options);
-				const feedbackTxt = (x_currentPageXML.getAttribute('feedbackTxt') != undefined ? x_currentPageXML.getAttribute('feedbackTxt') : "Feedback");
-				$feedback.prepend("<h3>" + feedbackTxt + "</h3>");
-			}
-
-			if (!judge) {
-				$feedback.prepend('<p>' + (x_currentPageXML.getAttribute("findFeedback") != undefined ? x_currentPageXML.getAttribute("findFeedback") : "You have completed this activity.") + '</p>');
-			}
-
-			if ($feedback.html() !== "") {
-				$feedback.show();
-			}
-
 			var total = 0;
 			for (var group = 0; group < correctFound.length; group++) {
 				if (groupInfo[group].name == "#distractor#" || groupInfo[group].numSubGroups == 0) {
@@ -1259,9 +1340,8 @@
 				total++;
 			}
 			var score = total === 0 ? 0 : endScore / total * 100;
-			XTSetPageScore(x_currentPage, score);
-			$("#passageHolder").addClass("disabled");
-			$("#passageHolder .group").removeAttr("tabindex");
+			XTSetPageScore(x_currentPage, score, complete);
+			return { l_options: l_options, l_answers: l_answers, correct: endScore, total: total, score: score };
 		};
 
 		//Mark a wrong word as wrong in the find2 interaction
@@ -1369,6 +1449,7 @@
 			}
 
             if (correct) {
+				interactiveText.trackFind(correct);
 				$("#passageHolder").addClass("disabled");
 
 				$("#feedback").html('<p>' + (x_currentPageXML.getAttribute("findFeedback") != undefined ? x_currentPageXML.getAttribute("findFeedback") : "You have completed this activity.") + '</p>');
@@ -1537,8 +1618,8 @@
 			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
 			judge = XENITH.SCORE.pageJudge();
 
-			if (x_currentPageXML.getAttribute("interactivity") == "find2") {
-				// find (mark at end) interactivity type
+			if (x_currentPageXML.getAttribute("interactivity") == "find" || x_currentPageXML.getAttribute("interactivity") == "find2") {
+				// find interactivity types
 				const nr = groupInfo.filter(function (gi) {
 					return gi.numSubGroups > 0 && gi.name !== "#distractor#";
 				}).length;

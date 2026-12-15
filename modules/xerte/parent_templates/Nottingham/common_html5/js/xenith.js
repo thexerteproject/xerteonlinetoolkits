@@ -8607,11 +8607,17 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 						}
 
 					} else if (x_pages[i].nodeName === "interactiveText") {
-						// some interaction types do not make sense to contribute to the score - always skip these
-						// ** add find interaction here too as a task that is marked immediately (requires completion but no score weight)
-						const judgedInts = ["find2", "mcq"];
-						if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
-							continue;
+						if (x_pages[i].getAttribute("interactivity") === "find") {
+							// find is marked immediately so force weight to zero rather than scoring as normal task
+							// still judged/tracked (incorrect clicks stay visually wrong) but does not contribute to project score
+							weightOverride = 0;
+
+						} else {
+							// some other interaction types do not make sense to contribute to the score - always skip these
+							const judgedInts = ["find2", "mcq"];
+							if ($.inArray(x_pages[i].getAttribute("interactivity"), judgedInts) === -1) {
+								continue;
+							}
 						}
 
 					} else if (x_pages[i].nodeName === "media360") {

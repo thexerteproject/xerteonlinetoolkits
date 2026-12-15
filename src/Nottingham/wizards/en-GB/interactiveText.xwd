@@ -4,7 +4,7 @@
       <interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
       exploreTxt="Explore the text. Click on the various parts to learn more."
       showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous"
-      findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Click the text to make selections." findTxtNoJudge="Click a group to begin, then click the text to make selections." findTxt3NoJudge="Click the text to make selections." findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" findCheckTxtNoJudge="Submit"
+      findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Click the text to make selections." findTxtNoJudge="Click a group to begin, then click the text to make selections." findTxt3NoJudge="Click the text to make selections." findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" find2ShowBtn="Show Answers" find2ResetTxt="Reset" findCheckTxtNoJudge="Submit"
       feedbackTxt="Feedback" groupTxt="Group"  yourAnswerTxt="Your Answer" correctAnswerTxt="Correct Answer" incorrectAnswerTxt="Incorrect Answer" passedFindTxt="All selections are correct" failedFindTxt="You still have incorrect selections"
       mcqText="What is highlighted in the text? Choose from the following options:" mcqQuesCount="Question {i} of {n}" mcqCorrect="That's right." mcqWrong="No, the correct answer is {i}." mcqFeedback="You have completed the quiz." mcqMore="More Information" mcqScore="You scored {i} / {n}" mcqBtnTxt="Check" mcqBtnTxtNoJudge="Submit" mcqBtnTxt2="Next" mcqBtnTxt3="Restart" delimiterErrorMsg="Error: The delimiters {n} and {m} are not allowed." delimiterErrorMsg2="Error: The delimiter {n} is not allowed."/>]]></interactiveText>
     </newNodes>
@@ -78,13 +78,15 @@
     <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
 	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
 	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+  	<find2ShowBtn label="Show Answers" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+  	<find2ResetTxt label="Reset" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Reset" condition="interactivity=='find2'"/>
 	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<mcqQuesCount label="Question {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<mcqCorrect label="MCQ Correct" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
 	<mcqWrong label="MCQ Incorrect" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
 	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<mcqMore label="MCQ More Information" type="TextInput" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'&amp;&amp;mcqMoreInfo!='false'"/>
-	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true" condition="(interactivity=='mcq'||interactivity=='find2')&amp;&amp;judge!='false'"/>
 	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
 	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
 	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
