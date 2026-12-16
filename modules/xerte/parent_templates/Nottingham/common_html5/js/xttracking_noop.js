@@ -67,11 +67,7 @@ function NoopTrackingState()
     this.setVars = setVars;
     this.getCompletionStatus = getCompletionStatus;
     this.getCompletionPercentage = getCompletionPercentage;
-    this.getdScaledScore = getdScaledScore;
     this.getdScaledCompletionWeightedScore = getdScaledCompletionWeightedScore;
-    this.getdRawScore = getdRawScore;
-    this.getdMinScore = getdMinScore;
-    this.getdMaxScore = getdMaxScore;
     this.setPageType = setPageType;
     this.setPageScore = setPageScore;
     this.enterInteraction = enterInteraction;
@@ -145,81 +141,8 @@ function NoopTrackingState()
         return (completedpages / this.completedPages.length) * 100.0;
     }
 
-    function getdScaledScore()
-    {
-        return this.getdRawScore() / (this.getdMaxScore() - this.getdMinScore());
-    }
-
     function getdScaledCompletionWeightedScore(){
-        return this.getdScaledScore() * (this.getCompletionPercentage() / 100.0);
-    }
-
-    function getdRawScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            if (getCompletionStatus() == 'completed')
-                return 100;
-            else
-                return 0;
-        }
-        else
-        {
-            var score = [];
-            var weight = [];
-            var totalweight = 0.0;
-            // Walk passed the pages
-            var i=0;
-            for (i=0; i<this.nrpages; i++)
-            {
-                var sit = this.findPage(i);
-                if (sit != null && sit.weighting > 0)
-                {
-                    totalweight += sit.weighting;
-                    score.push(sit.score);
-                    weight.push(sit.weighting);
-                }
-            }
-            var totalscore = 0.0;
-            if (totalweight > 0.0)
-            {
-                for (i=0; i<score.length; i++)
-                {
-                    totalscore += (score[i] * weight[i]);
-                }
-                totalscore = totalscore / totalweight;
-            }
-            else
-            {
-                // If the weight is 0.0, set the score to 100
-                totalscore = 100.0;
-            }
-            return totalscore;
-        }
-    }
-
-    function getdMinScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return 0.0;
-        }
-        else
-        {
-            return 0.0;
-        }
-    }
-
-    function getdMaxScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return 100.0;
-        }
-        else
-        {
-            return 100.0;
-        }
+        return XENITH.SCORE.getScaledScore() * (this.getCompletionPercentage() / 100.0);
     }
 
     function attemptRecorded(sit)
@@ -343,11 +266,6 @@ function NoopTrackingState()
         }
         // Not found
         var sit =  new NoopTracking(page_nr, ia_nr, ia_type, ia_name);
-        if (ia_type != "page" && ia_type != "result")
-        {
-            this.lo_type = "interactive";
-        }
-
         this.interactions.push(sit);
         return sit;
     }
@@ -1318,7 +1236,7 @@ function XTResults() {
     results.completion = completion;
     results.score = score;
     results.nrofquestions = nrofquestions;
-    results.averageScore = Math.round(state.getdScaledScore() * 10000.0)/100.0;
+    results.averageScore = XENITH.SCORE.getScaledScore(true, 100);
     results.totalDuration = Math.round(totalDuration / 1000);
     results.start = new Date(state.start).toLocaleString();
 

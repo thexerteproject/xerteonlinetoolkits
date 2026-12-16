@@ -226,19 +226,14 @@
         completionToDisplay = completedPages !== 0 ? Math.round((completedPages / toCompletePages) * 100) : 0;
 
         // calculate score from the weighting of pages within includePages array only
+        scoreToDisplay = XENITH.SCORE.hasScore(includePages) ? XENITH.SCORE.getRawScore(includePages) : 0;
+
         // calculate start time & duration from the pages within includePages array only
-        let totalWeight = 0;
-        let weightedScore = 0;
         let totalDuration = 0;
         let startTime;
         includePages.forEach(function(page_nr) {
           const sit = state.findPage(page_nr);
           if (sit != null) {
-            if (sit.weighting > 0) {
-              totalWeight += sit.weighting;
-              weightedScore += sit.score * sit.weighting;
-            }
-
             if (sit.ia_type != "result" && sit.duration > 0) {
               totalDuration += sit.duration;
             }
@@ -248,7 +243,6 @@
             }
           }
         });
-        scoreToDisplay = totalWeight > 0 ? Math.round((weightedScore / totalWeight) * 100) / 100 : 100;
         durationToDisplay = Math.round(totalDuration / 1000);
         startTimeToDisplay = startTime !== undefined ? new Date(startTime).toLocaleString() : "-";
       }
@@ -267,8 +261,11 @@
           // show feedback if parameters are all between min & max values
           // more than one piece of feedback can be shown but each one must pass all of the added parameters set (score/completion/duration)
           let showFb;
+
           if (this.getAttribute('minScore') != undefined) {
-            if ((($.isNumeric(this.getAttribute('minScore')) && Math.floor(scoreToDisplay) >= Number(this.getAttribute('minScore'))) || !$.isNumeric(this.getAttribute('minScore'))) && (($.isNumeric(this.getAttribute('maxScore')) && Math.floor(scoreToDisplay) <= Number(this.getAttribute('maxScore'))) || !$.isNumeric(this.getAttribute('maxScore')))) {
+            if (!XENITH.SCORE.hasScore(includePages)) {
+              showFb = false;
+            } else if ((($.isNumeric(this.getAttribute('minScore')) && Math.floor(scoreToDisplay) >= Number(this.getAttribute('minScore'))) || !$.isNumeric(this.getAttribute('minScore'))) && (($.isNumeric(this.getAttribute('maxScore')) && Math.floor(scoreToDisplay) <= Number(this.getAttribute('maxScore'))) || !$.isNumeric(this.getAttribute('maxScore')))) {
               showFb = true;
             } else {
               showFb = false;
@@ -321,7 +318,11 @@
       if (x_currentPageXML.getAttribute('generalAverage') == 'false') {
         $('#averageTxt').parent('tr').remove();
       } else {
-        $("#averageScore").html(scoreToDisplay + "%");
+        if (XENITH.SCORE.hasScore(includePages)) {
+          $("#averageScore").html(scoreToDisplay + "%");
+        } else {
+          $("#averageScore").html("-");
+        }
       }
       if (x_currentPageXML.getAttribute('generalCompletion') == 'false') {
         $('#completionTxt').parent('tr').remove();

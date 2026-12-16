@@ -168,14 +168,6 @@ function ScormTrackingState()
     this.finishTracking = finishTracking;
     this.getCompletionStatus = getCompletionStatus;
     this.getSuccessStatus = getSuccessStatus;
-    this.getdScaledScore = getdScaledScore;
-    this.getdRawScore = getdRawScore;
-    this.getdMinScore = getdMinScore;
-    this.getdMaxScore = getdMaxScore;
-    this.getScaledScore = getScaledScore;
-    this.getRawScore = getRawScore;
-    this.getMinScore = getMinScore;
-    this.getMaxScore = getMaxScore;
     this.formatDate = formatDate;
     this.formatDuration = formatDuration;
     this.scorm_nr_comments = scorm_nr_comments;
@@ -193,10 +185,10 @@ function ScormTrackingState()
         this.pagesViewed = x_pagesViewed();
 
         setValue('cmi.success_status', this.getSuccessStatus());
-        setValue('cmi.score.scaled', this.getScaledScore());
-        setValue('cmi.score.raw', this.getRawScore());
-        setValue('cmi.score.min', this.getMinScore());
-        setValue('cmi.score.max', this.getMaxScore());
+        setValue('cmi.score.scaled', String(XENITH.SCORE.getScaledScore(true)));
+        setValue('cmi.score.raw', String(XENITH.SCORE.getRawScore()));
+        setValue('cmi.score.min', String(XENITH.SCORE.getMinScore()));
+        setValue('cmi.score.max', String(XENITH.SCORE.getMaxScore()));
         setValue('cmi.exit', 'suspend'); // this no longer gets set to normal when completed as this means review mode shows reset project as moodle doesn't send suspend data to projects in review
 
         // try to minimise the amount of data sent in suspend_data
@@ -725,9 +717,9 @@ function ScormTrackingState()
 
     function getSuccessStatus()
     {
-        if (this.lo_type != "pages only")
+        if (XENITH.SCORE.hasScore())
         {
-            if (state.getScaledScore() > (this.lo_passed / 100))
+            if (XENITH.SCORE.getScaledScore(true) > (this.lo_passed / 100))
             {
                 return "passed";
             }
@@ -747,100 +739,6 @@ function ScormTrackingState()
                 return "unknown";
             }
         }
-    }
-
-
-    function getdScaledScore()
-    {
-        return this.getdRawScore() / (this.getdMaxScore() - this.getdMinScore());
-    }
-
-    function getScaledScore()
-    {
-        return Math.round(this.getdScaledScore()*100)/100 + "";
-    }
-
-    function getdRawScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            if (getCompletionStatus() == 'completed')
-                return 100;
-            else
-                return 0;
-        }
-        else
-        {
-            var score = [];
-            var weight = [];
-            var totalweight = 0.0;
-            // Walk passed the pages
-            var i=0;
-            for (i=0; i<this.nrpages; i++)
-            {
-                var sit = this.findPage(i);
-                if (sit != null && sit.weighting > 0)
-                {
-                    totalweight += sit.weighting;
-                    score.push(sit.score);
-                    weight.push(sit.weighting);
-                }
-            }
-            var totalscore = 0.0;
-            if (totalweight > 0.0)
-            {
-                for (i=0; i<score.length; i++)
-                {
-                    totalscore += (score[i] * weight[i]);
-                }
-                totalscore = totalscore / totalweight;
-            }
-            else
-            {
-                // If the weight is 0.0, set the score to 100
-                totalscore = 100.0;    
-            }
-            return Math.round(totalscore*100)/100;
-        }
-    }
-
-    function getRawScore()
-    {
-        return this.getdRawScore() + "";
-    }
-
-    function getdMinScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return 0.0;
-        }
-        else
-        {
-            return 0.0;
-        }
-    }
-
-    function getMinScore()
-    {
-        return this.getdMinScore() + "";
-    }
-
-    function getdMaxScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return 100.0;
-        }
-        else
-        {
-            return 100.0;
-        }
-    }
-
-    function getMaxScore()
-    {
-        return this.getdMaxScore() + "";
     }
 
     function finishTracking(currentid)
@@ -1601,8 +1499,8 @@ function XTSetPageScore(page_nr, score, complete)
             }
 
             setValue('cmi.success_status', state.getSuccessStatus());
-            setValue('cmi.score.scaled', state.getScaledScore());
-            setValue('cmi.score.raw', state.getRawScore());
+            setValue('cmi.score.scaled', String(XENITH.SCORE.getScaledScore(true)));
+            setValue('cmi.score.raw', String(XENITH.SCORE.getRawScore()));
             state.storeSuspendData();
         }
     }
@@ -1811,7 +1709,7 @@ function XTResults() {
     results.completion = completion;
     results.score = score;
     results.nrofquestions = nrofquestions;
-    results.averageScore = Math.round(state.getdScaledScore() * 10000.0)/100.0;
+    results.averageScore = XENITH.SCORE.getScaledScore(true, 100);
     results.totalDuration = Math.round(totalDuration / 1000);
     results.start = state.firstEntered.toLocaleString();
 

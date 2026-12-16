@@ -8715,25 +8715,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 				pageScoreData.push(pageData);
 			}
 		}
-
-		/* TODO QUESTIONS **
-		- does lti do a score that is weighted against completion? do I need to change this?
-		- what about results page tailored feedback - if viewed midway through a project this will be different to currently? but perhaps that will make more sense anyway
-		 */
-		console.log("page score data:");
 		console.log(pageScoreData);
-
-		// by default, all judged pages that generate a score will contribute to the score calculations
-		// if scoreScope == "false", unviewed pages are not included in score calculations
-		if (x_params.scoreScope !== "false") {
-			console.log("score based on whole project");
-		} else {
-			console.log("score viewed pages only");
-		}
-		/* TODO **
-			- need to do something with this data now - it is still defaulting to calculate score from all viewed tasks only (including opinion)
-			- new default will be score based on all judged tasks in the whole project
-		 */
 	}
 
 	// function returns whether interactiveVideo or mediaLesson pages are scored by video progress (rather than by MCQs)
@@ -8784,12 +8766,103 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 		return page != undefined ? page.judge === true : false;
 	}
 
+	// function returns whether there are any scored pages in the project or in an array of pages
+	function hasScore(pages) {
+		let scored = false;
+
+		// pageArray is either an array of page indexes or pageScoreData (an array of objects which each have an index)
+		let pageArray = pages != null && pages.length > 0 ? pages : pageScoreData;
+		for (let i=0; i<pageArray.length; i++) {
+			// if pageArray is an array of indexes, find the related data in pageScoreData for that page
+			const page = pageScoreData.find(p => p.index === (pageArray[i].index != undefined ? pageArray[i].index : pageArray[i]));
+			if (page != undefined && page.score) {
+				scored = true;
+				break;
+			}
+		}
+
+		return scored;
+	}
+
+	// function returns the project's current score (or the score from subset of pages)
+	// by default, all judged pages that generate a score will contribute to the score calculations
+	// unviewed pages can be excluded from score calculations when scoreScope == "false",
+	function getRawScore(pages) {
+		let pageArray = pageScoreData;
+		if (pages != null && pages.length > 0) {
+			pageArray = pageScoreData.filter(page => $.inArray(page.index, pages) > -1);
+		}
+
+		const scoredPages = pageArray.filter(page => page.score);
+		let totalScore = 0;
+
+		if (pageArray.length === 0 || scoredPages.length === 0) {
+			// there are no tasks with a weight above zero in the project
+			totalScore = 0;
+
+		} else {
+			const score = [];
+			const weight = [];
+			let totalWeight = 0;
+
+			for (let i=0; i<scoredPages.length; i++) {
+				// state is from tracking scripts (e.g. xttracking_noop.js / xttracking_scorm1.2.js)
+				const pageInteraction = state.findPage(scoredPages[i].index);
+				if (x_params.scoreScope === "false" && pageInteraction == null) {
+					// score based on viewed tasks only - ignore this page as it hasn't been viewed yet
+					continue;
+				}
+				score.push(pageInteraction != null ? pageInteraction.score : 0);
+				weight.push(scoredPages[i].weight);
+				totalWeight += scoredPages[i].weight;
+			}
+
+			// calculate project's average score from total available score and weight at this time
+			if (totalWeight > 0.0 && score.length > 0) {
+				for (let i=0; i<score.length; i++) {
+					totalScore += (score[i] * weight[i]);
+				}
+				totalScore = totalScore / totalWeight;
+			} else {
+				// no scored pages have been viewed yet
+				totalScore = 0;
+			}
+		}
+
+		totalScore = roundToTwoDecimalPlaces(totalScore);
+		return totalScore;
+	}
+
+	function getMinScore() {
+		return 0.0;
+	}
+
+	function getMaxScore() {
+		return 100.0;
+	}
+
+	function getScaledScore(round, multiplier) {
+		const score = getRawScore() / (getMaxScore() - getMinScore());
+		return round ? roundToTwoDecimalPlaces(score, multiplier != null ? multiplier : 1) : score;
+	}
+
+	function roundToTwoDecimalPlaces(num, multiplier = 1) {
+		return Math.round(num * 100 * multiplier) / 100;
+	}
+
 	// make some public methods
 	self.pageScoreData = pageScoreData;
 	self.init = init;
 	self.pageWeight = pageWeight;
 	self.pageJudge = pageJudge;
 	self.checkVideoScoring = checkVideoScoring;
+
+	// functions called from xttracking.js files
+	self.hasScore = hasScore;
+	self.getRawScore = getRawScore;
+	self.getMinScore = getMinScore;
+	self.getMaxScore = getMaxScore;
+	self.getScaledScore = getScaledScore;
 
 	return parent;
 

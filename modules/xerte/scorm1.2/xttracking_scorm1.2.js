@@ -138,7 +138,6 @@ function ScormTrackingState()
     this.completedPages = new Array();
     this.start = new Date();
     this.firstEntered = new Date();
-    this.lo_type = "pages only";
     this.lo_passed = -1.0;
     this.page_timeout = 0;
     this.page_completion = "attempt";
@@ -161,14 +160,6 @@ function ScormTrackingState()
     this.storeSuspendData = storeSuspendData;
     this.initTracking = initTracking;
     this.getSuccessStatus = getSuccessStatus;
-    this.getdScaledScore = getdScaledScore;
-    this.getdRawScore = getdRawScore;
-    this.getdMinScore = getdMinScore;
-    this.getdMaxScore = getdMaxScore;
-    this.getScaledScore = getScaledScore;
-    this.getRawScore = getRawScore;
-    this.getMinScore = getMinScore;
-    this.getMaxScore = getMaxScore;
     this.formatDate = formatDate;
     this.formatTime = formatTime;
     this.formatDuration = formatDuration;
@@ -234,14 +225,6 @@ function ScormTrackingState()
                 sit.setVars(jsonSit);
                 this.interactions.push(sit);
             }
-            this.lo_type = "pages only";
-            for (i=0; i<this.interactions.length; i++) {
-                var type = this.interactions[i].ia_type;
-                if (type != "page" && type != "result") {
-                    this.lo_type = "interactive";
-                    break;
-                }
-            }
         }
     }
 
@@ -256,10 +239,6 @@ function ScormTrackingState()
         }
         // Not found
         var sit =  new ScormInteractionTracking(page_nr, ia_nr, ia_type, ia_name);
-        if (ia_type != "page" && ia_type != "result")
-        {
-            this.lo_type = "interactive";
-        }
         if (this.lo_passed == -1)
         {
             this.lo_passed = 55;
@@ -663,96 +642,13 @@ function ScormTrackingState()
         if (getCompletionStatus() != "completed") {
             return "incomplete";
         }
-        if (state.getScaledScore() == 0) {
+        if (!XENITH.SCORE.hasScore()) {
             return "completed";
         }
-        if (state.getdScaledScore() > (this.lo_passed / 100)) {
+        if (XENITH.SCORE.getScaledScore() > (this.lo_passed / 100)) {
             return "passed";
         }
         return "failed";
-    }
-
-    function getdScaledScore()
-    {
-        return this.getdRawScore() / (this.getdMaxScore() - this.getdMinScore());
-    }
-
-    function getScaledScore()
-    {
-        return Math.round(this.getdScaledScore()*100)/100 + "";
-    }
-
-    function getdRawScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return getCompletionStatus() == "completed" ? 100 : 0;
-        }
-        else
-        {
-            var score = [];
-            var weight = [];
-            var totalweight = 0.0;
-            var i;
-            // Walk passed the pages
-            for (i=0; i<this.nrpages; i++)
-            {
-                var sit = this.findPage(i);
-                if (sit != null && sit.weighting > 0)
-                {
-                    totalweight += sit.weighting;
-                    score.push(sit.score);
-                    weight.push(sit.weighting);
-                }
-            }
-            var totalscore = 0.0;
-            if (totalweight > 0.0)
-            {
-                for (i=0; i<score.length; i++)
-                {
-                    totalscore += (score[i] * weight[i]);
-                }
-                totalscore = totalscore / totalweight;
-            }
-            else
-            {
-                // If the weight is 0.0, set the score to 100
-                totalscore = 100.0;    
-            }
-            return Math.round(totalscore*100)/100;
-        }
-    }
-
-    function getRawScore()
-    {
-        return this.getdRawScore() + "";
-    }
-
-    function getdMinScore()
-    {
-        if (this.lo_type == "pages only")
-        {
-            return 0.0;
-        }
-        else
-        {
-            return 0.0;
-        }
-    }
-
-    function getMinScore()
-    {
-        return this.getdMinScore() + "";
-    }
-
-    function getdMaxScore()
-    {
-        return 100.0;
-    }
-
-    function getMaxScore()
-    {
-        return this.getdMaxScore() + "";
     }
 
     function storeSuspendData()
@@ -834,14 +730,14 @@ function ScormTrackingState()
         }
 
         var supported = getValue('cmi.core.score._children');
-        setValue('cmi.core.score.raw', this.getRawScore());
+        setValue('cmi.core.score.raw', String(XENITH.SCORE.getRawScore()));
         if (supported.indexOf('min') >= 0)
         {
-            setValue('cmi.core.score.min', this.getMinScore());
+            setValue('cmi.core.score.min', String(XENITH.SCORE.getMinScore()));
         }
         if (supported.indexOf('max') >= 0)
         {
-            setValue('cmi.core.score.max', this.getMaxScore());
+            setValue('cmi.core.score.max', String(XENITH.SCORE.getMaxScore()));
         }
         var end = new Date();
         var duration = end.getTime() - this.start.getTime();
@@ -1534,10 +1430,6 @@ function XTSetPageType(page_nr, page_type, nrinteractions, weighting)
 
             sit.nrinteractions = nrinteractions;
             sit.weighting = parseFloat(weighting);
-            if (page_type != 'page')
-            {
-                state.lo_type = 'interactive';
-            }
         }
     }
 }
@@ -1815,7 +1707,7 @@ function XTResults() {
     results.completion = completion;
     results.score = score;
     results.nrofquestions = nrofquestions;
-    results.averageScore = Math.round(state.getdScaledScore() * 10000.0)/100.0;
+    results.averageScore = XENITH.SCORE.getScaledScore(true, 100);
     results.totalDuration = Math.round(totalDuration / 1000);
     results.start = state.firstEntered.toLocaleString();
 
