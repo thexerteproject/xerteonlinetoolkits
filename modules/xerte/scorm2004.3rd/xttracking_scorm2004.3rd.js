@@ -717,25 +717,25 @@ function ScormTrackingState()
 
     function getSuccessStatus()
     {
-        if (XENITH.SCORE.hasScore())
-        {
-            if (XENITH.SCORE.getScaledScore(true) > (this.lo_passed / 100))
-            {
+        // project contains some scored tasks
+        if (XENITH.SCORE.hasScore()) {
+            // don't report success status until project completed
+            if (getCompletionStatus() == "completed") {
+                if (XENITH.SCORE.getScaledScore(true) > (this.lo_passed / 100)) {
+                    return "passed";
+                } else {
+                    return "failed";
+                }
+            } else {
+                return "unknown";
+            }
+
+        // project does not contain any scored tasks
+        } else {
+            // don't report success status until project completed
+            if (getCompletionStatus() == 'completed') {
                 return "passed";
-            }
-            else
-            {
-                return "failed";
-            }
-        }
-        else
-        {
-            if (getCompletionStatus() == 'completed')
-            {
-                return "passed";
-            }
-            else
-            {
+            } else {
                 return "unknown";
             }
         }
