@@ -476,9 +476,13 @@
 
 				// check button is not shown if answer type is button
 				if ($("#checkBtn").length > 0) {
+					let btnLabel = x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Submit";
+					if (XENITH.SCORE.pageJudge() && x_currentPageXML.getAttribute("checkBtnLabel") != undefined && x_currentPageXML.getAttribute("checkBtnLabel").trim() !== "") {
+						btnLabel = x_currentPageXML.getAttribute("checkBtnLabel");
+					}
 					$("#checkBtn")
 							.button({
-								label: x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Submit",
+								label: btnLabel,
 								disabled: true
 							})
 							.click(function () {

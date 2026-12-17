@@ -713,6 +713,9 @@
 			if (submitBtnText == undefined) {
 				submitBtnText = "Submit";
 			}
+			if (XENITH.SCORE.pageJudge() && x_currentPageXML.getAttribute("checkBtnTxt") != undefined && x_currentPageXML.getAttribute("checkBtnTxt").trim() !== "") {
+				submitBtnText = x_currentPageXML.getAttribute("checkBtnTxt");
+			}
 			var nextBtnText = x_currentPageXML.getAttribute("nextBtnText");
 			if (nextBtnText == undefined) {
 				nextBtnText = "Next";

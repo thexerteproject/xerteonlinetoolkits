@@ -2,7 +2,7 @@
   <pageWizard remove="true" duplicate="false">
     <newNodes>
       <categories><![CDATA[<categories name="Enter Page Title" text="" attempts="1" answers="true" feedback="" feedbackCorrect="" feedbackIncorrect="" feedbackOrder="SGC"
-      buttonLabel="Check Answers" submitButtonLabel="Submit Answers" feedbackScore="You have placed {i} out of {n} labels correctly" incomplete="Complete the exercise." showAnswersLabel="Show answers" correctTxt="Correct answers:"/>]]></categories>
+      buttonLabel="Check" submitButtonLabel="Submit" feedbackScore="You have placed {i} out of {n} labels correctly" incomplete="Complete the exercise." showAnswersLabel="Show answers" correctTxt="Correct answers:"/>]]></categories>
     </newNodes>
   </pageWizard>
 
@@ -28,8 +28,8 @@
     <textTop label="Text Above Activity" type="TextArea" height="100" defaultValue="" optional="true"/>
     <textBottom label="Text Below Activity" type="TextArea" height="100" defaultValue="" optional="true"/>
 
-    <buttonLabel label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" tooltip="Used when answers are marked (default)" />
-    <submitButtonLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
+    <buttonLabel label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)" />
+    <submitButtonLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <feedbackScore label="Score Feedback" type="TextInput" wysiwyg="true" language="true" />
     <incomplete label="Incomplete Text" type="TextInput" wysiwyg="true" language="true" defaultValue="Complete the exercise." mandatory="true"/>
     <showAnswersLabel label="Show Answers Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show answers"/>

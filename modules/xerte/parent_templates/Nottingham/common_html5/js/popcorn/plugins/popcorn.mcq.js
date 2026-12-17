@@ -23,7 +23,7 @@ Can be on panel or overlay a video
 
 required: target start name text type button|radio|list answerType single|multiple clearPanel* pauseMedia*
 optional: end feedback position* line overlay
-language: feedbackLabel singleRight singleWrong multiRight multiWrong checkBtnTxt continueBtnTxt topOption
+language: feedbackLabel singleRight singleWrong multiRight multiWrong checkBtnTxt submitBtnTxt continueBtnTxt topOption
 
 childNodes (synchMCQOption):
 required: text correct
@@ -433,10 +433,14 @@ optional: feedback page synch play enable
 					
 					// unless it's a button question there needs to be a submit answer button
 					if (options.type != "button") {
+                        let btnLabel = options.checkBtnTxt != "" ? options.checkBtnTxt : "Check";
+                        if (judgeOverride != "true" && options.submitBtnTxt != undefined && options.submitBtnTxt.trim() !== "") {
+                            btnLabel = options.submitBtnTxt;
+                        }
                         $checkBtn = $('<button class="mcqCheckBtn"></button>').appendTo($target);
                         $checkBtn
                             .button({
-                                "label": options.checkBtnTxt != "" ? options.checkBtnTxt : "Check",
+                                "label": btnLabel,
                                 "disabled": true
                             })
                             .click(function () {

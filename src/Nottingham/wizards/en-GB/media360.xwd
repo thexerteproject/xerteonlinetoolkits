@@ -44,6 +44,7 @@
 		<hsSize label="Size" type="NumericStepper" min="5" max="25" step="1" defaultValue="14" optional="true"/>
 	</hsAppearance>
 
+	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
 
 	<zoomInTxt label="Zoom In" type="TextInput" wysiwyg="true" language="true"/>

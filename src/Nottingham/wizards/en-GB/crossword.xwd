@@ -5,7 +5,7 @@
       <crossword><![CDATA[<crossword name="Enter Page Title" text="" textPos="Top" attempts="1" capitalise="true" align="Left" feedback=""
 	  acrossLabel="Across"
 	  downLabel="Down"
-	  checkLabel="Submit"
+	  checkLabel="Check"
 	  again="Attempts remaining: /a"
 	  score="You have scored {i} out of {n}"
 	  incomplete="Complete the activity"
@@ -26,11 +26,12 @@
     <align label="Clue Position" options="Left,Bottom,Right" type="ComboBox" defaultValue="Right" data="Left,Bottom,Right" width="100" mandatory="true"/>
 	<feedback label="Feedback" type="TextArea" defaultValue="" placeholder="Enter feedback text here" wysiwyg="true" height="100" mandatory="true"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
 	
 	<acrossLabel label="Across Clue Title" type="TextInput" wysiwyg="true" divider="true" language="true" mandatory="true" defaultValue="Across"/>
 	<downLabel label="Down Clue Title" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Down"/>
-	<checkLabel label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Submit"/>
+	<checkLabel label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check"/>
 	<again label="Attempts Remaining" type="TextInput" wysiwyg="true" language="true" defaultValue="Attempts remaining: /a" tooltip="/a is replaced with the number of attempts remaining"/>
 	<score label="Score Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="You have scored {i} out of {n}" tooltip="{i} is the number of correct words. {n} is the total number of words."/>
 	<incomplete label="Incomplete Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Complete the activity"/>

@@ -128,8 +128,12 @@
 			
 			$img = $("#image");
 			
+			let btnLabel = x_currentPageXML.getAttribute("btnLabel") != undefined ? x_currentPageXML.getAttribute("btnLabel") : "Submit";
+			if (judge && x_currentPageXML.getAttribute("checkBtnTxt") != undefined && x_currentPageXML.getAttribute("checkBtnTxt").trim() !== "") {
+				btnLabel = x_currentPageXML.getAttribute("checkBtnTxt");
+			}
 			$("#checkButton")
-				.button({label: x_currentPageXML.getAttribute("btnLabel") != undefined ? x_currentPageXML.getAttribute("btnLabel") : "Submit"})
+				.button({label: btnLabel})
 				.click(function (){
 					var stroke = true;
 					var highlightColour = "#ffff00";

@@ -626,7 +626,7 @@
 
 			let btnLabel = x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Check";
 			if (!judge) {
-				btnLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt") !== "" ? x_currentPageXML.getAttribute("submitBtnTxt") : btnLabel;
+				btnLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt").trim() !== "" ? x_currentPageXML.getAttribute("submitBtnTxt") : btnLabel;
 			}
 
 			$("#checkBtn")
@@ -637,7 +637,7 @@
 					if ($btn.data("state") == "reset") {
 						let checkLabel = x_currentPageXML.getAttribute("checkBtnTxt") != undefined ? x_currentPageXML.getAttribute("checkBtnTxt") : "Check";
 						if (!judge) {
-							checkLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt") !== "" ? x_currentPageXML.getAttribute("submitBtnTxt") : checkLabel;
+							checkLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt").trim() !== "" ? x_currentPageXML.getAttribute("submitBtnTxt") : checkLabel;
 						}
 						$btn
 							.button({ label: checkLabel })

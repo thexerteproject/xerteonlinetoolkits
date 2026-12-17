@@ -148,7 +148,7 @@
 
 			// set up submit answers button
 			// button label will be different if judged (check answers) vs. not judged (submit answers)
-			let btnLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined ? x_currentPageXML.getAttribute("submitBtnTxt") : "Check Answers";
+			let btnLabel = x_currentPageXML.getAttribute("submitBtnTxt") != undefined ? x_currentPageXML.getAttribute("submitBtnTxt") : "Check";
 			btnLabel = !judge && x_currentPageXML.getAttribute("submitBtnTxtNoJudge") != undefined && x_currentPageXML.getAttribute("submitBtnTxtNoJudge").trim() != "" ? x_currentPageXML.getAttribute("submitBtnTxtNoJudge") : btnLabel;
 
 			$("#button")

@@ -282,11 +282,16 @@
 		}
 
 		this.createQuestionCells = function() {
+			let btnLabel = x_currentPageXML.getAttribute("submitLabel");
+			if (judge && x_currentPageXML.getAttribute("checkLabel") != undefined && x_currentPageXML.getAttribute("checkLabel").trim() !== "") {
+				btnLabel = x_currentPageXML.getAttribute("checkLabel");
+			}
+
 			// add submit buttons to the table - either a single submit button below table will submit all answers or individual submit buttons in each question cell / lightbox
 			let cellBtns = true;
 			if (x_currentPageXML.getAttribute("reveal") != "one") {
 				// a single submit button
-				$('<button id="tableSubmit" class="qSubmit">').insertAfter($tableHolder.find("table")).button({ label: x_currentPageXML.getAttribute("submitLabel")  });
+				$('<button id="tableSubmit" class="qSubmit">').insertAfter($tableHolder.find("table")).button({ label: btnLabel  });
 				cellBtns = false;
 			}
 
@@ -371,12 +376,12 @@
 					qHtml += '<span class="cellFb sr-only" aria-live="polite"></span>';
 
 					if (cellBtns == true) {
-						qHtml += '<button class="qSubmit"><span class="ui-helper-hidden-accessible">' + x_currentPageXML.getAttribute("submitLabel") + '</span><span class="fa fa-arrow-right fa-fw"></span></button>';
+						qHtml += '<button class="qSubmit"><span class="ui-helper-hidden-accessible">' + btnLabel + '</span><span class="fa fa-arrow-right fa-fw"></span></button>';
 					}
 					$cell.html(qHtml);
 
 				} else {
-					qHtml += '<button class="qSubmit">' + x_currentPageXML.getAttribute("submitLabel") + '</button>';
+					qHtml += '<button class="qSubmit">' + btnLabel + '</button>';
 					if (x_currentPageXML.getAttribute("incomplete").trim() != "") {
 						qHtml += '<div class="incompletePrompt" aria-live="assertive"></div>';
 					}

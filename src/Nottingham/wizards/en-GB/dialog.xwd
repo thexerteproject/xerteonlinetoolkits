@@ -3,7 +3,7 @@
     <newNodes>
       <dialog><![CDATA[<dialog name="Enter Page Title" text="" attempts="2"
       panelWidth="Large" panelWidthCustom="50" panelHeight="fill" align="Right" panelStyle="false" removeTxt="false"
-      tryTxt="Try again" correctTxt="The correct answer is shown." submitBtnTxt="Submit" nextBtnTxt="Next"/>]]></dialog>
+      tryTxt="Try again" correctTxt="The correct answer is shown." checkBtnTxt="Check" submitBtnTxt="Submit" nextBtnTxt="Next"/>]]></dialog>
     </newNodes>
   </pageWizard>
 
@@ -33,13 +33,15 @@
       <textBottomWidth label="Full Width" type="CheckBox" optional="true" defaultValue="false" condition="panelWidth!='Full'"/>
     </textBelowGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
     <tryTxt label="Try Again Text" type="TextInput" wysiwyg="true" divider="true" language="true"/>
     <correctTxt label="Correct Text" type="TextInput" wysiwyg="true" language="true"/>
     <moveOnTxt label="Move On Text" type="TextInput" wysiwyg="true" language="true" deprecated="This language string is no longer used"/>
-	<submitBtnTxt label="Submit Button Text" type="TextInput" wysiwyg="true" language="true" />
+	<checkBtnTxt label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)" />
+	<submitBtnTxt label="Submit Button Text" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked" />
 	<nextBtnTxt label="Next Button Text" type="TextInput" wysiwyg="true" language="true" />
     <answerDelimeter label="Answer Delimiter" type="textInput" defaultValue="," optional="true" tooltip="The character separating the possible correct answers for each question"/>
     <casesensitive label="Case Sensitive" defaultValue="false" type="CheckBox" optional="true" tooltip="Treat answers as case sensitive"/>

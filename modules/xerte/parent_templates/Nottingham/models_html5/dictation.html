@@ -28,10 +28,13 @@
 	var dictation = new function() {
 		let $pageContents,
 			captionInfo = [],
-			correct_answers = 0;
+			correct_answers = 0,
+			judge;
 
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
+			judge = XENITH.SCORE.pageJudge();
+
 			$pageContents = $("#pageContents");
 
 			correct_answers = $pageContents.data("correct_answers");
@@ -149,6 +152,9 @@
 
         this.setup =function() {
 
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = XENITH.SCORE.pageJudge();
+
 			// Track the dictation page
 			XTSetPageType(x_currentPage, 'numeric', $pageContents.data("captionInfo").length, XENITH.SCORE.pageWeight());
 
@@ -157,9 +163,10 @@
 			// set up split screen layout
 			XENITH.SPLITSCREEN.init();
 
-			let btnLabel = x_currentPageXML.getAttribute("trackedShowText") != undefined && x_currentPageXML.getAttribute("trackedShowText") != "" ? x_currentPageXML.getAttribute("trackedShowText") :
-							x_currentPageXML.getAttribute("showText") != undefined && x_currentPageXML.getAttribute("showText") != "" ? x_currentPageXML.getAttribute("showText") : // some very old projects might use showText instead
-							"Submit";
+			let btnLabel = x_currentPageXML.getAttribute("trackedShowText") != undefined && x_currentPageXML.getAttribute("trackedShowText").trim() !== "" ? x_currentPageXML.getAttribute("trackedShowText") : "Submit";
+			if (judge &&  x_currentPageXML.getAttribute("trackedShowText2") != undefined && x_currentPageXML.getAttribute("trackedShowText2").trim() !== "") {
+				btnLabel = x_currentPageXML.getAttribute("trackedShowText2");
+			}
 
 			$("#showBtn")
 				.button({
@@ -198,9 +205,6 @@
 					var answer = $('#answerTxt').val().replace(/(\r\n|\n|\r)/gm,"");
 					var correct = false;
 					let feedback = "";
-
-					// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-					const judge = XENITH.SCORE.pageJudge();
 
 					if (judge) {
 						//Formats the answer to te correct format, so we can compare it with the input to check if it is correct

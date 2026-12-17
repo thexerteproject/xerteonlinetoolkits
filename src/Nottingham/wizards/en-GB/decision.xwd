@@ -37,6 +37,7 @@
 	<copy label="Copy Overview Option" type="CheckBox" optional="true" defaultValue="true" tooltip="Adds a button to the overview screen that presents users with an easy to copy version of their answers and results."/>
 	<number label="Question Numbering" type="CheckBox" optional="true" defaultValue="true" tooltip="Displays question / step numbers"/>
 
+  	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
   	<trackData label="Tracked Data" type="ComboBox" options="Result step only,Every step" data="result,all" defaultValue="result" conditionTrigger="true" optional="true" tooltip="By default, only the result step the user ends at will be tracked. Use this option to change tracking of this page so that every step taken is tracked instead."/>
 	

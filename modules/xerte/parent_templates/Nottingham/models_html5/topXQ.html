@@ -245,9 +245,9 @@
 
                 $pageContents.data('correctOptionsFeedback', correctOptionsFeedback);
 
-                var checkBtnTxt = x_currentPageXML.getAttribute("checkBtnTxt");
-                if (checkBtnTxt == undefined) {
-                    checkBtnTxt = "Submit";
+                let checkBtnTxt = x_currentPageXML.getAttribute("checkBtnTxt") != undefined && x_currentPageXML.getAttribute("checkBtnTxt").trim() !== "" ? x_currentPageXML.getAttribute("checkBtnTxt") : "Check";
+                if (!judge &&  x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt").trim() !== "") {
+                    checkBtnTxt = x_currentPageXML.getAttribute("submitBtnTxt");
                 }
 				$("#checkButton")
 					.button({

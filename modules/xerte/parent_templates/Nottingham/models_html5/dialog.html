@@ -28,8 +28,12 @@
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
 	var dialog = new function() {
+
+		let judge;
+
 		// function called every time the page is viewed after it has initially loaded
 		this.pageChanged = function() {
+			judge = XENITH.SCORE.pageJudge();
 		}
 
 		// function called every time the size of the LO is changed
@@ -42,6 +46,9 @@
 		}
 
 		this.init = function() {
+
+			// are submitted answers going to be judged against correct answers or is it collecting opinions only?
+			judge = XENITH.SCORE.pageJudge();
 
             XTSetPageType(x_currentPage, 'numeric', $(x_currentPageXML).children().length, XENITH.SCORE.pageWeight());
 
@@ -64,9 +71,9 @@
 			if (correctTxt == undefined) {
 				correctTxt = "The correct answer is shown.";
 			}
-			var submitTxt = x_currentPageXML.getAttribute("submitBtnTxt");
-			if (submitTxt == undefined) {
-				submitTxt = "Submit";
+			let submitTxt = x_currentPageXML.getAttribute("submitBtnTxt") != undefined && x_currentPageXML.getAttribute("submitBtnTxt").trim() !== "" ? x_currentPageXML.getAttribute("submitBtnTxt") : "Submit";
+			if (judge &&  x_currentPageXML.getAttribute("checkBtnTxt") != undefined && x_currentPageXML.getAttribute("checkBtnTxt").trim() !== "") {
+				submitTxt = x_currentPageXML.getAttribute("checkBtnTxt");
 			}
 			var nextTxt = x_currentPageXML.getAttribute("nextBtnTxt");
 			if (nextTxt == undefined) {
@@ -159,9 +166,6 @@
 									}
 								}
 								let userAnswer = $thisInput.val();
-
-								// are submitted answers going to be judged against correct answers or is it collecting opinions only?
-								const judge = XENITH.SCORE.pageJudge();
 
 								if (isCorrect == true || !judge) { // correct
 									$thisInput

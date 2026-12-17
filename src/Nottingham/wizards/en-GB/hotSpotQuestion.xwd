@@ -9,6 +9,7 @@
 	  allGood2="You have not selected all of the correct answers."
 	  allWrong="You have not selected any correct answers."
 	  btnLabel="Submit"
+	  checkBtnTxt="Check"
 	  />]]></hotSpotQuestion>
     </newNodes>
   </pageWizard>
@@ -42,9 +43,10 @@
         <hs_showTooltip label="Show Tooltip" type="CheckBox" optional="true" defaultValue="true" tooltip="Show tooltip on hover. When checked, the label text is used as the hotspot tooltip"/>
     </hsAppearance>
 
-    <attempts label="Attempts" type="TextInput" defaultValue="1" condition="judge!='false'"></attempts>
     <generalFeedback label="Feedback" type="TextArea" wysiwyg="true" placeholder="Enter feedback here"/>
 
+    <attempts label="Attempts" type="TextInput" defaultValue="1" condition="judge!='false'"></attempts>
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -54,7 +56,8 @@
     <allGood label="All Correct Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="" condition="judge!='false'" language="true" />
     <allWrong label="All Wrong Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="" condition="judge!='false'" language="true"/>
 	<allGood2 label="Incomplete Correct Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'"/>
-	<btnLabel label="Submit Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Submit"/>
+	<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+	<btnLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 
     <QFGroup type="group" lightbox="form" subgroup="assistant" label="Quick Fill" tooltip ="Generate an empty template based on the options you choose, ready to be populated with your content." optional="true">
       <qfQHotSpot label="Number of Hotspots" type="TextInput" wysiwyg="true" defaultValue = "3" optional="true"/>

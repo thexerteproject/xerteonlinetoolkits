@@ -8,6 +8,7 @@
 	  singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers"
 	  multiWrong="You have not selected the correct combination of answers"
 	  onCompletion="You have completed the exercise" score="You scored {i} / {n}"
+	  checkBtnTxt="Check"
 	  submitBtnText="Submit"
 	  nextBtnText="Next"
 	  restartBtnText="Restart"
@@ -21,7 +22,7 @@
 	<order label="Question Order" options="Sequence,Random" type="comboBox"  data="sequence,random" defaultValue="random" width="120"/>
     <numQuestions label="Number of Questions (*=All)" type="TextInput" width="120"/>
     <instructions label="Page Text" type="TextArea" height="120" placeholder="Enter text for the page here" condition="panelWidth!='Full'||(removeTxt!='true'&amp;&amp;removeTxt!=undefined)"/>
-    <judge label="Judge Questions" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
+    <judge label="Mark Answers" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="                           Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 	<showfeedback label="Show Feedback" type="CheckBox" defaultValue="true" />
     <feedback label="Feedback" type="textArea"  height="120" placeholder="Enter feedback here" tooltip="The feedback that appears once all questions in the quiz have been answered"/>
 
@@ -56,7 +57,6 @@
     </videoInfo>
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
 	<scorePos label="Score Position" options="Above Feedback,Below Feedback" type="ComboBox" data="Above,Below" defaultValue="Below" condition="judge!='false'" optional="true"/>
 	
@@ -68,7 +68,8 @@
     <multiWrong label="Multi Answer Wrong" type="TextInput" wysiwyg="true" condition="judge!='false'" language="true" />
     <onCompletion label="Completion Text" type="TextInput" wysiwyg="true" language="true" />
     <score label="You scored {i} out of {n} marks" type="TextInput" wysiwyg="true" condition="judge!='false'" language="true" />
-    <submitBtnText label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" />
+    <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitBtnText label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <submitBtnTip label="Submit Button Tip" type="textInput" language="true" deprecated="This property is no longer required"/>
     <submitBtnWidth label="Submit Button Width" type="NumericStepper" min="100" max="250" step="10" width="100" defaultValue="100" language="true" deprecated="Width is now set automatically"/>
     <nextBtnText label="Next Button Label" type="TextInput" wysiwyg="true" language="true" />

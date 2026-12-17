@@ -409,7 +409,7 @@
 	  confirmBtnTxt="Confirm" 
 	  notFoundMessage="could not be found in this project." 
 	  notSetMessage="A destination page has not been set for this connection" />]]></cMcq><captivate><![CDATA[<captivate name="Enter Page Title" url="Select a Captivate SWF File"/>]]></captivate><categories><![CDATA[<categories name="Enter Page Title" text="" attempts="1" answers="true" feedback="" feedbackCorrect="" feedbackIncorrect="" feedbackOrder="SGC"
-      buttonLabel="Check Answers" submitButtonLabel="Submit Answers" feedbackScore="You have placed {i} out of {n} labels correctly" incomplete="Complete the exercise." showAnswersLabel="Show answers" correctTxt="Correct answers:"/>]]></categories><chapter><![CDATA[<chapter name="Enter Chapter Title" includeInHeader="Chart Title"/>]]></chapter><chart><![CDATA[<chart name="Enter Page Title" chartTitle="Chart Title" chartType="line" text=""
+      buttonLabel="Check" submitButtonLabel="Submit" feedbackScore="You have placed {i} out of {n} labels correctly" incomplete="Complete the exercise." showAnswersLabel="Show answers" correctTxt="Correct answers:"/>]]></categories><chapter><![CDATA[<chapter name="Enter Chapter Title" includeInHeader="Chart Title"/>]]></chapter><chart><![CDATA[<chart name="Enter Page Title" chartTitle="Chart Title" chartType="line" text=""
       panelWidth="Medium" panelWidthCustom="50" align="left" panelStyle="false" removeTxt="false"/>]]></chart><columnPage><![CDATA[<columnPage name="Enter Page Title"
       showTitles="true" minWidth="100" panelStyle="none"
       />]]></columnPage><connectorHotspotImage><![CDATA[<connectorHotspotImage name="Enter Page Title" text="" textWidth="narrow" url="" tip="" highlight="false" hs_showTooltip="true" align="Left"
@@ -418,7 +418,7 @@
       reportTitle="List of page titles and matching pageIDs" pageLabel="Page No" titleLabel="Title:" idLabel="linkID:" />]]></connectorMenu><crossword><![CDATA[<crossword name="Enter Page Title" text="" textPos="Top" attempts="1" capitalise="true" align="Left" feedback=""
 	  acrossLabel="Across"
 	  downLabel="Down"
-	  checkLabel="Submit"
+	  checkLabel="Check"
 	  again="Attempts remaining: /a"
 	  score="You have scored {i} out of {n}"
 	  incomplete="Complete the activity"
@@ -448,13 +448,13 @@
       firstStepNew="" overview="true" newBtnLabel="Restart" viewThisBtn="Overview" backBtn="Previous Step" fwdBtn="Next Step" copyBtn="Copy Overview" copyShortcutTxt="Press Ctrl + C to copy" yourAnswerString="Your answer" posAnswerString="Other possible answers" fromRangeString="From range" resultString="Result" resultEndString="" overviewString="Overview" helpString="More information" btnLabel="Next" errorString="ERROR! Invalid ID" sliderError="There is no next step for this value!" />]]></decision><delicious><![CDATA[<delicious name="Enter Page Title" text="Enter text for the page here" search="recent" term="Enter Tags" results="20" panelWidth="Medium" 
 	  headerTxt="Delicious bookmarks for" />]]></delicious><dialog><![CDATA[<dialog name="Enter Page Title" text="" attempts="2"
       panelWidth="Large" panelWidthCustom="50" panelHeight="fill" align="Right" panelStyle="false" removeTxt="false"
-      tryTxt="Try again" correctTxt="The correct answer is shown." submitBtnTxt="Submit" nextBtnTxt="Next"/>]]></dialog><dictation><![CDATA[<dictation name="Enter Page Title" text=""
+      tryTxt="Try again" correctTxt="The correct answer is shown." checkBtnTxt="Check" submitBtnTxt="Submit" nextBtnTxt="Next"/>]]></dialog><dictation><![CDATA[<dictation name="Enter Page Title" text=""
       panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Right" panelStyle="false" removeTxt="false"
-      randomise="true" trackedShowText="Submit" correctText="Correct!" incorrectText="Incorrect." nextText="Next" restartText="Restart" answerFieldLabel="Answer" countText="Clip {i} of {n}"/>]]></dictation><documentation><![CDATA[<documentation name="Enter Page Title" text="" intro="" display="all" download="last" feedback=""
+      randomise="true" trackedShowText="Submit" trackedShowText2="Check" correctText="Correct!" incorrectText="Incorrect." nextText="Next" restartText="Restart" answerFieldLabel="Answer" countText="Clip {i} of {n}"/>]]></dictation><documentation><![CDATA[<documentation name="Enter Page Title" text="" intro="" display="all" download="last" feedback=""
       panelWidth="Medium" panelWidthCustom="50" align="Right" panelStyle="false" removeTxt="false"
       submittedTxt="Your answers have been submitted" notAnswered="Not answered" requiredTxt="Please complete all required fields" mediaError="No image selected" downloadTxt="Download" nextTxt="Next" prevTxt="Previous" submitTxt="Submit"
 	  />]]></documentation><dragDropLabel><![CDATA[<dragDropLabel name="Enter Page Title" text="" align="Left" markEnd="true" url="" tip="" imgWidth="Medium"
-      submitText="Check Answers" submitTextNoJudge="Submit Answers" showAnswersText="Show Answers"
+      submitText="Check" submitTextNoJudge="Submit" showAnswersText="Show Answers"
       incomplete="Complete the exercise" tryAgainTxt="Try again" score="You have scored {i} out of {n}." submittedTxt="Your answers have been submitted"
       warningTxt="You will not be able to make further attempts once the correct answers have been viewed. Do you want to continue?" correctTxt="Correct answers:"/>]]>
       </dragDropLabel><embedDiv><![CDATA[<embedDiv name="Enter Page Title" text="" src=""
@@ -478,6 +478,7 @@
 	  allGood2="You have not selected all of the correct answers."
 	  allWrong="You have not selected any correct answers."
 	  btnLabel="Submit"
+	  checkBtnTxt="Check"
 	  />]]></hotSpotQuestion><hotspotImage><![CDATA[<hotspotImage name="Enter Page Title" text="" url="" tip="" interactivity="Show Me" highlight="false" align="Left"
   	  nextTxt="Next"
 	  priorTxt="Previous"
@@ -500,7 +501,7 @@
 	  selectAreaTip="Select Area"
 	  resetImageTip="Reset Image"
 	  toggleScreenTip="Toggle Full Screen"
-	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" submitTxt="Your response has been submitted" submitTxt2="Your responses have been submitted" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
+	  ></imageViewer>]]></imageViewer><interactiveTable><![CDATA[<interactiveTable name="Enter Page Title" text="" align="Left" data="1|2|3" panelWidth="auto" submitLabel="Submit" checkLabel="Check" continueLabel="Continue" correctTxt="Your answer is correct" incorrectTxt="Your answer is incorrect" correctFbTxt="The correct answer is" submitTxt="Your response has been submitted" submitTxt2="Your responses have been submitted" srCorrectTxt="Incorrect submitted answer" srIncorrectTxt="Correct answer" incomplete="Complete the exercise"/>]]></interactiveTable><interactiveText><![CDATA[<interactiveText name="Enter Page Title" text="" passage="" interactivity="explore" findShowNum="true" highlight="false" mcqFB="" panelWidth="medium"
       exploreTxt="Explore the text. Click on the various parts to learn more."
       showMeTxt2="Click a group to learn more." showMeTxt="Click the arrow buttons to learn more." showBtnTxt="Show All" nextTxt="Next" prevTxt="Previous"
       findTxt="Click a group to begin, then click the text to find all examples." findTxt3="Click the text to make selections." findTxtNoJudge="Click a group to begin, then click the text to make selections." findTxt3NoJudge="Click the text to make selections." findFeedback="You have completed this activity." find2Feedback="You have selected the the correct number of items, please click the button to check your answers." findTxt2="You have found {i} of {n}" findTxt22="You have selected {i} of {n}" findCheckTxt="Check" find2ShowBtn="Show Answers" find2ResetTxt="Reset" findCheckTxtNoJudge="Submit"
@@ -519,7 +520,7 @@
       panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Left" panelStyle="false" removeTxt="false"
 	  feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" 
 	  multiWrong="You have not selected the correct combination of answers" 
-	  checkBtnTxt="Submit" />]]></mcq><media360><![CDATA[<media360 name="Enter Page Title" text=""
+	  checkBtnTxt="Submit" checkBtnLabel="Check" />]]></mcq><media360><![CDATA[<media360 name="Enter Page Title" text=""
       size="large" panelWidthCustom="50" position="right" panelStyle="false" removeTxt="false"
 	  zoomInTxt="Zoom in" zoomOutTxt="Zoom out" fullScreenTxt="Full screen toggle"  sceneMenuTxt="Scene menu"
 	  pageError="Destination page not found"
@@ -562,6 +563,7 @@
 	  singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers"
 	  multiWrong="You have not selected the correct combination of answers"
 	  onCompletion="You have completed the exercise" score="You scored {i} / {n}"
+	  checkBtnTxt="Check"
 	  submitBtnText="Submit"
 	  nextBtnText="Next"
 	  restartBtnText="Restart"
@@ -594,7 +596,7 @@
       panelWidth="Large" panelWidthCustom="50" align="Right"
       nextBtn="Next" prevBtn="Previous"/>]]></tabNavExtra><table><![CDATA[<table name="Enter Page Title" text="" align="left"><tableData name="Table Name" data="data|data" size="medium" borders="simple" header="header" shadeHeader="true" shade="true"/></table>]]></table><text><![CDATA[<text name="Enter Page Title"></text>]]></text><textCorrection><![CDATA[<textCorrection name="Enter Page Title" copyText="false"
             panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Left" panelStyle="false" removeTxt="false"
-            introduction="" wrongText="" answer="" disableAnswers="true" checkBtn="Submit"  textRight="Your answer is correct" textWrong="Your answer is incorrect" FurtherClarificationLabel="Feedback" answerLabel="Answer" attemptLabel="Attempts remaining" correctLabel="Correct Answer" textIncomplete="You have not attempted the question"/>]]></textCorrection><textDrawing><![CDATA[<textDrawing name="Enter Page Title" desc="Enter a description" align="left" interactivity="off"> </textDrawing>]]></textDrawing><textGraphics><![CDATA[<textGraphics name="Enter Page Title" align="Left" imagesize="auto" url="" tip="" transcriptbuttonlabel="Transcript"></textGraphics>]]></textGraphics><textHighlight><![CDATA[<textHighlight name="Enter Page Title" 
+            introduction="" wrongText="" answer="" disableAnswers="true" checkBtn="Submit" checkBtnTxt="Check"  textRight="Your answer is correct" textWrong="Your answer is incorrect" FurtherClarificationLabel="Feedback" answerLabel="Answer" attemptLabel="Attempts remaining" correctLabel="Correct Answer" textIncomplete="You have not attempted the question"/>]]></textCorrection><textDrawing><![CDATA[<textDrawing name="Enter Page Title" desc="Enter a description" align="left" interactivity="off"> </textDrawing>]]></textDrawing><textGraphics><![CDATA[<textGraphics name="Enter Page Title" align="Left" imagesize="auto" url="" tip="" transcriptbuttonlabel="Transcript"></textGraphics>]]></textGraphics><textHighlight><![CDATA[<textHighlight name="Enter Page Title" 
 		text="" textPos="top" textTitle="Introduction"
 		initialText="" initialPos="panelA" initialTitle="Initial Text" initialBtn="true"
  		feedbackTitle="Feedback" feedback="" feedbackPos="panelB"
@@ -620,7 +622,7 @@
 	  />]]></textHighlight><textMatch><![CDATA[<textMatch name="Enter Page Title" pageText="" text="" maxAttempts="2" maxAttempts2="3" answers="true"
       feedback="" feedbackCorrect="" feedbackIncorrect="" feedbackOrder="SGC"
       panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Right" panelStyle="false" removeTxt="false"
-      correctMessage="Correct answers are shown" submitBtnTxt="Check Answers" submitBtnTxtNoJudge="Submit Answers" showAnswersLabel="Show Answers" allWrong="You have not placed any labels correctly. Try again." allWrongTracking="You have not placed any labels correctly." score="You have scored {i} out of {n}. Try again." scoreTracking="You have scored {i} out of {n}." incomplete="Complete the exercise." correctTxt="Correct answers:" />]]></textMatch><textSWF><![CDATA[<textSWF name="Enter Page Title" align="Left" url="Select a SWF File" tip="Enter a Description for Accessibility" >Enter text for the page here</textSWF>]]></textSWF><textVideo><![CDATA[<textVideo name="Enter Page Title" align="Left" url="" tip="" full="false" transcriptTabTxt="Transcript" ></textVideo>]]></textVideo><thumbnailViewer><![CDATA[<thumbnailViewer name="Enter Page Title" text="" nextBtnTip="Scroll Forward" priorBtnTip="Scroll Back"/>]]></thumbnailViewer><timeline><![CDATA[<timeline name="Enter Page Title" text="" interactivity="Timeline" answers="true" feedback="" checkBtnTxt="Check Answers" checkBtnTxtNoJudge="Submit Answers" allWrong="You have not placed any labels correctly. Try again." allWrongTracking="You have not placed any labels correctly." score="You have scored {i} out of {n}. Try again." scoreTracking="You have scored {i} out of {n}." incomplete="Complete the exercise." />]]></timeline><title><![CDATA[<title name="Enter Page Title" text="" size="30" titleVAlign="200" titleHAlign="center" startBtnTxt="Start"></title>]]></title><topXQ><![CDATA[<topXQ name="Enter Page Title" instruction="" prompt=""
+      correctMessage="Correct answers are shown" submitBtnTxt="Check" submitBtnTxtNoJudge="Submit" showAnswersLabel="Show Answers" allWrong="You have not placed any labels correctly. Try again." allWrongTracking="You have not placed any labels correctly." score="You have scored {i} out of {n}. Try again." scoreTracking="You have scored {i} out of {n}." incomplete="Complete the exercise." correctTxt="Correct answers:" />]]></textMatch><textSWF><![CDATA[<textSWF name="Enter Page Title" align="Left" url="Select a SWF File" tip="Enter a Description for Accessibility" >Enter text for the page here</textSWF>]]></textSWF><textVideo><![CDATA[<textVideo name="Enter Page Title" align="Left" url="" tip="" full="false" transcriptTabTxt="Transcript" ></textVideo>]]></textVideo><thumbnailViewer><![CDATA[<thumbnailViewer name="Enter Page Title" text="" nextBtnTip="Scroll Forward" priorBtnTip="Scroll Back"/>]]></thumbnailViewer><timeline><![CDATA[<timeline name="Enter Page Title" text="" interactivity="Timeline" answers="true" feedback="" checkBtnTxt="Check" checkBtnTxtNoJudge="Submit" allWrong="You have not placed any labels correctly. Try again." allWrongTracking="You have not placed any labels correctly." score="You have scored {i} out of {n}. Try again." scoreTracking="You have scored {i} out of {n}." incomplete="Complete the exercise." />]]></timeline><title><![CDATA[<title name="Enter Page Title" text="" size="30" titleVAlign="200" titleHAlign="center" startBtnTxt="Start"></title>]]></title><topXQ><![CDATA[<topXQ name="Enter Page Title" instruction="" prompt=""
              panelWidth="Medium" panelWidthCustom="50" panelHeight="fill" align="Left" panelStyle="false" removeTxt="false"
              numberAnswers="*" caseSensitivity="true" feedback=""
 			 feedbackLabel="Feedback"
@@ -630,7 +632,8 @@
 			 passed="You have completed the activity"
 			 failed="Not all of the answers are correct"
              answerFieldLabel="Answer"
-	         checkBtnTxt="Submit"
+	         checkBtnTxt="Check"
+	         submitBtnTxt="Submit"
 			 noattemptTxt="Please attempt the activity"/>]]></topXQ><transcriptReader><![CDATA[<transcriptReader name="Enter Page Title" sound="" text=""
       panelWidth="Medium" panelWidthCustom="50" align="Right" panelStyle="false" removeTxt="false"
       />]]></transcriptReader><videoSynch><![CDATA[<videoSynch name="Enter Page Title" url="" text="" pause="True" erase="True"
@@ -3241,8 +3244,8 @@
     <textTop label="Text Above Activity" type="TextArea" height="100" defaultValue="" optional="true"/>
     <textBottom label="Text Below Activity" type="TextArea" height="100" defaultValue="" optional="true"/>
 
-    <buttonLabel label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" tooltip="Used when answers are marked (default)"/>
-    <submitButtonLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
+    <buttonLabel label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitButtonLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <feedbackScore label="Score Feedback" type="TextInput" wysiwyg="true" language="true"/>
     <incomplete label="Incomplete Text" type="TextInput" wysiwyg="true" language="true" defaultValue="Complete the exercise." mandatory="true"/>
     <showAnswersLabel label="Show Answers Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show answers"/>
@@ -4396,11 +4399,12 @@
     <align label="Clue Position" options="Left,Bottom,Right" type="ComboBox" defaultValue="Right" data="Left,Bottom,Right" width="100" mandatory="true"/>
 	<feedback label="Feedback" type="TextArea" defaultValue="" placeholder="Enter feedback text here" wysiwyg="true" height="100" mandatory="true"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 	
 	<acrossLabel label="Across Clue Title" type="TextInput" wysiwyg="true" divider="true" language="true" mandatory="true" defaultValue="Across"/>
 	<downLabel label="Down Clue Title" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Down"/>
-	<checkLabel label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Submit"/>
+	<checkLabel label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check"/>
 	<again label="Attempts Remaining" type="TextInput" wysiwyg="true" language="true" defaultValue="Attempts remaining: /a" tooltip="/a is replaced with the number of attempts remaining"/>
 	<score label="Score Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="You have scored {i} out of {n}" tooltip="{i} is the number of correct words. {n} is the total number of words."/>
 	<incomplete label="Incomplete Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Complete the activity"/>
@@ -4749,6 +4753,7 @@
 	<copy label="Copy Overview Option" type="CheckBox" optional="true" defaultValue="true" tooltip="Adds a button to the overview screen that presents users with an easy to copy version of their answers and results."/>
 	<number label="Question Numbering" type="CheckBox" optional="true" defaultValue="true" tooltip="Displays question / step numbers"/>
 
+  	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
   	<trackData label="Tracked Data" type="ComboBox" options="Result step only,Every step" data="result,all" defaultValue="result" conditionTrigger="true" optional="true" tooltip="By default, only the result step the user ends at will be tracked. Use this option to change tracking of this page so that every step taken is tracked instead."/>
 	
@@ -5286,13 +5291,15 @@
       <textBottomWidth label="Full Width" type="CheckBox" optional="true" defaultValue="false" condition="panelWidth!='Full'"/>
     </textBelowGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
     <tryTxt label="Try Again Text" type="TextInput" wysiwyg="true" divider="true" language="true"/>
     <correctTxt label="Correct Text" type="TextInput" wysiwyg="true" language="true"/>
     <moveOnTxt label="Move On Text" type="TextInput" wysiwyg="true" language="true" deprecated="This language string is no longer used"/>
-	<submitBtnTxt label="Submit Button Text" type="TextInput" wysiwyg="true" language="true"/>
+	<checkBtnTxt label="Check Button Text" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+	<submitBtnTxt label="Submit Button Text" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 	<nextBtnTxt label="Next Button Text" type="TextInput" wysiwyg="true" language="true"/>
     <answerDelimeter label="Answer Delimiter" type="textInput" defaultValue="," optional="true" tooltip="The character separating the possible correct answers for each question"/>
     <casesensitive label="Case Sensitive" defaultValue="false" type="CheckBox" optional="true" tooltip="Treat answers as case sensitive"/>
@@ -5492,7 +5499,8 @@
     </textBelowGroup>
 
     <showText label="Show Button Text" type="TextInput" wysiwyg="true" language="true" deprecated="true"/>
-	<trackedShowText label="Submit Button" type="TextInput" wysiwyg="true" language="true"/>
+	<trackedShowText label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="showCorrectness!='true'" tooltip="Used when answers are not marked (default)"/>
+	<trackedShowText2 label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="showCorrectness=='true'" tooltip="Used when answers are marked"/>
 	<correctText label="Correct text" type="TextInput" wysiwyg="true" language="true"/>
 	<incorrectText label="Incorrect text" type="TextInput" wysiwyg="true" language="true"/>
 	<nextText label="Next Button Text" type="TextInput" wysiwyg="true" language="true"/>
@@ -5501,7 +5509,6 @@
 	<answerFieldLabel label="Answer Field Hidden Aria-Label" type="TextInput" wysiwyg="false" language="true" mandatory="true" defaultValue="Answer" tooltip="This is a hidden label specifically for screen reader users so that the text field where they should respond is labelled and the label is spoken to the screenreader user. e.g. Answer."/>
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="showCorrectness=='true'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <showCorrectness label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="When unchecked (default), this activity will record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct or incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'. When checked, the user's answer will be compared to the answer text and marked as correct or incorrect."/>
 
@@ -5686,6 +5693,7 @@
 
     <showDownload label="Download Button" type="CheckBox" optional="true" defaultValue="true" conditionTrigger="true" tooltip="A download button will be shown by default. Uncheck this option to remove the download button."/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <filename condition="showDownload!='false'" label="Filename (without extension)" type="TextInput" defaultValue="documentation" optional="true"/>
@@ -6380,8 +6388,6 @@
         </labelPosOnImgGroup>
     </labelPosGroup>
 
-    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-    <attempts label="Attempts" type="NumericStepper" min="1" max="99" step="1" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Attempts allowed before feedback and correct answers are given"/>
     <answers label="Show Answers" type="CheckBox" defaultValue="true" optional="true" conditionTrigger="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Show a button to display the correct answers after the specified number of attempts have been made. The activity will be locked from further attempts once the correct answers have been viewed."/>
 
     <fbGroup label="Feedback" type="group" optional="true">
@@ -6391,11 +6397,13 @@
         <feedbackOrder label="Order" type="ComboBox" options="Score &gt; General &gt; Correct/Incorrect,Score &gt; Correct/Incorrect &gt; General,General &gt; Score &gt; Correct/Incorrect,General &gt; Correct/Incorrect &gt; Score,Correct/Incorrect &gt; General &gt; Score,Correct/Incorrect &gt; Score &gt; General" data="SGC,SCG,GSC,GCS,CGS,CSG" defaultValue="SGC" optional="true" condition="judge!='false'" tooltip="The order the different types of feedback are shown within the feedback block. Default order is Score &gt; General feedback &gt; Correct/Incorrect feedback"/>
     </fbGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+    <attempts label="Attempts" type="NumericStepper" min="1" max="99" step="1" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Attempts allowed before feedback and correct answers are given"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(judge=='false'||markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
-    <submitText label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" tooltip="Used when answers are marked (default)"/>
-    <submitTextNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
+    <submitText label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitTextNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <showAnswersText label="Show Answers Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers"/>
     <incomplete label="Incomplete" type="TextInput" wysiwyg="true" language="true"/>
     <tryAgainTxt label="Try Again Text" type="TextInput" wysiwyg="true" language="true"/>
@@ -7213,7 +7221,6 @@
 	<dropDownSort label="Drop Down Menu Option Sort" options="Alphabetic,Random" type="ComboBox" data="alphabetic,random" defaultValue="alphabetic" condition="interactivity=='Drop Down Menu'" width="100" optional="true"/>
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" condition="interactivity=='Drop Down Menu'||judge=='false'||markEnd=='true'" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(interactivity=='Drop Down Menu'||judge=='false'||markEnd=='true')&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -7513,12 +7520,11 @@
 	<url label="CSV File" type="Media" optional="true"/>
 
   	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 	<judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
 	<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="judge!='false'"/>
-	<submitBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="true" defaultValue="" language="true" tooltip="Used when answers are not marked" condition="judge=='false'"/>
+	<submitBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 	<resetBtnTxt label="Reset Button Label" type="TextInput" wysiwyg="true" language="true"/>
 
   <resources label="Resource files / links" type="DataGrid" gridTxt="Resources can be URLs, uploaded files or other pages within this resource.&lt;br/&gt;Either enter a URL / upload a file to the resource field or select a page from the Xerte page link drop down menu." columns="4" colWidths="20,15,15,50" editable="1,1,1,1" cellType="textInput,media,pageList,textArea" wysiwyg="false,false,false,true" controls="1" headers="Title,Resource,Xerte Page Link,Description" newRow=",,," defaultValue="|" optional="true" tooltip="A list of additional resources related to the page content" common="true"/><narrate type="group" label="Narration" optional="true" tooltip="Add an audio player to the bottom of the page" common="true">
@@ -7651,6 +7657,7 @@
       <textBottomWidth label="Full Width" type="CheckBox" optional="true" defaultValue="false" condition="panelWidth!='Full'"/>
     </textBelowGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <AIGroup type="group" label="AI" tooltip="Generate content automatically with the help of AI." optional="true" lightbox="form" subgroup="assistant" condition="(vendor_is_available('ai', 'all')) &amp;&amp; (hasrole('aiuser'))">
@@ -7808,9 +7815,10 @@
         <hs_showTooltip label="Show Tooltip" type="CheckBox" optional="true" defaultValue="true" tooltip="Show tooltip on hover. When checked, the label text is used as the hotspot tooltip"/>
     </hsAppearance>
 
-    <attempts label="Attempts" type="TextInput" defaultValue="1" condition="judge!='false'"/>
     <generalFeedback label="Feedback" type="TextArea" wysiwyg="true" placeholder="Enter feedback here"/>
 
+    <attempts label="Attempts" type="TextInput" defaultValue="1" condition="judge!='false'"/>
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -7820,7 +7828,8 @@
     <allGood label="All Correct Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="" condition="judge!='false'" language="true"/>
     <allWrong label="All Wrong Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="" condition="judge!='false'" language="true"/>
 	<allGood2 label="Incomplete Correct Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'"/>
-	<btnLabel label="Submit Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Submit"/>
+	<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+	<btnLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 
     <QFGroup type="group" lightbox="form" subgroup="assistant" label="Quick Fill" tooltip="Generate an empty template based on the options you choose, ready to be populated with your content." optional="true">
       <qfQHotSpot label="Number of Hotspots" type="TextInput" wysiwyg="true" defaultValue="3" optional="true"/>
@@ -8901,6 +8910,9 @@
       <attempts label="Number of attempts" defaultValue="2" type="NumericStepper" min="0" max="10" step="1" condition="judge!='false'&amp;&amp;attemptsAllowed!='single'&amp;&amp;(attemptsAllowed=='multiple'||treeroot.attemptsAllowed!='single')" optional="true" tooltip="The number of attempts allowed for each question before the correct answer is shown. When attempts is set to zero, an unlimited amount of attempts is allowed and the correct answer will never be shown when an incorrect answer has been submitted."/>
     </attemptGroup>
 
+    <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+    <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
+
     <reveal label="Reveal Interactive Cells" type="ComboBox" options="All at once,One at a time,One row at a time,One column at a time" data="all,one,row,col" defaultValue="all" conditionTrigger="true" optional="true"/>
     <feedback label="Feedback" type="TextArea" height="40" optional="true" tooltip="Feedback shown when after all cells have been interacted with"/>
 
@@ -8909,10 +8921,8 @@
       <dropDownDelimiter label="Drop Down Menu Option" type="textInput" defaultValue="/" optional="true" tooltip="The character separating the options that will appear within a drop down menu, e.g. England/Scotland/Wales, where the first in the list is the correct answer"/>
     </delimiters>
 
-    <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
-    <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
-
-    <submitLabel label="Submit Label" type="TextInput" wysiwyg="true" divider="true" language="true"/>
+    <checkLabel label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitLabel label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <continueLabel label="Continue Label" type="TextInput" wysiwyg="true" language="true"/>
     <submitTxt label="Feedback Single" type="TextInput" wysiwyg="true" language="true" defaultValue="" mandatory="true" condition="judge=='false'"/>
     <submitTxt2 label="Feedback Multiple" type="TextInput" wysiwyg="true" language="true" defaultValue="" mandatory="true" condition="judge=='false'"/>
@@ -9094,7 +9104,6 @@
 	<panelWidth label="Panel Width" options="Small,Medium,Large,Full" type="ComboBox" data="small,medium,large,full"/>
 
 	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(interactivity=='find2'||interactivity=='mcq')&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 	<judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -9148,8 +9157,8 @@
 	<find2Feedback label="Find (Mark at end) Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
     <findTxt2 label="You have found {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'"/>
     <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
-	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
-	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+	<findCheckTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<findCheckTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
   	<find2ShowBtn label="Show Answers" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
   	<find2ResetTxt label="Reset" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Reset" condition="interactivity=='find2'"/>
 	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
@@ -9159,8 +9168,8 @@
 	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<mcqMore label="MCQ More Information" type="TextInput" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'&amp;&amp;mcqMoreInfo!='false'"/>
 	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true" condition="(interactivity=='mcq'||interactivity=='find2')&amp;&amp;judge!='false'"/>
-	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
-	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
+	<mcqBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
 	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
 	<mcqBtnTxt3 label="MCQ Restart Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<feedbackTxt label="Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
@@ -9325,7 +9334,8 @@
 		<introTitle label="Introduction Title" type="TextInput" wysiwyg="true" divider="true" language="true"/>
 		<introClose label="Introduction Close" type="TextInput" wysiwyg="true" language="true"/>
 
-		<trackingWeight label="Tracking Score Weight" optional="true" type="textInput" width="120" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+  		<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+	  	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 		<trackVideo label="Score based on" optional="true" type="ComboBox" data="no_mcqs,only_video,no,yes" options="MCQs if some exist%2C otherwise video progress,Video progress,MCQs only,Video progress &amp; MCQs" defaultValue="no_mcqs" tooltip="Determines how this page's score is calculated. By default, MCQ responses are used if the page has one or more MCQs; otherwise watch progress is used. 'Video progress &amp; MCQs' averages the two. 'Video progress' does not score the MCQs."/>
 
 	<resources label="Resource files / links" type="DataGrid" gridTxt="Resources can be URLs, uploaded files or other pages within this resource.&lt;br/&gt;Either enter a URL / upload a file to the resource field or select a page from the Xerte page link drop down menu." columns="4" colWidths="20,15,15,50" editable="1,1,1,1" cellType="textInput,media,pageList,textArea" wysiwyg="false,false,false,true" controls="1" headers="Title,Resource,Xerte Page Link,Description" newRow=",,," defaultValue="|" optional="true" tooltip="A list of additional resources related to the page content" common="true"/><narrate type="group" label="Narration" optional="true" tooltip="Add an audio player to the bottom of the page" common="true">
@@ -9504,7 +9514,7 @@
 
 		<newNodes>
 			<ivSynchXot><![CDATA[<ivSynchXot name="Enter Title" url="" page="" hide="none" synchStart="0" clearpanel="true" pauseMedia="true"/>]]></ivSynchXot>
-			<ivSynchMCQ><![CDATA[<ivSynchMCQ name="Enter Title" text="" type="radio" answerType="single" synchStart="0" clearpanel="true" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></ivSynchMCQ>
+			<ivSynchMCQ><![CDATA[<ivSynchMCQ name="Enter Title" text="" type="radio" answerType="single" synchStart="0" clearpanel="true" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" submitBtnTxt="Submit" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></ivSynchMCQ>
 			<ivSynchTextPlus><![CDATA[<ivSynchTextPlus name="Enter Title" text="" synchStart="0" clearpanel="true" pauseMedia="true"/>]]></ivSynchTextPlus>
 		</newNodes>
 
@@ -9710,7 +9720,8 @@
 		<singleWrong label="Single Answer Wrong" type="TextInput" wysiwyg="true" language="true"/>
 		<multiRight label="Multi Answer Correct" type="TextInput" wysiwyg="true" language="true"/>
 		<multiWrong label="Multi Answer Wrong" type="TextInput" wysiwyg="true" language="true"/>
-		<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true"/>
+		<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+		<submitBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 		<continueBtnTxt label="Continue Button Label" type="TextInput" wysiwyg="true" language="true"/>
 		<topOption label="Drop Down Menu Option 1" type="TextInput" wysiwyg="true" language="true"/>
 
@@ -9919,6 +9930,7 @@
       <textBottomWidth label="Full Width" type="CheckBox" optional="true" defaultValue="false" condition="panelWidth!='Full'"/>
     </textBelowGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <quesCount label="{i} of {n} questions" type="TextInput" wysiwyg="true" divider="true" language="true"/>
@@ -11105,7 +11117,6 @@
     </textBelowGroup>
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="markFeedback!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <markFeedback label="Mark Answer" type="CheckBox" defaultValue="true" optional="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks.'"/>
 
@@ -11114,7 +11125,8 @@
 	<singleWrong label="Single Answer Wrong" type="TextInput" wysiwyg="true" language="true" condition="markFeedback!='false'"/>
     <multiRight label="Multi Answer Correct" type="TextInput" wysiwyg="true" language="true" condition="markFeedback!='false'"/>
     <multiWrong label="Multi Answer Wrong" type="TextInput" wysiwyg="true" language="true" condition="markFeedback!='false'"/>
-    <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true"/>
+    <checkBtnLabel label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="markFeedback!='false'" tooltip="Used when answers are marked (default)"/>
+    <checkBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="markFeedback=='false'" tooltip="Used when answers are not marked"/>
     <checkBtnTip label="Check Button Tip" type="textInput" language="true" deprecated="This property is no longer required"/>	
     <checkBtnWidth label="Check Button Width" type="NumericStepper" min="100" max="250" step="10" width="100" defaultValue="100" language="true" deprecated="Width is now set automatically"/>
 	
@@ -11303,6 +11315,7 @@
 		<hsSize label="Size" type="NumericStepper" min="5" max="25" step="1" defaultValue="14" optional="true"/>
 	</hsAppearance>
 
+	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
 	<zoomInTxt label="Zoom In" type="TextInput" wysiwyg="true" language="true"/>
@@ -11621,7 +11634,8 @@
 		<introTitle label="Introduction Title" type="TextInput" wysiwyg="true" divider="true" language="true"/>
 		<introClose label="Introduction Close" type="TextInput" wysiwyg="true" language="true"/>
 
-		<trackingWeight label="Tracking Score Weight" optional="true" type="textInput" width="120" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
+	  	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+	  <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 		<trackVideo label="Score based on" optional="true" type="ComboBox" data="no_mcqs,only_video,no,yes" options="MCQs if some exist%2C otherwise video progress,Video progress,MCQs only,Video progress &amp; MCQs" defaultValue="no_mcqs" tooltip="Determines how this page's score is calculated. By default, MCQ responses are used if the page has one or more MCQs; otherwise watch progress is used. 'Video progress &amp; MCQs' averages the two. 'Video progress' does not score the MCQs."/>
 
 	    <QFGroup type="group" lightbox="form" subgroup="assistant" label="Quick Fill" tooltip="Generate an empty template based on the options you choose, ready to be populated with your content." optional="true">
@@ -11778,7 +11792,7 @@
 			<!--<synchGoogleMap><![CDATA[<synchGoogleMap name="Enter Title" type="HYBRID" zoom="8" lat="" lng="" location="" synchStart="0" clearPanel="false" pauseMedia="false" fullH="true"/>]]></synchGoogleMap>-->
 			<!--<synchGoogleFeed><![CDATA[<synchGoogleFeed name="Enter Title" title=" " url="Enter URL" synchStart="0" clearPanel="false" pauseMedia="false"/>]]></synchGoogleFeed>-->
 			<synchWebpage><![CDATA[<synchWebpage name="Enter Title" src="" synchStart="0" clearPanel="false" pauseMedia="false" fullH="true"/>]]></synchWebpage>
-			<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="" type="button" answerType="single" synchStart="0" clearPanel="false" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>
+			<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="" type="button" answerType="single" synchStart="0" clearPanel="false" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" submitBtnTxt="Submit" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>
 			<synchSlides><![CDATA[<synchSlides name="Enter Title" synchStart="0" clearPanel="false" pauseMedia="false"><synchSlide name="" url="" synchStart="0" pauseMedia="false"/></synchSlides>]]></synchSlides>
 			<synchTextPlus><![CDATA[<synchTextPlus name="Enter Title" text="" synchStart="0" clearPanel="false" pauseMedia="false"/>]]></synchTextPlus>
 			<!--<synchSubtitlePlus><![CDATA[<synchSubtitlePlus name="Subtitle Holder"><synchSub name="Enter Subtitle Text Here" position="bottom" synchStart="0" pauseMedia="false"/></synchSubtitlePlus>]]></synchSubtitlePlus>-->
@@ -11839,7 +11853,7 @@
 			<!--<synchGoogleFeed><![CDATA[<synchGoogleFeed name="Enter Title" title=" " url="Enter URL" synchStart="0" clearPanel="false" pauseMedia="false"/>]]></synchGoogleFeed>-->
 			<synchWebpage><![CDATA[<synchWebpage name="Enter Title" src="" synchStart="0" clearPanel="false" pauseMedia="false" fullH="true"/>]]></synchWebpage>
 			<synchMediaPlus><![CDATA[<synchMediaPlus name="Enter Title" media="Select Media" width="800" height="600" tip="" synchStart="0" autoplay="false" clearPanel="false" pauseMedia="true" transcriptBtnTxt="Transcript"/>]]></synchMediaPlus>
-			<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="" type="radio" answerType="single" synchStart="0" clearPanel="false" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>
+			<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="" type="radio" answerType="single" synchStart="0" clearPanel="false" pauseMedia="true" disable="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" submitBtnTxt="Submit" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>
 			<synchSlides><![CDATA[<synchSlides name="Enter Title" synchStart="0" clearPanel="false" pauseMedia="false"><synchSlide name="" url="" synchStart="0" pauseMedia="false"/></synchSlides>]]></synchSlides>
 			<synchTextPlus><![CDATA[<synchTextPlus name="Enter Title" text="" synchStart="0" clearPanel="false" pauseMedia="false"/>]]></synchTextPlus>
 			<synchEmpty><![CDATA[<synchEmpty name="Clear Panel" synchStart="0"/>]]></synchEmpty>
@@ -12149,7 +12163,7 @@
 		<aspect label="Maintain Aspect Ratio" type="CheckBox" defaultValue="true" optional="true"/>
 
 		<newNodes>
-			<!--<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="Enter a Prompt" type="button" answerType="single" overlay="true" disable="true" synchStart="0" clearPanel="false" pauseMedia="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>-->
+			<!--<synchMCQ><![CDATA[<synchMCQ name="Enter Title" text="Enter a Prompt" type="button" answerType="single" overlay="true" disable="true" synchStart="0" clearPanel="false" pauseMedia="true" feedbackLabel="Feedback" singleRight="Your answer is correct!" singleWrong="Your answer is incorrect" multiRight="You have selected all the correct answers" multiWrong="You have not selected the correct combination of answers" checkBtnTxt="Check" submitBtnTxt="Submit" continueBtnTxt="Continue" topOption="Select Answer..."/>]]></synchMCQ>-->
 			<!--<synchSubtitlePlus><![CDATA[<synchSubtitlePlus name="Subtitle Holder"><synchSub name="Enter Subtitle Text Here" position="bottom" synchStart="0" pauseMedia="false"/></synchSubtitlePlus>]]></synchSubtitlePlus>-->
 			<synchCue><![CDATA[<synchCue synch="0" pauseMedia="false" disable="false"/>]]></synchCue>
 		</newNodes>
@@ -12203,7 +12217,8 @@
 		<singleWrong label="Single Answer Wrong" type="TextInput" wysiwyg="true" language="true"/>
 		<multiRight label="Multi Answer Correct" type="TextInput" wysiwyg="true" language="true"/>
 		<multiWrong label="Multi Answer Wrong" type="TextInput" wysiwyg="true" language="true"/>
-		<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true"/>
+		<checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+		<submitBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
 		<continueBtnTxt label="Continue Button Label" type="TextInput" wysiwyg="true" language="true"/>
 		<topOption label="Drop Down Menu Option 1" type="TextInput" wysiwyg="true" language="true"/>
 
@@ -12761,6 +12776,7 @@
 
     <required label="Require Answer" type="CheckBox" optional="true" defaultValue="true" tooltip="Require text to be entered in all text areas before answers can be submitted"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <copyPaste label="Copy Button" type="CheckBox" defaultValue="true" optional="true" tooltip="Include a button that allows users to easily select &amp; copy their responses"/>
@@ -13245,6 +13261,7 @@
 
 	<feedback label="Feedback" type="TextArea" height="100" optional="true" placeholder="Enter feedback here"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <answerHeaderTxt label="Instruction Header" type="TextInput" wysiwyg="true" divider="true" language="true"/>
@@ -13903,6 +13920,7 @@
     <backBtnText label="Back Button Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="Back" language="true"/>
 	<downloadBtnText label="Download Button Label" type="TextInput" wysiwyg="true" mandatory="true" defaultValue="Download" language="true"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
 	<imgGroup type="group" label="Image" optional="true">
@@ -14907,7 +14925,7 @@
 	<order label="Question Order" options="Sequence,Random" type="comboBox" data="sequence,random" defaultValue="random" width="120"/>
     <numQuestions label="Number of Questions (*=All)" type="TextInput" width="120"/>
     <instructions label="Page Text" type="TextArea" height="120" placeholder="Enter text for the page here" condition="panelWidth!='Full'||(removeTxt!='true'&amp;&amp;removeTxt!=undefined)"/>
-    <judge label="Judge Questions" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
+    <judge label="Mark Answers" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="                           Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 	<showfeedback label="Show Feedback" type="CheckBox" defaultValue="true"/>
     <feedback label="Feedback" type="textArea" height="120" placeholder="Enter feedback here" tooltip="The feedback that appears once all questions in the quiz have been answered"/>
 
@@ -14942,7 +14960,6 @@
     </videoInfo>
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 	<scorePos label="Score Position" options="Above Feedback,Below Feedback" type="ComboBox" data="Above,Below" defaultValue="Below" condition="judge!='false'" optional="true"/>
 	
@@ -14954,7 +14971,8 @@
     <multiWrong label="Multi Answer Wrong" type="TextInput" wysiwyg="true" condition="judge!='false'" language="true"/>
     <onCompletion label="Completion Text" type="TextInput" wysiwyg="true" language="true"/>
     <score label="You scored {i} out of {n} marks" type="TextInput" wysiwyg="true" condition="judge!='false'" language="true"/>
-    <submitBtnText label="Submit Button Label" type="TextInput" wysiwyg="true" language="true"/>
+    <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitBtnText label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <submitBtnTip label="Submit Button Tip" type="textInput" language="true" deprecated="This property is no longer required"/>
     <submitBtnWidth label="Submit Button Width" type="NumericStepper" min="100" max="250" step="10" width="100" defaultValue="100" language="true" deprecated="Width is now set automatically"/>
     <nextBtnText label="Next Button Label" type="TextInput" wysiwyg="true" language="true"/>
@@ -17485,12 +17503,14 @@
 
         <showFurtherClarification label="Show Feedback" defaultValue="false" type="CheckBox" optional="true" deprecated="This property is deprecated."/>
         <FurtherClarification label="Feedback" type="TextArea" height="50" defaultValue="" placeholder="Enter feedback here" optional="true"/>
-		<amountOfTries label="Attempts" type="TextInput" defaultValue="1" optional="true" condition="judge!='false'" tooltip="Attempts allowed before feedback is given"/>
 
+        <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+		<amountOfTries label="Attempts" type="TextInput" defaultValue="1" optional="true" condition="judge!='false'" tooltip="Attempts allowed before feedback is given"/>
         <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
         <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
-        <checkBtn label="Check Button Text" type="TextInput" wysiwyg="true" language="true"/>
+        <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+        <checkBtn label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge=='false'" tooltip="Used when answers are not marked"/>
         <attemptLabel label="Attempt Label" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
         <textRight label="Passed the test" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
         <textWrong label="Failed the test" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'"/>
@@ -17932,6 +17952,7 @@
 	<highlight1 label="Highlight Colour" type="ColourPicker" defaultValue="0xFFFF00" tooltip="The background colour used when highlighting text"/>
 	<highlight2 label="Select Colour" type="ColourPicker" defaultValue="0xFFCC00" condition="mode=='Highlight'" tooltip="The background colour used for selected text"/>
 
+  	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 
     <AIGroup type="group" label="AI" tooltip="Generate content automatically with the help of AI." optional="true" lightbox="form" subgroup="assistant" condition="(vendor_is_available('ai', 'all')) &amp;&amp; (hasrole('aiuser'))">
@@ -18128,7 +18149,6 @@
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <markEnd label="Require Answer" type="CheckBox" defaultValue="true" optional="true" tooltip="Require all labels to have been placed on targets before answers can be submitted"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -18165,8 +18185,8 @@
     </QFGroup>
 
     <correctMessage label="Correct Message" type="TextInput" wysiwyg="true" divider="true" language="true" deprecated="This property is no longer in use"/>
-    <submitBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)"/>
-    <submitBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
+    <submitBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <showAnswersLabel label="Show Answers Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers"/>
     <submitBtnTip label="Check Button Tip" type="textInput" language="true" deprecated="This property is no longer required"/>
     <submitBtnWidth label="Check Button Width" type="NumericStepper" min="80" max="250" step="10" width="100" defaultValue="80" language="true" deprecated="Width is now set automatically"/>
@@ -18751,7 +18771,7 @@
     <feedback label="Feedback" type="TextArea" height="100" placeholder="Enter feedback here"/>
 
     <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
-    <checkBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
+    <checkBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <checkBtnTip label="Check Button Tip" type="textInput" language="true" deprecated="This property is no longer required"/>
     <checkBtnWidth label="Check Button Width" type="NumericStepper" min="100" max="250" step="10" width="100" defaultValue="100" language="true" deprecated="Width is now set automatically"/>
 
@@ -18785,7 +18805,6 @@
 
     <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
     <markEnd label="Require Answer" type="CheckBox" defaultValue="true" optional="true" tooltip="Require all labels to have been placed on targets before answers can be submitted"/>
-
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -19107,8 +19126,9 @@
     <required label="Require Answer" type="CheckBox" optional="true" condition="judge!='false'&amp;&amp;treeroot.attemptsAllowed!='single'" defaultValue="true" tooltip="Require a full attempt to be made before answers can be submitted"/>
 	<showAnswers label="Show Answers" defaultValue="true" type="ComboBox" options="Show all answers,Show other possible answers,Show no answers" data="true,others,false" optional="true" condition="judge!='false'" tooltip="Control whether a list of answers (either all possible answers or only those not already found) is shown when activity is complete"/>
     <answerDelimiter label="Answer Delimiter" type="textInput" defaultValue="," optional="true" tooltip="The character separating the answers"/>
-    <amountOfTries label="Attempts" type="TextInput" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;treeroot.attemptsAllowed!='single'" tooltip="Attempts allowed before feedback is given"/>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+    <amountOfTries label="Attempts" type="TextInput" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;treeroot.attemptsAllowed!='single'" tooltip="Attempts allowed before feedback is given"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="judge!='false'||treeroot.scoreTasks=='all'" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score."/>
 	<judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -19119,7 +19139,8 @@
     <failed label="Incorrect Text" type="TextInput" wysiwyg="false" language="true"/>
 	<attemptLabel label="Attempt Label" type="TextInput" wysiwyg="false" language="true"/>
 	<noattemptTxt label="No attempt Text" type="TextInput" wysiwyg="false" language="true" defaultValue="" mandatory="true"/>
-    <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="false" language="true"/>
+    <checkBtnTxt label="Check Button Label" type="TextInput" wysiwyg="false" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitBtnTxt label="Submit Button Label" type="TextInput" wysiwyg="false" language="true" condition="judge=='false'" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
 	<answerFieldLabel label="Answer Field Hidden Aria-Label" type="TextInput" wysiwyg="false" language="true" mandatory="true" defaultValue="Answer" tooltip="This is a hidden label specifically for screen reader users so that each text field is labelled and spoken as Answer 1, Answer 2 etc."/>
 
     <QFGroup type="group" lightbox="form" subgroup="assistant" label="Quick Fill" tooltip="Generate an empty template based on the options you choose, ready to be populated with your content." optional="true">

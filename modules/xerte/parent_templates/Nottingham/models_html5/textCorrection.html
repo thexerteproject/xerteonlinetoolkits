@@ -129,6 +129,9 @@
                 // are submitted answers going to be judged against correct answers or is it collecting opinions only?
                 const judge = XENITH.SCORE.pageJudge();
                 $pageContents.data("judge", judge);
+                if (judge && x_currentPageXML.getAttribute("checkBtnTxt") != undefined && x_currentPageXML.getAttribute("checkBtnTxt").trim() !== "") {
+                    checkButtonTxt = x_currentPageXML.getAttribute("checkBtnTxt");
+                }
 
 				// no. of tries allowed
                 if (judge) {

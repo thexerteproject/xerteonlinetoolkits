@@ -2,7 +2,7 @@
   <pageWizard remove="true" duplicate="false">
     <newNodes>
       <dragDropLabel><![CDATA[<dragDropLabel name="Enter Page Title" text="" align="Left" markEnd="true" url="" tip="" imgWidth="Medium"
-      submitText="Check Answers" submitTextNoJudge="Submit Answers" showAnswersText="Show Answers"
+      submitText="Check" submitTextNoJudge="Submit" showAnswersText="Show Answers"
       incomplete="Complete the exercise" tryAgainTxt="Try again" score="You have scored {i} out of {n}." submittedTxt="Your answers have been submitted"
       warningTxt="You will not be able to make further attempts once the correct answers have been viewed. Do you want to continue?" correctTxt="Correct answers:"/>]]>
       </dragDropLabel>
@@ -37,8 +37,6 @@
         </labelPosOnImgGroup>
     </labelPosGroup>
 
-    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-    <attempts label="Attempts" type="NumericStepper" min="1" max="99" step="1" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Attempts allowed before feedback and correct answers are given"/>
     <answers label="Show Answers" type="CheckBox" defaultValue="true" optional="true" conditionTrigger="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Show a button to display the correct answers after the specified number of attempts have been made. The activity will be locked from further attempts once the correct answers have been viewed."/>
 
     <fbGroup label="Feedback" type="group" optional="true">
@@ -48,11 +46,13 @@
         <feedbackOrder label="Order" type="ComboBox" options="Score > General > Correct/Incorrect,Score > Correct/Incorrect > General,General > Score > Correct/Incorrect,General > Correct/Incorrect > Score,Correct/Incorrect > General > Score,Correct/Incorrect > Score > General" data="SGC,SCG,GSC,GCS,CGS,CSG" defaultValue="SGC" optional="true" condition="judge!='false'" tooltip="The order the different types of feedback are shown within the feedback block. Default order is Score > General feedback > Correct/Incorrect feedback"/>
     </fbGroup>
 
+    <attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" tooltip="Specify whether multiple attempts of this activity are allowed"/>
+    <attempts label="Attempts" type="NumericStepper" min="1" max="99" step="1" defaultValue="1" optional="true" condition="judge!='false'&amp;&amp;(markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))" tooltip="Attempts allowed before feedback and correct answers are given"/>
     <trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(judge=='false'||markEnd=='true'||(markEnd==undefined&amp;&amp;interactivity=='Match'))&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
     <judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
-    <submitText label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" tooltip="Used when answers are marked (default)"/>
-    <submitTextNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked"/>
+    <submitText label="Check Button Label" type="TextInput" wysiwyg="true" divider="true" language="true" condition="judge!='false'" tooltip="Used when answers are marked (default)"/>
+    <submitTextNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" condition="judge=='false'" tooltip="Used when answers are not marked"/>
     <showAnswersText label="Show Answers Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers"/>
     <incomplete label= "Incomplete" type="TextInput" wysiwyg="true" language="true"/>
     <tryAgainTxt label="Try Again Text" type="TextInput" wysiwyg="true" language="true" />

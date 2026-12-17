@@ -22,7 +22,6 @@
 	<panelWidth label="Panel Width" options="Small,Medium,Large,Full" type="ComboBox" data="small,medium,large,full"/>
 
 	<attemptsAllowed label="Attempts allowed" type="ComboBox" options="Single,Multiple" data="single,multiple" defaultValue="multiple" optional="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Specify whether multiple attempts of this activity are allowed"/>
-
 	<trackingWeight label="Score Weight" optional="true" type="textInput" defaultValue="1.0" condition="(interactivity=='find2'||interactivity=='mcq')&amp;&amp;(judge!='false'||treeroot.scoreTasks=='all')" tooltip="Customise the weight of the task on this page, relative to other scored pages in the project. Setting the weight to 0 will mean that the task on this page will not contribute to the project's overall score." />
 	<judge label="Mark Answer" optional="true" type="CheckBox" defaultValue="true" conditionTrigger="true" condition="interactivity=='find2'||interactivity=='mcq'" tooltip="Uncheck this option to use this activity to record a user's opinion. Answers will be recorded (e.g. for later use on the results page) but will not be marked as correct/incorrect and will not contribute to the project score unless you have changed the 'project score' options at project level to include 'all tasks'."/>
 
@@ -76,8 +75,8 @@
 	<find2Feedback label="Find (Mark at end) Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
     <findTxt2 label="You have found {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find'"/>
     <findTxt22 label="You have selected {i} of {n}" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;findShowNum!='false'"/>
-	<findCheckTxt label="Find Check" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
-	<findCheckTxtNoJudge label="Find Submit" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
+	<findCheckTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Check" tooltip="Used when answers are marked (default)" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
+	<findCheckTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='find2'&amp;&amp;judge=='false'"/>
   	<find2ShowBtn label="Show Answers" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Show Answers" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
   	<find2ResetTxt label="Reset" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="Reset" condition="interactivity=='find2'"/>
 	<mcqText label="MCQ Instructions" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
@@ -87,8 +86,8 @@
 	<mcqFeedback label="MCQ Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<mcqMore label="MCQ More Information" type="TextInput" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'&amp;&amp;mcqMoreInfo!='false'"/>
 	<mcqScore label="You scored {i}/{n}" type="TextInput" wysiwyg="true" language="true" condition="(interactivity=='mcq'||interactivity=='find2')&amp;&amp;judge!='false'"/>
-	<mcqBtnTxt label="MCQ Check Button" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
-	<mcqBtnTxtNoJudge label="MCQ Submit Button" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
+	<mcqBtnTxt label="Check Button Label" type="TextInput" wysiwyg="true" language="true" tooltip="Used when answers are marked (default)" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
+	<mcqBtnTxtNoJudge label="Submit Button Label" type="TextInput" wysiwyg="true" language="true" mandatory="true" defaultValue="" tooltip="Used when answers are not marked" condition="interactivity=='mcq'&amp;&amp;judge=='false'"/>
 	<mcqBtnTxt2 label="MCQ Next Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'&amp;&amp;judge!='false'"/>
 	<mcqBtnTxt3 label="MCQ Restart Button" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='mcq'"/>
 	<feedbackTxt label="Feedback" type="TextInput" wysiwyg="true" language="true" condition="interactivity=='find2'&amp;&amp;judge!='false'"/>
