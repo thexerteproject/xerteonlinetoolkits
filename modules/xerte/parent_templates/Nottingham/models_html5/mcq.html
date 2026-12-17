@@ -424,6 +424,8 @@
 							$thisOptionGroup = $optionGroup;
 						}
 
+						$optionHolder.find(".optionGroup.answerBtn").button();
+
 						$thisOption = $thisOptionGroup.find("input");
 						$thisOptionTxt = $thisOptionGroup.find(".optionTxt");
 
@@ -471,8 +473,6 @@
 								.data("option", $thisOption)
 								.html(thisOption.text);
 					});
-
-				$optionHolder.find(".optionGroup.answerBtn").button();
 
 				// check button is not shown if answer type is button
 				if ($("#checkBtn").length > 0) {
