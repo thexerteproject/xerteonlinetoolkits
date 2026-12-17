@@ -108,7 +108,7 @@
 							if (current == 0) {
 								$(this).button("disable");
 							}
-							
+
 							audioRecord.loadAudio();
 						});
 					
@@ -252,13 +252,13 @@
 				});
 			}
 
-
 			$("#audioHolder.fbAudio").hide();
 
 			// show all recordings already made and associated with this clip & any feedback that's appropriate
 			for (let i=0; i<currentClip.recordings.length; i++) {
 				currentClip.recordings[i].show();
 			}
+
 			this.checkForFeedback();
 
 			// update the clip x of y text at top of panel
@@ -394,6 +394,7 @@
 									for (let i=0; i<currentClip.recordings.length; i++) {
 										currentClip.recordings[i].find(".recNum").html(i+1 + ": ");
 									}
+
 									audioRecord.checkForFeedback();
 								});
 
@@ -465,8 +466,8 @@
 				$(".fbAudio").hide();
 			}
 
-			if (current + 1 >= audioInfo.length) {
-				// this will ensure page is marked as complete now activity is complete
+			if (current + 1 >= audioInfo.length && showAudioFb) {
+				// this will ensure page is marked as complete if activity is now complete
 				XTExitInteraction(x_currentPage, 0, { success: true, score: 100, judge: true }, [], [], [], x_currentPageXML.getAttribute("trackinglabel"));
 				XTSetPageScore(x_currentPage, 100, true);
 
