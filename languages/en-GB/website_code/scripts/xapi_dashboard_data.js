@@ -20,3 +20,6 @@
 var XAPI_DASHBOARD_DATA_PREPARE_RETRIEVAL = "Prepare retrieval";
 var XAPI_DASHBOARD_DATA_RETRIEVE_DATA = "Fetch data";
 var XAPI_DASHBOARD_DATA_PREPARE_GRAPHS = "Prepare data";
+var XAPI_DASHBOARD_DATA_RETRIEVE_ERROR = "Unable to load xAPI statistics. Check the learning record store settings and connection.";
+var XAPI_DASHBOARD_DATA_INVALID_RESPONSE = "The learning record store returned an invalid statements response.";
+var XAPI_DASHBOARD_DATA_INVALID_AGGREGATE_RESPONSE = "The learning record store returned an invalid aggregate response.";
