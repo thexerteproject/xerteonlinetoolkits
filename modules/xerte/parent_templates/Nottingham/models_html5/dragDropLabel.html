@@ -245,8 +245,8 @@
             // set up submit answers button
             // mark at end allows labels to be dropped on any hotspot with a submit button used to check if correct / submit answers
             if (markAtEnd === true) {
-                // button label will be different if judged (check answers) vs. not judged (submit answers)
-                let btnLabel = x_currentPageXML.getAttribute("submitText") != undefined && x_currentPageXML.getAttribute("submitText").trim() != "" ? x_currentPageXML.getAttribute("submitText") : "Check Answers";
+                // button label will be different if judged (check) vs. not judged (submit)
+                let btnLabel = x_currentPageXML.getAttribute("submitText") != undefined && x_currentPageXML.getAttribute("submitText").trim() != "" ? x_currentPageXML.getAttribute("submitText") : "Check";
                 btnLabel = !judge && x_currentPageXML.getAttribute("submitTextNoJudge") != undefined && x_currentPageXML.getAttribute("submitTextNoJudge").trim() != "" ? x_currentPageXML.getAttribute("submitTextNoJudge") : btnLabel;
 
                 $("#submitBtn")

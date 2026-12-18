@@ -31,7 +31,7 @@
 		<linkTarget label="Open in" type="ComboBox" data="same,new,lightbox" options="Same Window,New Window,Lightbox" defaultValue="lightbox" condition="linkPage=='true'" optional="true" tooltip="Determines how links to this page are opened"/>
 		<headerHide label="Hide Header" type="Checkbox" defaultValue="false" condition="linkPage=='true'" optional="true" tooltip="When checked, the header bar will be hidden when viewing this page. This may be desirable when viewing the page in a lightbox."/>
 		<footerHide label="Hide Footer" type="CheckBox" defaultValue="true" condition="linkPage=='true'" optional="true" tooltip="When checked, the footer bar containing the navigation buttons will be hidden when viewing this page. This is likely to be desirable when viewing the page in a lightbox."/>
-		<reqProgress label="Include in Project Progress" type="CheckBox" defaultValue="false" condition="linkPage=='true'&amp;&amp;(treeroot.progressBar!=undefined||treeroot.progressBarType=='true'||((treeroot.progressBarType=='header1'||treeroot.progressBarType=='header2'||treeroot.progressBarType=='header3')&amp;&amp;treeroot.progressSub=='false'))" optional="true" tooltip="By default stand-alone pages are excluded from contributing to the completed percentage on progress bars. Check this option to include this page in project progress calculations."/>
+		<reqProgress label="Completion Required" type="CheckBox" defaultValue="false" condition="linkPage=='true'" optional="true" tooltip="By default, stand-alone pages do not need to be completed in order for the project to be marked as complete and will not contribute to the project's overall score. Check this option if completion of this page is required, and if any task on the page should be included in the page score."/>
 	</linkGroup>
 
 	<imgSearchAndHelpGroup type="group" label="Image Search and Help Tool" tooltip="Find images, using royalty-free sites Pexels or Pixabay, or generate new ones. Images will be saved to the Media folder ready for you to add to your project." optional="true" lightbox="form" condition="(vendor_is_available('imagegen', 'all') &amp;&amp; hasrole('aiuser')) || (vendor_is_available('image','all'))" subgroup="assistant" scope="all">
@@ -93,7 +93,12 @@
 		<pageID label="Page ID" type="TextInput" optional="true"/>
 	</customLinkGroup>
 
-	<unmarkForCompletion label="Completion Not Required" type ="CheckBox" defaultValue="true" tooltip="When the project is being tracked (e.g. using SCORM or xAPI), remove the requirement for this page to be completed in order for the project to be marked as complete" optional="true"/>
+	<competionGroup label="Completion settings" type="group" optional="true" tooltip="Properties relating to how the completion of this page is recorded. Completion is used on the progress bar, results page and when tracked via SCORM or xAPI.">
+		<completionOn label="Complete on" type="ComboBox" options="Page view,Task attempt" data="view,attempt" defaultValue="attempt" conditionTrigger="true" condition="unmarkForCompletion!='true'" optional="true" tooltip="The criteria that need to be met before the page is marked as complete. Pages that do not contain a task where responses can be submitted will always be completed on page view."/>
+		<trackingPageTimeout label="Required viewing time (seconds)" type="NumericStepper" min="0" max="1000" step="1" defaultValue="0" condition="unmarkForCompletion!='true'" optional="true" tooltip="When completion is triggered by the page being viewed, the number of seconds the page has to be viewed before it is marked as complete. Use with caution." />
+		<unmarkForCompletion label="Completion Not Required" type ="CheckBox" defaultValue="false" conditionTrigger="true" condition="linkPage=='true'" optional="true" tooltip="Remove the requirement for this page to be completed in order for the project to be marked as complete. Pages which do not require completion will still be marked as complete on the table of contents / progress bar when viewed but will not be part of the project completion calculations. Pages containing tasks that do not require completion will automatically have a score weight of zero and therefore not contribute to the project's overall score."/>
+	</competionGroup>
+
 	<disableGlossary label="Disable Glossary" defaultValue="true" type="CheckBox" condition="treeroot.glossary!=undefined" optional="true" tooltip="Prevent glossary words from from displaying definitions on this page"/>
 	<styles label="Styles" type="script" height="200" optional="true" tooltip="Add bespoke CSS to this page"/>
 

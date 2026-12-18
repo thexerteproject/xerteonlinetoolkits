@@ -225,7 +225,6 @@ x_projectDataLoaded = function(xmlData) {
 	x_getLangData(x_params.language)
 		.done(function() {
 			var i, len;
-			var markedPages = new Array();
 			for (i = 0, len = xmlData[0].attributes.length; i < len; i++) {
 				x_params[xmlData[0].attributes[i].name] = xmlData[0].attributes[i].value;
 			}
@@ -332,8 +331,7 @@ x_projectDataLoaded = function(xmlData) {
 			}
 
 			x_pages = xmlData.children();
-			var pageToHide = [],
-				currActPage = 0;
+			var pageToHide = [];
 
 			// remove pages from chapters and put directly in x_pages
 			// keep record of chapter details in x_chapters and keep track of which page belongs in each chapter
@@ -573,21 +571,10 @@ x_projectDataLoaded = function(xmlData) {
 
 					x_pageInfo.push(page);
 
-					if (($(this)[0].getAttribute("unmarkForCompletion") === "false" || $(this)[0].getAttribute("unmarkForCompletion") == undefined) && this.nodeName !== "results") {
-						markedPages.push(currActPage);
-						currActPage++;
-					} else {
-						currActPage++;
-					}
 				} else {
 					pageToHide.push(i);
 				}
 			});
-
-			// if the project is being restored to a previous state from data in local storage, restore the viewed pages
-			if (pagesViewed !== false) {
-				x_restorePagesViewed(pagesViewed);
-			}
 
 			// removes hidden pages from x_pages array
 			var numPages = x_pages.length,
@@ -630,14 +617,20 @@ x_projectDataLoaded = function(xmlData) {
 				}
 			}
 
-			// build an array of all pages that will contribute to the score
-			XENITH.SCORE.init();
-
 			if (x_params.fixDisplay != undefined) {
 				if ($.isNumeric(x_params.fixDisplay.split(",")[0]) == true && $.isNumeric(x_params.fixDisplay.split(",")[1]) == true) {
 					x_params.displayMode = x_params.fixDisplay.split(",");
 					x_fillWindow = false; // overrides fill window for touchscreen devices
 				}
+			}
+
+			// build arrays of all pages that require completion & contribute to the score
+			XENITH.COMPLETION.init();
+			XENITH.SCORE.init();
+
+			// if the project is being restored to a previous state from data in local storage, restore the viewed pages
+			if (pagesViewed !== false) {
+				x_restorePagesViewed(pagesViewed);
 			}
 
 			// there are several URL params that can determine the 1st page viewed - check if they are valid pages before setting start page
@@ -833,7 +826,6 @@ x_projectDataLoaded = function(xmlData) {
 
 			// Setup nr of pages for tracking
 			XTSetOption('nrpages', x_pageInfo.length);
-			XTSetOption('toComplete', markedPages);
 			XTSetOption('templateId', x_TemplateId);
 			XTSetOption('templateName', x_params.name);
 
@@ -862,12 +854,6 @@ x_projectDataLoaded = function(xmlData) {
 				XTSetOption('objective_passed', passednumber);
 			}
 
-			if (x_params.trackingPageTimeout != undefined) {
-				XTSetOption('page_timeout', x_params.trackingPageTimeout);
-			}
-			if (x_params.completionOn != undefined) {
-				XTSetOption('page_completion', x_params.completionOn);
-			}
 			if (typeof x_embed == "undefined") {
 				x_embed = false;
 				x_embed_activated = false;
@@ -4030,6 +4016,7 @@ function x_multipleAttemptsAllowed() {
 		- single attempt set at project level & not overridden by page option
 		- single attempt set at page level
 	 */
+
 	return (XTTrackingSystem().indexOf('SCORM') >= 0 && XTGetMode() == 'review') ? false :
 		(!x_lockFurtherAttempts && x_currentPageXML.getAttribute("attemptsAllowed") !== "single") ||
 		x_currentPageXML.getAttribute("attemptsAllowed") === "multiple";
@@ -6755,7 +6742,7 @@ var XENITH = (function ($, parent) { var self = parent.PROGRESSBAR = {};
 				// work out total no. pages from which progress % will be determined
 				if (progressSub != false) {
 					// standalone pages are always excluded when progress markers are used
-					pageDetails = $(x_pageInfo).filter(function (i) {
+					pageDetails = $(x_pageInfo).filter(function () {
 						return this.type !== "menu" && this.standalone !== true;
 					});
 				} else {
@@ -8506,6 +8493,7 @@ var XENITH = (function ($, parent) { var self = parent.SAVESESSION = {};
 
 
 // ***** PROJECT SCORING *****
+// Calculates the overall project score used by the results page and in tracked projects
 var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	// declare global variables
 	const pageScoreData = []; // will contain info about all pages in project that have the potential to contribute to the score
@@ -8702,7 +8690,7 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 					pageJudge = judgeOverride !== undefined ? judgeOverride : resolveJudge(x_pages[i].getAttribute(judgeProperty), judgeDefault);
 				}
 
-				const pageWeight = weightOverride !== undefined ? weightOverride : resolveWeight(x_pages[i].getAttribute("trackingWeight"), weightFallback, pageJudge || videoScoring);
+				const pageWeight = weightOverride !== undefined ? weightOverride : resolveWeight(i, weightFallback, pageJudge || videoScoring);
 
 				// don't just exclude pages from here that have tasks that don't contribute to the score as this data may be used in the page models too
 				const pageData = {
@@ -8725,8 +8713,11 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	}
 
 	// function returns the tracking weight for a page
-	function resolveWeight(trackWeight, fallback, judge) {
-		if (!judge && x_params.scoreTasks !== "all") {
+	function resolveWeight(index, fallback, judge) {
+		const trackWeight = x_pages[index].getAttribute("trackingWeight")
+		if (!judge && x_params.scoreTasks !== "all" || !XENITH.COMPLETION.required(index)) {
+			// force weight to be zero for all opinion gathering tasks if they should not be included in the score
+			// & for all pages where completion is not required
 			return 0;
 		} else if (trackWeight !== null && $.isNumeric(trackWeight)) {
 			return Number(trackWeight);
@@ -8851,7 +8842,6 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	}
 
 	// make some public methods
-	self.pageScoreData = pageScoreData;
 	self.init = init;
 	self.pageWeight = pageWeight;
 	self.pageJudge = pageJudge;
@@ -8863,6 +8853,103 @@ var XENITH = (function ($, parent) { var self = parent.SCORE = {};
 	self.getMinScore = getMinScore;
 	self.getMaxScore = getMaxScore;
 	self.getScaledScore = getScaledScore;
+
+	return parent;
+
+})(jQuery, XENITH || {});
+
+
+// ***** PROJECT COMPLETION *****
+// Deals with completion - at both page & project level
+var XENITH = (function ($, parent) { var self = parent.COMPLETION = {};
+	// declare global variables
+	const pages = [];
+
+	// function creates an array of page indexes that must be completed in order for the project to be classed as 100% complete
+	// completion is required by default on all normal pages (except results pages) & off by default on all stand-alone pages
+	// these defaults can be overridden with the unmarkForCompletion optional property (on normal pages) or the reqProgress property on stand-alone pages
+	function init() {
+		for (let i=0; i<x_pages.length; i++) {
+			const thisPage = x_pages[i]
+			if (thisPage !== "menu" && thisPage.nodeName !== "results" && (
+				(thisPage.getAttribute("linkPage") !== 'true' && thisPage.getAttribute("unmarkForCompletion") !== "true") ||
+				(thisPage.getAttribute("linkPage") === 'true' && thisPage.getAttribute("reqProgress") === "true"))
+			) {
+				pages.push(i);
+			}
+		}
+
+		// if there is no restored data, populate the array of completed pages in tracking state with false
+		for (var i=0; i<pages.length; i++) {
+			if (state.completedPages[i] === undefined) {
+				state.completedPages[i] = false;
+			}
+		}
+	}
+
+	// function returns whether completion is required on a specific page
+	function required(index) {
+		return $.inArray(index, pages) > -1 ? true : false;
+	}
+
+	// function returns whether a page completes on task attempt or time viewed
+	// pages with a task will default to complete on task attempt & this can be changed via project or page level optional properties
+	function trigger(index) {
+		let completeOn = x_params.completionOn != undefined ? x_params.completionOn : "attempt";
+		if (x_pages[index].getAttribute("completionOn") != undefined) {
+			completeOn = x_pages[index].getAttribute("completionOn");
+		}
+		return completeOn;
+	}
+
+	// function returns the no. seconds viewing time required to complete page
+	// zero by default & can be changed via project or page level optional properties
+	function timeout(index) {
+		let secs = x_params.trackingPageTimeout != undefined && $.isNumeric(x_params.trackingPageTimeout) ? x_params.trackingPageTimeout : 0;
+		if (x_pages[index].getAttribute("trackingPageTimeout") != undefined && $.isNumeric(x_pages[index].getAttribute("trackingPageTimeout"))) {
+			secs = x_pages[index].getAttribute("trackingPageTimeout");
+		}
+		return Math.max(0, Number(secs));
+	}
+
+	// function returns the completion percentage/status for the whole project or for a set of pages
+	function status(type, setOfPages) {
+		let completed = 0;
+		let required = 0;
+		let complete = true;
+
+		for (let i=0; i<pages.length; i++) {
+			if (setOfPages != null && setOfPages.length > 0 && $.inArray(pages[i], setOfPages) === -1) {
+				continue;
+			}
+			required++;
+			if (state.completedPages[i] === true) {
+				completed++;
+			} else if (type !== "percent") {
+				complete = false;
+				break;
+			}
+		}
+
+		// returns the completion percentage
+		if (type === "percent") {
+			return required === 0 ? 100 : (completed / required) * 100;
+
+		// returns whether the project is complete (100%) or incomplete (<100%)
+		} else if (complete) {
+			return "completed";
+		} else {
+			return "incomplete";
+		}
+	}
+
+	// make some public methods
+	self.pages = pages;
+	self.init = init;
+	self.required = required;
+	self.trigger = trigger;
+	self.timeout = timeout;
+	self.status = status;
 
 	return parent;
 

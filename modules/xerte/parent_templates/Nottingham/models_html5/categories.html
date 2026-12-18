@@ -18,7 +18,7 @@
  * limitations under the License.
  */
 
-// ** add feedback string when unjudged, e.g. 'your answers have been submitted'
+// ** add feedback string when unjudged, e.g. 'your answers have been submitted'?
 
 	// pageChanged & sizeChanged functions are needed in every model file
 	// other functions for model should also be in here to avoid conflicts
@@ -228,10 +228,10 @@
 				$("#feedback").after('<div class="textBottomHolder">' + x_currentPageXML.getAttribute("textBottom") + '</div>');
 			}
 
-			// button will be labelled "Check Answers" or "Submit Answers" depending on whether it is being judged or not
-			let btnLabel = x_currentPageXML.getAttribute("buttonLabel") != undefined ? x_currentPageXML.getAttribute("buttonLabel") : "Check Answers";
+			// button will be labelled "Check" or "Submit" depending on whether it is being judged or not
+			let btnLabel = x_currentPageXML.getAttribute("buttonLabel") != undefined && x_currentPageXML.getAttribute("buttonLabel").trim() !== "" ? x_currentPageXML.getAttribute("buttonLabel") : "Check";
 			if (!judge) {
-				btnLabel = x_currentPageXML.getAttribute("submitButtonLabel") != undefined ? x_currentPageXML.getAttribute("submitButtonLabel") : btnLabel;
+				btnLabel = x_currentPageXML.getAttribute("submitButtonLabel") != undefined && x_currentPageXML.getAttribute("submitButtonLabel").trim() !== "" ? x_currentPageXML.getAttribute("submitButtonLabel") : btnLabel;
 			}
 
 			$("#button")

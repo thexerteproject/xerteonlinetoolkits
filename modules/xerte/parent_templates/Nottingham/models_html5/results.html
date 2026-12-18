@@ -18,6 +18,9 @@
  * limitations under the License.
  */
 
+  // ** show pages with tracking weight zero only shows potentially tracked pages
+  // ** should there be another option dealing with all pages regardless of type
+
   // pageChanged & sizeChanged functions are needed in every model file
   // other functions for model should also be in here to avoid conflicts
   var results = new function() {
@@ -152,6 +155,8 @@
         this.loadJS();
       }
 
+       const mode = x_currentPageXML.getAttribute("resultmode");
+
       XTSetPageType(x_currentPage, 'result', 0, 0);
       this.getLabels();
       x_dialogInfo.push({type: 'results_userName', built: false});
@@ -171,7 +176,7 @@
         $("#button").hide();
       }
 
-      xtresults = XTResults();
+      xtresults = XTResults(mode);
 
       // default is to display pages in page order (page 1, page 2 etc.) with standalone pages at end
       // by default the interactions array contains the pages in the order they were viewed
@@ -205,25 +210,15 @@
         }
       }
 
-      let scoreToDisplay = xtresults.averageScore;
-      let completionToDisplay = xtresults.completion;
+      let scoreToDisplay = XENITH.SCORE.getScaledScore(true, 100);
+      let completionToDisplay = XENITH.COMPLETION.status("percent");
       let durationToDisplay = xtresults.totalDuration;
       let startTimeToDisplay = xtresults.start;
 
       // adjust this score & completion % if the results page is only showing data from a limited set of pages
       if (includePages.length > 0) {
         // calculate completion % from the pages that require completion within the includePages array only
-        let completedPages = 0;
-        let toCompletePages = 0;
-        state.toCompletePages.forEach(function(page_nr, i) {
-          if ($.inArray(page_nr, includePages) > -1) {
-            toCompletePages++;
-            if (state.completedPages[i]) {
-              completedPages++;
-            }
-          }
-        });
-        completionToDisplay = completedPages !== 0 ? Math.round((completedPages / toCompletePages) * 100) : 0;
+        completionToDisplay = XENITH.COMPLETION.status("percent", includePages);
 
         // calculate score from the weighting of pages within includePages array only
         scoreToDisplay = XENITH.SCORE.hasScore(includePages) ? XENITH.SCORE.getRawScore(includePages) : 0;
@@ -327,7 +322,7 @@
       if (x_currentPageXML.getAttribute('generalCompletion') == 'false') {
         $('#completionTxt').parent('tr').remove();
       } else {
-        $("#completion").html(completionToDisplay + "%");
+        $("#completion").html(Math.round(completionToDisplay) + "%");
       }
       if (x_currentPageXML.getAttribute('generalStartTime') == 'false') {
         $('#startTimeTxt').parent('tr').remove();
@@ -385,7 +380,7 @@
 
         // are specific results available? If so, the details column might be included
         let interactiveToken, interactiveTokenTxt;
-        if (xtresults.mode == 'full-results') {
+        if (mode == 'full-results') {
           if (x.type != 'page' && x.subinteractions.length > 0 && !hideTaskDetails) {
             interactiveToken = '<a href="#details' + index + '"><i class="fas fa-circle blue" title="' + detailsTooltip + '"><span class="ui-helper-hidden-accessible">' + detailsTooltip + '</span></i></a>';
             interactiveTokenTxt = "details";
@@ -399,7 +394,7 @@
 
         // are global results available? If so, the completed column might be included
         let completedToken, completedTokenTxt;
-        if (xtresults.mode == 'normal-results' || xtresults.mode == 'full-results') {
+        if (mode == 'normal-results' || mode == 'full-results') {
           if (x.completed == "true") {
             completedToken = '<i class="fas fa-check-circle" title="' + completeTooltip + '"><span class="ui-helper-hidden-accessible">' + completeTooltip + '</span></i>';
             completedTokenTxt = "completed";
@@ -426,11 +421,11 @@
         }
 
         // global results table
-        if (xtresults.mode == 'normal-results' || xtresults.mode == 'full-results') {
+        if (mode == 'normal-results' || mode == 'full-results') {
           const rowData = [x.title, scoretxt, x.duration, weightingtxt, completedToken, interactiveToken];
 
           // when in normal results mode, the details column isn't shown
-          if (xtresults.mode == 'normal-results') {
+          if (mode == 'normal-results') {
             globalColumns.slice(0, -1);
             rowData.slice(0, -1);
           }
@@ -444,14 +439,14 @@
                 globalColumns[i].active = false;
               } else {
                 // Only show Details column in full-report mode
-                if (globalColumns[i].col != 'Details' || xtresults.mode == 'full-results') {
+                if (globalColumns[i].col != 'Details' || mode == 'full-results') {
                   tableSetUp += '<th' + (globalColumns[i].col == 'Name' ? ' class="nameCol"' : '') + '>' + globalColumns[i].data + '</th>';
                   globalPDFcolumns.push(globalColumns[i].col == 'Name' ? x_GetTrackingTextFromHTML(globalColumns[i].data, "") : globalColumns[i].data);
                   if (globalColumns[i].col == 'Name') {
                     globalPDFname = globalPDFcolumns.length - 1;
                   } else if (globalColumns[i].col == 'Completed') {
                     globalPDFcomplete = globalPDFcolumns.length - 1;
-                  } else if (globalColumns[i].col == 'Details' && xtresults.mode == 'full-results') {
+                  } else if (globalColumns[i].col == 'Details' && mode == 'full-results') {
                     globalPDFdetails = globalPDFcolumns.length - 1;
                   } else if (globalColumns[i].col == 'Weighting') {
                     globalPDFweighting = globalPDFcolumns.length - 1;
@@ -474,7 +469,7 @@
           for (let i=0; i<globalColumns.length; i++) {
             if (globalColumns[i].active == true) {
               // Only show Details column in full-report mode
-              if (globalColumns[i].col != 'Details' || xtresults.mode == 'full-results') {
+              if (globalColumns[i].col != 'Details' || mode == 'full-results') {
                 if (i==0) {
                   thisRow += '<td>';
                 } else {
@@ -492,7 +487,7 @@
                   rowInfo = x_GetTrackingTextFromHTML(rowData[i], "");
                 } else if (globalColumns[i].col == 'Completed') {
                   rowInfo = completedTokenTxt;
-                } else if (globalColumns[i].col == 'Details' && xtresults.mode == 'full-results') {
+                } else if (globalColumns[i].col == 'Details' && mode == 'full-results') {
                   rowInfo = interactiveTokenTxt;
                 } else if (globalColumns[i].col == 'Weighting' && weightTokenTxt != undefined) {
                   rowInfo = weightTokenTxt;
@@ -514,7 +509,7 @@
         }
 
         // specific results tables
-        if (xtresults.mode == 'full-results') {
+        if (mode == 'full-results') {
           if (x.subinteractions.length > 0 && x.type != 'page' && !hideTaskDetails) {
             let detailstable = $("<table class='details header shaded' id='details" + index + "'>");
             let specificHeaderRow = true;
@@ -684,7 +679,9 @@
     };
 
     this.pdfDownload = function(skip) {
-      // show user name dialog when required
+      const mode = x_currentPageXML.getAttribute("resultmode");
+
+      // show username dialog when required
       if (skip !== true && x_currentPageXML.getAttribute("givename") == 'true') {
         var userNameDialogTitle = x_currentPageXML.getAttribute("userNameDialogTitle") != undefined && x_currentPageXML.getAttribute("userNameDialogTitle") != "" ? x_currentPageXML.getAttribute("userNameDialogTitle") : "Enter name for PDF";
         var userNamePrompt = x_currentPageXML.getAttribute("userNamePrompt") != undefined && x_currentPageXML.getAttribute("userNamePrompt") != "" ? x_currentPageXML.getAttribute("userNamePrompt") : "Name: ";
@@ -762,7 +759,7 @@
         cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
       }
 
-      if (xtresults.mode == 'normal-results' || xtresults.mode == 'full-results') {
+      if (mode == 'normal-results' || mode == 'full-results') {
         if (globalPDFcolumns.length > 0 && globalPDFrows.length > 0) {
           pdf.text(interactivityResultsTxt, pdfPageMargins.left, cursor);
           cursor += pdfPostTextSpacing;
@@ -830,7 +827,7 @@
         cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
       }
 
-      if (xtresults.mode == 'full-results') {
+      if (mode == 'full-results') {
         if (specificPDFcolumns.length > 0 && specificPDFrows.length > 0) {
           cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
           pdf.text(specificResultsTxt, pdfPageMargins.left, cursor);
@@ -891,7 +888,7 @@
           }
         }
       }
-      var name = $('<div>').html(x_params.name + "_" + XTResults().start + ".pdf").text();
+      var name = $('<div>').html(x_params.name + "_" + XTResults(mode).start + ".pdf").text();
 
       // Workaround for Firefox/98.0 default opening issue
       let firefox = navigator.userAgent.indexOf("Firefox");

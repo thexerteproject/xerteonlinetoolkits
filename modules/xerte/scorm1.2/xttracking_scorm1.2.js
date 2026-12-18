@@ -134,13 +134,10 @@ function ScormTrackingState()
     this.skipinteractions = false;
     this.scoremode = "last";
     this.nrpages = 0;
-    this.toCompletePages = new Array();
     this.completedPages = new Array();
     this.start = new Date();
     this.firstEntered = new Date();
     this.lo_passed = -1.0;
-    this.page_timeout = 0;
-    this.page_completion = "attempt";
     this.finished = false;
     this.interactions = new Array();
 
@@ -177,17 +174,19 @@ function ScormTrackingState()
     function pageCompleted(sit)
     {
         var sits = this.findAllInteractions(sit.page_nr);
-        if (sits.length != sit.nrinteractions)
-        {
+        if (sits.length != sit.nrinteractions) {
+            // page not viewed yet
             return false;
         }
-        if (sit.ia_type=="page") {
-            if (sit.duration < this.page_timeout) {
+        if (sit.ia_type == "page" || XENITH.COMPLETION.trigger(sit.page_nr) === "view") {
+            // completion is based on whether the page has been viewed for x no. of seconds
+            if (sit.duration < XENITH.COMPLETION.timeout(sit.page_nr) * 1000) {
                 // time for page completion hasn't been reached
                 return false;
             }
-        } else if (this.page_completion !== "view") {
-            for (let i = 0; i < sits.length; i++) {
+        } else {
+            // completion is based on whether the page's task has been attempted
+            for (let i=0; i<sits.length; i++) {
                 const interaction = this.interactions[sits[i]];
                 if (interaction.result === undefined || interaction.result === "unknown") {
                     // interaction has not been attempted
@@ -597,24 +596,14 @@ function ScormTrackingState()
                 }
             }
 
-            if (ia_nr < 0) {
-                var temp = false;
-                var i = 0;
-                for (i = 0; i < state.toCompletePages.length; i++) {
-                    var currentPageNr = state.toCompletePages[i];
-                    if (currentPageNr == page_nr) {
-                        temp = true;
-                        break;
-                    }
-                }
-                if (temp) {
-                    if (!state.completedPages[i]) {
-                        var sit = state.findInteraction(page_nr, -1);
-                        if (sit != null) {
-                            // Skip results page ompletely
-                            if (sit.ia_type != "result") {
-                                state.completedPages[i] = state.pageCompleted(sit);
-                            }
+            if (ia_nr < 0 && XENITH.COMPLETION.required(page_nr)) {
+                var index = $.inArray(page_nr, XENITH.COMPLETION.pages);
+                if (state.completedPages[index] !== true) {
+                    var sit = state.findInteraction(page_nr, -1);
+                    if (sit != null) {
+                        // Skip results page completely
+                        if (sit.ia_type != "result") {
+                            state.completedPages[index] = state.pageCompleted(sit);
                         }
                     }
                 }
@@ -624,22 +613,9 @@ function ScormTrackingState()
         }
     }
 
-    function getCompletionStatus()
-    {
-        if (state.completedPages.length == 0) {
-            return "incomplete";
-        }
-        for (var i=0; i<state.completedPages.length; i++) {
-            if (state.completedPages[i] != true) {
-                return "incomplete";
-            }
-        }
-        return "completed";
-    }
-
     function getSuccessStatus()
     {
-        if (getCompletionStatus() != "completed") {
+        if (XENITH.COMPLETION.status() !== "completed") {
             return "incomplete";
         }
         if (!XENITH.SCORE.hasScore()) {
@@ -1342,14 +1318,6 @@ function XTSetOption(option, value)
         case "nrpages":
             state.nrpages = value;
             break;
-        case "toComplete":
-            state.toCompletePages = value;
-            //completedPages = new Array(length(toCompletePages));
-            for(var i = 0; i< state.toCompletePages.length;i++)
-            {
-                state.completedPages[i] = false;
-            }
-            break;
         case "tracking-mode":
             switch(value)
             {
@@ -1379,13 +1347,6 @@ function XTSetOption(option, value)
             if (Number(value) <= 1) {
                 state.lo_passed = Number(value) * 100;
             }
-            break;
-        case "page_timeout":
-            // Page timeout in seconds
-            state.page_timeout = Number(value) * 1000;
-            break;
-        case "page_completion":
-            state.page_completion = value;
             break;
     }
 }
@@ -1488,14 +1449,10 @@ function XTSetPageScore(page_nr, score, complete)
                 sit.scoreTracked = true;
             }
 
-            if (sit.ia_type != "result") {
-                for (var i=0; i<state.toCompletePages.length; i++) {
-                    if (state.toCompletePages[i] == page_nr) {
-                        if (!state.completedPages[i]) {
-                            state.completedPages[i] = state.pageCompleted(sit);
-                        }
-                        break;
-                    }
+            if (sit.ia_type != "result" && XENITH.COMPLETION.required(page_nr)) {
+                var index = $.inArray(page_nr, XENITH.COMPLETION.pages);
+                if (state.completedPages[index] !== true) {
+                    state.completedPages[index] = state.pageCompleted(sit);
                 }
             }
 
@@ -1548,21 +1505,14 @@ function XTTerminate()
     }
 }
 
-function XTResults() {
-    const nrcompleted = state.completedPages.filter(Boolean).length;
-    const completion = nrcompleted > 0 ? Math.round((nrcompleted / state.toCompletePages.length) * 100) : 0;
-
+function XTResults(mode) {
     var results = {};
-    results.mode = x_currentPageXML.getAttribute("resultmode");
 
-    var score = 0,
-        nrofquestions = 0,
-        totalWeight = 0,
+    var nrofquestions = 0,
         totalDuration = 0;
     results.interactions = Array();
 
     for (i = 0; i < state.interactions.length; i++) {
-        score += state.interactions[i].score * state.interactions[i].weighting;
         if (state.interactions[i].ia_nr < 0 || state.interactions[i].nrinteractions > 0) {
 
             var interaction = {};
@@ -1575,20 +1525,9 @@ function XTResults() {
             interaction.weighting = state.interactions[i].weighting;
             interaction.subinteractions = Array();
 
-            var j = 0;
-            for (j; j < state.toCompletePages.length; j++) {
-                var currentPageNr = state.toCompletePages[j];
-                if (currentPageNr == state.interactions[i].page_nr) {
-                    if (state.completedPages[j]) {
-                        interaction.completed = "true";
-                    }
-                    else if (!state.completedPages[j]) {
-                        interaction.completed = "false";
-                    }
-                    else {
-                        interaction.completed = "unknown";
-                    }
-                }
+            if (XENITH.COMPLETION.required(state.interactions[i].page_nr)) {
+                var index = $.inArray(state.interactions[i].page_nr, XENITH.COMPLETION.pages);
+                interaction.completed = state.completedPages[index] === true ? "true" : "false";
             }
 
             results.interactions[nrofquestions] = interaction;
@@ -1596,10 +1535,9 @@ function XTResults() {
                 totalDuration += state.interactions[i].duration;
             }
             nrofquestions++;
-            totalWeight += state.interactions[i].weighting;
 
         }
-        else if (results.mode == "full-results") {
+        else if (mode == "full-results") {
             // details of interaction are only needed if an attempt has been made
             // if project is resumed, the learnerAnswers & correctOptions will not be available to minimise suspend_str so we can't display them
             if (state.interactions[i].result === undefined || state.interactions[i].result === "unknown" || (state.interactions[i].learnerAnswers.length === 0 && state.interactions[i].correctOptions.length === 0)) {
@@ -1704,10 +1642,6 @@ function XTResults() {
             }
         }
     }
-    results.completion = completion;
-    results.score = score;
-    results.nrofquestions = nrofquestions;
-    results.averageScore = XENITH.SCORE.getScaledScore(true, 100);
     results.totalDuration = Math.round(totalDuration / 1000);
     results.start = state.firstEntered.toLocaleString();
 
