@@ -13,6 +13,7 @@ import { Plugin, DomEmitterMixin } from 'ckeditor5';
 import '../xerte-iframe-editing.css';
 
 const stockBlockquoteSelector = /^\.ck-content(?:\[dir="?rtl"?\])? blockquote$/;
+const stockEditableEdgeSelector = /^\.ck\.ck-editor__editable_inline > :(?:first|last)-child$/;
 
 export class XerteIframeEditing extends Plugin {
 	static get pluginName() { return 'XerteIframeEditing'; }
@@ -100,7 +101,12 @@ export class XerteIframeEditing extends Plugin {
 			// CKEditor's quote rules outrank the player's element and .bqN rules.
 			// Drop them from the themed copy so the project supplies the whole quote style.
 			for ( let index = copy.sheet.cssRules.length - 1; index >= 0; index-- ) {
-				if ( stockBlockquoteSelector.test( copy.sheet.cssRules[ index ].selectorText ) ) copy.sheet.deleteRule( index );
+				const rule = copy.sheet.cssRules[ index ];
+				if ( stockBlockquoteSelector.test( rule.selectorText ) ) copy.sheet.deleteRule( index );
+				// CKEditor's first/last-child spacing outranks the player's panel
+				// margins. Let the original common/theme CSS style those containers,
+				// keeping the selector's specificity unchanged for other content.
+				else if ( stockEditableEdgeSelector.test( rule.selectorText ) ) rule.selectorText += ':not(:where(.panel.editorStyle))';
 			}
 		}
 		this.themeAnchor = doc.createElement( 'style' );

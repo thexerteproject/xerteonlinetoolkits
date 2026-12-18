@@ -8,10 +8,10 @@ export const legacyStyles = [
 	{ name: 'Italic Title', element: 'h2', classes: [], heading: 'heading1', styles: { 'font-style': 'italic' } },
 	{ name: 'Subtitle', element: 'h3', classes: [], heading: 'heading2', styles: { color: '#aaa', 'font-style': 'italic' } },
 	{
-		name: 'Special Container', element: 'div', classes: [], wrap: 'htmlDiv',
-		styles: { padding: '5px 10px', 'background-color': '#eee', color: '#000', border: '1px solid #ccc' }
+		name: 'Special Container', element: 'div', classes: [], block: 'htmlDivParagraph',
+		styles: { padding: '5px 10px', background: '#eee', color: '#000', border: '1px solid #ccc' }
 	},
-	{ name: 'Block Panel', element: 'div', classes: [ 'panel', 'editorStyle' ], wrap: 'htmlDiv', existingOnly: true },
+	{ name: 'Block Panel', element: 'div', classes: [ 'panel', 'editorStyle' ], wrap: 'htmlDiv' },
 	...variants.map( number => ( {
 		name: 'Blockquote ' + number, element: 'blockquote', classes: [ 'bq' + number ], wrap: 'blockQuote', family: 'quotes'
 	} ) ),
@@ -50,9 +50,11 @@ export const legacyStyles = [
 	} ) )
 ];
 
-const usesCustomCommand = style => style.wrap || style.heading || style.textStyle || style.models || style.list;
-const sameValue = ( left, right ) => String( left ).toLowerCase() === String( right ).toLowerCase();
+const usesCustomCommand = style => style.block || style.wrap || style.heading || style.textStyle || style.models || style.list;
+const normalizedValue = value => String( value ).toLowerCase().replace( /#([\da-f])([\da-f])([\da-f])(?![\da-f])/g, '#$1$1$2$2$3$3' );
+const sameValue = ( left, right ) => normalizedValue( left ) === normalizedValue( right );
 const tableStyles = { 'border-style': 'tableBorderStyle', 'background-color': 'tableBackgroundColor' };
+const styleKeys = name => name === 'background' || name === 'background-color' ? [ name, name === 'background' ? 'background-color' : 'background' ] : [ name ];
 const families = new Map();
 for ( const style of legacyStyles ) {
 	if ( !style.family ) continue;
@@ -63,7 +65,8 @@ for ( const style of legacyStyles ) {
 function matchesStyle( value, style ) {
 	return value != null && style.classes.every( name => value.classes?.includes( name ) ) &&
 		Object.entries( style.attributes || {} ).every( ( [ name, expected ] ) => sameValue( value.attributes?.[ name ], expected ) ) &&
-		Object.entries( style.styles || {} ).every( ( [ name, expected ] ) => sameValue( value.styles?.[ name ], expected ) );
+		Object.entries( style.styles || {} ).every( ( [ name, expected ] ) =>
+			sameValue( styleKeys( name ).map( key => value.styles?.[ key ] ).find( value => value !== undefined ), expected ) );
 }
 
 function updateHtmlStyle( html, style, target, apply, element = style.element ) {
@@ -80,7 +83,8 @@ function updateHtmlStyle( html, style, target, apply, element = style.element ) 
 	}
 	if ( style.styles ) {
 		if ( apply ) html.setModelHtmlStyles( element, style.styles, target );
-		else html.removeModelHtmlStyles( element, matchingKeys( current?.styles, style.styles ), target );
+		else html.removeModelHtmlStyles( element, Object.entries( style.styles ).flatMap( ( [ name, expected ] ) =>
+			styleKeys( name ).filter( key => sameValue( current?.styles?.[ key ], expected ) ) ), target );
 	}
 }
 
@@ -129,6 +133,40 @@ function wrapBlocks( writer, html, style, targets, apply ) {
 		writer.wrap( writer.createRange( writer.createPositionBefore( group[ 0 ] ), writer.createPositionAfter( group.at( -1 ) ) ), wrapper );
 		updateHtmlStyle( html, style, wrapper, true );
 		if ( style.wrap === 'htmlDiv' && style.classes.length ) html.addModelHtmlClass( 'div', 'style-wrap', wrapper );
+	}
+}
+
+function renameHtmlBlock( editor, writer, html, block, name, element ) {
+	const definition = editor.plugins.get( 'DataSchema' ).getDefinitionsForModel( block.name )
+		.find( definition => definition.isBlock && typeof definition.view === 'string' );
+	const previousElement = block.name === 'htmlDivParagraph' ? 'div' :
+		definition?.view || editor.editing.mapper.toViewElement( block )?.name;
+	const previousKey = previousElement && html.getGhsAttributeNameForElement( previousElement );
+	const key = html.getGhsAttributeNameForElement( element );
+	const attributes = previousKey && block.getAttribute( previousKey );
+	// IDs, custom classes and CSS belong to the renamed block. Other attributes
+	// (including a list item's attributes) remain on their existing model keys.
+	if ( attributes && previousKey !== key ) writer.removeAttribute( previousKey, block );
+	writer.rename( block, name );
+	if ( attributes && previousKey !== key ) writer.setAttribute( key, attributes, block );
+}
+
+function styleBlocks( editor, writer, html, style, targets, apply ) {
+	for ( const block of targets ) {
+		const active = matchesStyle( block.getAttribute( 'htmlDivAttributes' ), style );
+		if ( apply && active ) continue;
+		// Preserve containers authored by the earlier CKEditor 5 integration.
+		// Their child blocks must not disappear or be flattened on load/reapply.
+		if ( block.name === 'htmlDiv' ) {
+			if ( apply || active ) updateHtmlStyle( html, style, block, apply );
+			if ( !apply && active && !Array.from( block.getAttributeKeys() ).length ) writer.unwrap( block );
+		} else if ( apply ) {
+			renameHtmlBlock( editor, writer, html, block, style.block, style.element );
+			updateHtmlStyle( html, style, block, true );
+		} else if ( active ) {
+			updateHtmlStyle( html, style, block, false );
+			renameHtmlBlock( editor, writer, html, block, 'paragraph', 'p' );
+		}
 	}
 }
 
@@ -182,7 +220,12 @@ function getStyleState( editor, html, style, blocks ) {
 	}
 
 	let targets;
-	if ( style.wrap ) {
+	if ( style.block ) {
+		targets = blocks.map( block => block.getAncestors( { parentFirst: true } ).find( ancestor =>
+			ancestor.name === 'htmlDiv' && matchesStyle( ancestor.getAttribute( 'htmlDivAttributes' ), style )
+		) || ( !model.schema.isObject( block ) && model.schema.checkChild( block, '$text' ) &&
+			model.schema.checkChild( block.parent, style.block ) ? block : null ) );
+	} else if ( style.wrap ) {
 		targets = blocks.map( block => findWrapper( block, style ) || ( canWrap( model.schema, block, style.wrap ) ? block : null ) );
 	} else {
 		const selected = selection.getSelectedElement();
@@ -273,10 +316,41 @@ export class XerteLegacyStyles extends Plugin {
 			};
 		}
 		const html = editor.plugins.get( 'GeneralHtmlSupport' );
+		// A panel is a single styled container, even when its text includes bold,
+		// links or other inline formatting. The default GHS span priority splits
+		// it around those elements, duplicating panel borders/padding and IDs.
+		editor.conversion.for( 'downcast' ).attributeToElement( {
+			model: html.getGhsAttributeNameForElement( 'span' ),
+			view: ( value, { writer } ) => {
+				if ( ![ 'panel', 'editorStyle', 'inline' ].every( name => value?.classes?.includes( name ) ) ) return null;
+				const panel = writer.createAttributeElement( 'span', value.attributes, { priority: 4 } );
+				writer.addClass( value.classes, panel );
+				if ( value.styles ) writer.setStyle( value.styles, panel );
+				return panel;
+			},
+			converterPriority: 'high'
+		} );
 		const command = editor.commands.get( 'style' );
 		const custom = new Map( ( editor.config.get( 'style.definitions' ) || [] )
 			.filter( usesCustomCommand ).map( style => [ style.name, style ] ) );
 		if ( !command || !custom.size ) return;
+		const special = Array.from( custom.values() ).find( style => style.block );
+		const removeFormat = editor.commands.get( 'removeFormat' );
+		if ( special && removeFormat ) {
+			// CKEditor 4 clears inline formatting but leaves these block styles.
+			// GHS's additive RemoveFormat handlers cannot exclude an attribute.
+			// Filter the v49 iterator before it creates operations, preserving
+			// both the block attributes and the undo history for a no-op clear.
+			const attributes = removeFormat._getFormattingAttributes.bind( removeFormat );
+			removeFormat._getFormattingAttributes = function*( item ) {
+				const preserve = item.is( 'element' ) &&
+					( item.name === special.block || item.name === 'div' ) &&
+					matchesStyle( item.getAttribute( 'htmlDivAttributes' ), special );
+				for ( const name of attributes( item ) ) {
+					if ( !preserve || name !== 'htmlDivAttributes' ) yield name;
+				}
+			};
+		}
 
 		// The ordinary DIV heading option would split a styled container into text blocks.
 		// Consume just the element name so GHS still preserves all of its attributes.
@@ -284,9 +358,7 @@ export class XerteLegacyStyles extends Plugin {
 			view: 'div',
 			model: ( element, { writer } ) => {
 				const classes = Array.from( element.getClassNames() );
-				const background = element.getStyle( 'background-color' ) || element.getStyle( 'background' );
-				const special = sameValue( background, '#eee' ) && sameValue( element.getStyle( 'color' ), '#000' );
-				if ( special || classes.some( name => name === 'style-wrap' || /^speech-bubble[1-6]$/.test( name ) ) ||
+				if ( classes.some( name => name === 'style-wrap' || /^speech-bubble[1-6]$/.test( name ) ) ||
 					( classes.includes( 'panel' ) && classes.includes( 'editorStyle' ) ) ) {
 					return writer.createElement( 'htmlDiv' );
 				}
@@ -328,7 +400,9 @@ export class XerteLegacyStyles extends Plugin {
 			if ( !state.enabled ) return;
 			const apply = forceValue ?? !state.active;
 			model.change( writer => {
-				if ( style.wrap ) {
+				if ( style.block ) {
+					styleBlocks( editor, writer, html, style, state.targets, apply );
+				} else if ( style.wrap ) {
 					wrapBlocks( writer, html, style, state.targets, apply );
 				} else if ( style.list ) {
 					editor.execute( 'listStyle', { type: apply ? style.list : null } );
@@ -339,7 +413,10 @@ export class XerteLegacyStyles extends Plugin {
 					}
 				} else if ( style.textStyle ) {
 					if ( style.nativeCommand ) editor.execute( style.nativeCommand, { forceValue: apply } );
-					else if ( style.attributes ) updateHtmlStyle( html, style, selection, apply );
+					// Inline and block panels share classes but belong to separate
+					// elements. Remove the inline classes even inside an active block
+					// panel; the stock command retains classes shared by active styles.
+					else if ( style.name === 'Inline Panel' || style.attributes ) updateHtmlStyle( html, style, selection, apply );
 					else applyTextTag( model, writer, html.getGhsAttributeNameForElement( style.element ), apply );
 				} else {
 					for ( const target of state.targets ) updateObject( writer, html, style, target, apply );
