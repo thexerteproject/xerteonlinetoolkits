@@ -31,6 +31,42 @@
 	const legacy = '<div id="old-panel" class="panel editorStyle custom" data-example="keep" style="padding:12px">' +
 		'<p>First <strong>bold</strong></p><p>Second <span id="old-inline" class="panel editorStyle inline custom-inline" data-example="inline">inside <em>italic</em></span> after</p></div>';
 	try {
+		// Check saved output with the player stylesheet, outside the editor's
+		// link-editing UI. Hit-test linked text and observe its click handler.
+		const playback = document.createElement( 'iframe' );
+		playback.title = 'Numbered panel link checks'; playback.width = 600; playback.height = 200;
+		document.body.append( playback );
+		const loaded = new Promise( resolve => playback.onload = resolve );
+		const css = new URL( '../../../modules/xerte/parent_templates/Nottingham/common/css/editorstyles.css', location.href );
+		playback.srcdoc = '<!doctype html><link rel="stylesheet" href="' + css.href + '"><main></main>';
+		await loaded;
+		const checkNumbered = ( saved, className, expectedText, expectedLinkText, context ) => {
+			const sample = playback.contentDocument.querySelector( 'main' ); sample.innerHTML = saved;
+			const boxes = sample.querySelectorAll( 'span.' + className );
+			assert( boxes.length === 1 && boxes[ 0 ].textContent === expectedText, context + ': panel split or text changed: ' + saved );
+			const anchor = boxes[ 0 ].querySelector( 'a' );
+			assert( anchor?.textContent === expectedLinkText && anchor.getAttribute( 'href' ) === 'https://example.com', context + ': linked text/destination lost: ' + saved );
+			const text = playback.contentDocument.createRange(); text.selectNodeContents( anchor );
+			const rect = Array.from( text.getClientRects() ).find( rect => rect.width > 0 && rect.height > 0 );
+			assert( rect, context + ': link text is not visible' );
+			const hit = playback.contentDocument.elementFromPoint( rect.left + rect.width / 2, rect.top + rect.height / 2 );
+			assert( hit?.closest( 'a' ) === anchor, context + ': link text cannot receive a click' );
+			let clicked = false;
+			anchor.addEventListener( 'click', event => { event.preventDefault(); clicked = true; }, { once: true } );
+			hit.click(); assert( clicked, context + ': text click did not reach the link' );
+			return boxes[ 0 ];
+		};
+		const sourceCycle = ( editor, mode ) => {
+			if ( !mode.inlineEditor ) {
+				const source = editor.plugins.get( 'SourceEditing' );
+				source.isSourceEditingMode = true; source.isSourceEditingMode = false;
+			} else {
+				const button = editor.ui.componentFactory.create( 'xerteSourceDialog' ); button.fire( 'execute' );
+				Array.from( document.querySelector( '[role="dialog"]' ).querySelectorAll( 'button' ) )
+					.find( button => button.textContent.trim() === 'Save' ).click();
+				button.destroy();
+			}
+		};
 		for ( const mode of modes ) {
 			const entry = await mountEditor( mode );
 			const { editor } = entry;
@@ -89,6 +125,52 @@
 				}
 				record( mode.name + ': newly authored inline panel stays together around bold, italic and links through Source/reload cycles' );
 
+				for ( const family of [ 'Panel', 'Highlight' ] ) {
+					for ( let number = 1; number <= 6; number++ ) {
+						const name = family + ' ' + number, className = family.toLowerCase() + number;
+						const content = 'Before bold italic link under code after';
+						// Link first, then panel: one wrapper around ordinary formatting.
+						editor.setData( '<p>Before <strong>bold</strong> <em>italic</em> <a href="https://example.com">link</a> <u>under</u> <code>code</code> after</p>' );
+						editor.model.change( writer => writer.setSelection( root.getChild( 0 ), 'in' ) );
+						menuRow( editor, name ).click();
+						const applied = editor.getData();
+						for ( let cycle = 0; cycle < 3; cycle++ ) {
+							const box = checkNumbered( editor.getData(), className, content, 'link', mode.name + ' ' + name );
+							assert( box.querySelector( 'strong, b' )?.textContent === 'bold' && box.querySelector( 'em, i' )?.textContent === 'italic' &&
+								box.querySelector( 'u' )?.textContent === 'under' && box.querySelector( 'code' )?.textContent === 'code', name + ': formatting lost' );
+							sourceCycle( editor, mode ); editor.setData( editor.getData() );
+							await new Promise( resolve => requestAnimationFrame( resolve ) );
+						}
+						// Panel first, then link: the whole linked sentence remains one box.
+						editor.setData( '<p>Before <strong>bold</strong> <em>italic</em> after</p>' );
+						editor.model.change( writer => writer.setSelection( root.getChild( 0 ), 'in' ) );
+						toggle( editor, name ); editor.execute( 'link', 'https://example.com' );
+						checkNumbered( editor.getData(), className, 'Before bold italic after', 'Before bold italic after', name + ': link applied after panel' );
+						// Both old nesting orders must retain linked text and its URL.
+						for ( const outerLink of [ false, true ] ) {
+							const start = '<span id="legacy-numbered" class="' + className + ' custom" data-example="keep" style="padding:12px">';
+							const link = '<a href="https://example.com" target="_blank">';
+							editor.setData( '<p>' + ( outerLink ? link + start + 'Open</span></a>' : start + link + 'Open</a></span>' ) + '</p>' );
+							for ( let cycle = 0; cycle < 3; cycle++ ) {
+								const box = checkNumbered( editor.getData(), className, 'Open', 'Open', name + ': legacy links' );
+								assert( box.id === 'legacy-numbered' && box.classList.contains( 'custom' ) && box.dataset.example === 'keep' &&
+									box.style.padding === '12px' && box.querySelector( 'a' ).target === '_blank', name + ': legacy attributes lost' );
+								sourceCycle( editor, mode ); editor.setData( editor.getData() );
+								await new Promise( resolve => requestAnimationFrame( resolve ) );
+							}
+						}
+						// Apply/remove and undo use the same style command after conversion.
+						editor.setData( applied );
+						editor.model.change( writer => writer.setSelection( root.getChild( 0 ), 'in' ) );
+						toggle( editor, name );
+						assert( !fragment( editor.getData() ).querySelector( '.' + className ), name + ': removal left a panel' );
+						editor.execute( 'undo' ); checkNumbered( editor.getData(), className, content, 'link', name + ': undo' );
+						editor.execute( 'redo' );
+						assert( !fragment( editor.getData() ).querySelector( '.' + className ), name + ': redo failed' );
+					}
+				}
+				record( mode.name + ': all numbered panels/highlights stay together across formatting; new/legacy links remain clickable through Source/reload, removal and undo/redo' );
+
 				editor.setData( legacy );
 				for ( let cycle = 0; cycle < 3; cycle++ ) {
 					saved = editor.getData(); panel = fragment( saved ).querySelector( '#old-panel' );
@@ -128,6 +210,7 @@
 				record( mode.name + ': numbered panels/highlights survive inline panel toggles; read-only disables styling' );
 			} finally { await CKEDITOR.instances[ entry.field.id ].destroy(); entry.section.remove(); }
 		}
+		playback.remove();
 
 		const appRoot = new URL( '../../../', location.href );
 		const appearance = element => {

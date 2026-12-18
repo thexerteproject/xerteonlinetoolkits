@@ -322,7 +322,11 @@ export class XerteLegacyStyles extends Plugin {
 		editor.conversion.for( 'downcast' ).attributeToElement( {
 			model: html.getGhsAttributeNameForElement( 'span' ),
 			view: ( value, { writer } ) => {
-				if ( ![ 'panel', 'editorStyle', 'inline' ].every( name => value?.classes?.includes( name ) ) ) return null;
+				const classes = value?.classes || [];
+				if ( !classes.some( name => /^(?:panel|highlight)[1-6]$/.test( name ) ) &&
+					![ 'panel', 'editorStyle', 'inline' ].every( name => classes.includes( name ) ) ) return null;
+				// Keep links inside the box. Legacy outer links can move inside;
+				// their linked text and destinations remain intact.
 				const panel = writer.createAttributeElement( 'span', value.attributes, { priority: 4 } );
 				writer.addClass( value.classes, panel );
 				if ( value.styles ) writer.setStyle( value.styles, panel );
