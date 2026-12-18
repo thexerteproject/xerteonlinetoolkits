@@ -157,11 +157,11 @@ test('preferences form loads, saves and resets preview mode separately from edit
     assert.equal(selected.editor_open_mode, 'popup');
 });
 
-test('Save keeps the preferences dialog open and confirms only a successful response', () => {
+test('Save closes the preferences dialog only after a successful response', () => {
     const f = fixture();
     const { form, controls, handlers } = preferencesForm();
     let closed = false;
-    f.context.bindPreferencesModalHandlers({ find: () => form, dialog: () => { closed = true; } });
+    f.context.bindPreferencesModalHandlers({ find: () => form, dialog: action => { assert.equal(action, 'close'); closed = true; } });
     handlers['.preferences-btn-save']();
     const status = controls['.preferences-save-status'];
     const save = controls['.preferences-btn-save'];
@@ -170,7 +170,7 @@ test('Save keeps the preferences dialog open and confirms only a successful resp
     assert.equal(save.disabled, true);
     assert.equal(f.context.user_preferences.preview_open_mode, undefined);
     f.success({ ok: true, data: { success: true } });
-    assert.equal(closed, false);
+    assert.equal(closed, true);
     assert.equal(status.textValue, 'Your preferences have been saved.');
     assert.equal(save.disabled, false);
     assert.equal(f.context.user_preferences.preview_open_mode, 'popup');
@@ -181,19 +181,23 @@ test('Save keeps the preferences dialog open and confirms only a successful resp
 test('failed saves show inline feedback, allow retry and do not apply unsaved preferences', () => {
     for (const failure of ['network', 'response']) {
         const f = fixture({ preview_open_mode: '_blank' });
-        const { form, controls } = preferencesForm();
-        f.context.savePreferencesFromForm(form);
+        const { form, controls, handlers } = preferencesForm();
+        let closed = false;
+        f.context.bindPreferencesModalHandlers({ find: () => form, dialog: () => { closed = true; } });
+        handlers['.preferences-btn-save']();
         if (failure === 'network') f.failure();
         else f.success({ ok: false });
+        assert.equal(closed, false);
         assert.equal(controls['.preferences-save-status'].textValue, 'Save failed.');
         assert.equal(controls['.preferences-save-status'].classes.has('preferences-save-status--error'), true);
         assert.equal(controls['.preferences-btn-save'].disabled, false);
         assert.equal(f.context.user_preferences.preview_open_mode, '_blank');
         assert.deepEqual(f.alerts, []);
-        f.context.savePreferencesFromForm(form);
+        handlers['.preferences-btn-save']();
         assert.equal(controls['.preferences-save-status'].textValue, '');
         assert.equal(controls['.preferences-save-status'].classes.size, 0);
         f.success({ ok: true, data: { success: true } });
+        assert.equal(closed, true);
         assert.equal(controls['.preferences-save-status'].textValue, 'Your preferences have been saved.');
     }
 });
