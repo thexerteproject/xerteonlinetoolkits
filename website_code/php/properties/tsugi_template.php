@@ -10,7 +10,10 @@
         }
         define('COOKIE_SESSION', true);
         require_once($xerte_toolkits_site->tsugi_dir . "config.php");
-        require_once($xerte_toolkits_site->tsugi_dir . "admin/admin_util.php");
+        // Current Tsugi autoloads its admin helpers; older versions use this file.
+        if (!class_exists(\Tsugi\Services\Admin\AdminService::class)) {
+            require_once($xerte_toolkits_site->tsugi_dir . "admin/admin_util.php");
+        }
         $tsugi_installed = true;
 
         ini_set('display_errors', 0);

@@ -175,6 +175,15 @@
 //}
 require_once("config.php");
 require_once("website_code/php/xAPI/xAPI_library.php");
+_load_language_file('/xapi_proxy.inc');
+
+function xapi_proxy_error($http_status, $code, $message)
+{
+    http_response_code($http_status);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(array('error' => array('code' => $code, 'message' => $message)));
+    exit;
+}
 
 if (!function_exists('getallheaders')) {
     /**
@@ -279,6 +288,10 @@ if (!isset($_SESSION['XAPI_PROXY']))
         $status = array('http_code' => 'ERROR');
 
     } else {
+        if (empty($lrs['lrsendpoint'])) {
+            xapi_proxy_error(503, 'lrs_not_configured',
+                XAPI_PROXY_LRS_NOT_CONFIGURED);
+        }
         $headers = getallheaders();
         // Create a copy of headers with all lowercase keys
         $lcheaders = array_change_key_case($headers);
@@ -399,6 +412,8 @@ if (!isset($_SESSION['XAPI_PROXY']))
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_HEADER, false);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 60);
 
             curl_setopt($ch, CURLOPT_USERAGENT, isset($_GET['user_agent']) && $_GET['user_agent'] ? x_clean_input($_GET['user_agent']) : x_clean_input($_SERVER['HTTP_USER_AGENT']));
             curl_setopt($ch, CURLINFO_HEADER_OUT, true);
@@ -436,7 +451,10 @@ if (!isset($_SESSION['XAPI_PROXY']))
             $contents = curl_exec($ch);
             if ($contents === false)
             {
-                 _debug("Error: ", curl_error($ch));
+                error_log('xapi_proxy: LRS request failed (cURL error ' . curl_errno($ch) . ')');
+                curl_close($ch);
+                xapi_proxy_error(502, 'lrs_unreachable',
+                    XAPI_PROXY_LRS_UNREACHABLE);
             }
 
             $status = curl_getinfo($ch);

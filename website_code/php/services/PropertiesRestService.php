@@ -614,7 +614,10 @@ function properties_rest_tsugi_build_lti_def($template_id)
             define('COOKIE_SESSION', true);
         }
         require_once $xerte_toolkits_site->tsugi_dir . 'config.php';
-        require_once $xerte_toolkits_site->tsugi_dir . 'admin/admin_util.php';
+        // Current Tsugi autoloads its admin helpers; older versions use this file.
+        if (!class_exists(\Tsugi\Services\Admin\AdminService::class)) {
+            require_once $xerte_toolkits_site->tsugi_dir . 'admin/admin_util.php';
+        }
         $tsugi_installed = true;
         ini_set('display_errors', 0);
         error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT);

@@ -971,9 +971,13 @@ function getProjectInformation(user_id, template_id) {
             var startstartofday = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0);
             var todayendofday = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 0);
             q['since'] = startstartofday.toISOString();
-            x_Dashboard = new xAPIDashboard(info);
-            x_Dashboard.getStatements(q, false, function() {
+            var x_Dashboard = new xAPIDashboard(info);
+            x_Dashboard.getStatements(q, false, function(error) {
                 $("#graph_" + info.template_id).html("");
+                if (error && error.message) {
+                    $("#graph_" + info.template_id).text(error.message);
+                    return;
+                }
                 x_Dashboard.drawActivityChart("", $("#graph_" + info.template_id), startstartofday, todayendofday);
             }, true);
         }
