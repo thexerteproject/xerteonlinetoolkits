@@ -450,7 +450,7 @@ function button_check(){
                     remove_this()
                 };
 
-                if (workspace.nodes[ids[0]].role != "read-onlu") {
+                if (workspace.nodes[ids[0]].role != "read-only") {
                     duplicatebtn.removeAttribute("disabled");
                     duplicatebtn.className = "xerte_workspace_button";
                     duplicatebtn.onclick = function () {
