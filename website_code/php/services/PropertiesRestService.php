@@ -133,6 +133,7 @@ function properties_rest_project_payload($template_id, $change, $msgtype)
         'defaultEngine' => $default_engine,
         'showFlashOption' => ($template_type_lower !== 'xerte_rss'),
         'selectedEngine' => $default_engine,
+        'selectedEngineLabel' => ($default_engine === 'flash') ? PROPERTIES_LIBRARY_DEFAULT_FLASH : PROPERTIES_LIBRARY_DEFAULT_HTML5,
     );
 
     return array(
@@ -458,6 +459,7 @@ function properties_rest_media_quota_payload($template_id)
         'panel' => 'media',
         'templateId' => $template_id,
         'quotaMb' => substr(($quota / 1000000), 0, 4),
+        'quotaBytes' => $quota,
         'mediaPath' => $dir_path,
         'files' => $result_string,
         'unusedFiles' => $delete_string,

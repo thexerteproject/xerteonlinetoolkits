@@ -1334,6 +1334,31 @@ div#workspace{
 }
 #project_information textarea {
 	width: 96%;
+    display: block;
+    box-sizing: border-box;
+    margin: 2px 0 0;
+}
+
+#project_information .workspace_project_info {
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+#project_information .workspace_project_info h3 {
+    font-size: 1em;
+    line-height: inherit;
+    margin: 0 0 4px;
+}
+
+#project_information .workspace_project_info .workspace_info_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#project_information .workspace_project_info p,
+#project_information .workspace_project_info label {
+    margin: 4px 0 0;
 }
 
 .error {
@@ -1430,7 +1455,7 @@ div.ui-layout-center {
 
 .statistics
 {
-	padding: 10px;
+	padding: 6px 0 0;
 }
 
 .dashboard-wrapper

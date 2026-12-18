@@ -998,26 +998,39 @@ function renderWorkspaceTemplateInfo(info) {
         return '';
     }
     var p = info.panels.project;
-    var h = '<div class="workspace_info">';
+    var labels = info.labels || {};
+    var media = info.panels.media || {};
+    var h = '<div class="workspace_info workspace_project_info">';
     h += '<h3>' + escapeHtml(p.displayName || '') + '</h3>';
     h += '<ul class="workspace_info_list">';
-    h += '<li><strong>ID</strong>: ' + escapeHtml(p.templateId) + '</li>';
-    if (p.dateCreated) h += '<li><strong>Created on</strong>: ' + escapeHtml(p.dateCreated) + '</li>';
-    if (p.dateModified) h += '<li><strong>Last modified on</strong>: ' + escapeHtml(p.dateModified) + '</li>';
-    if (p.templateUsed) h += '<li><strong>Template</strong>: ' + escapeHtml(p.templateUsed) + '</li>';
+    h += '<li><strong>' + escapeHtml(labels.id) + '</strong>: ' + escapeHtml(p.templateId) + '</li>';
+    if (p.dateCreated) h += '<li><strong>' + escapeHtml(labels.created) + '</strong>: ' + escapeHtml(p.dateCreated) + '</li>';
+    if (p.dateModified) h += '<li><strong>' + escapeHtml(labels.modified) + '</strong>: ' + escapeHtml(p.dateModified) + '</li>';
+    if (p.templateUsed) h += '<li><strong>' + escapeHtml(labels.template) + '</strong>: ' + escapeHtml(p.templateUsed) + '</li>';
     if (p.engine && p.engine.selectedEngine) {
-        var player = String(p.engine.selectedEngine).toLowerCase() === 'html5' ? 'HTML5' : p.engine.selectedEngine;
-        h += '<li><strong>Player</strong>: ' + escapeHtml(player) + '</li>';
+        var player = p.engine.selectedEngineLabel || p.engine.selectedEngine;
+        h += '<li><strong>' + escapeHtml(labels.player) + '</strong>: ' + escapeHtml(player) + '</li>';
     }
-    if (p.access) h += '<li><strong>Access</strong>: ' + escapeHtml(p.access) + '</li>';
-    if (p.numberOfViews !== null && p.numberOfViews !== undefined) h += '<li><strong>Views</strong>: ' + escapeHtml(p.numberOfViews) + '</li>';
-    if (p.playUrl) h += '<li><strong>URL</strong>: <a target="_blank" href="' + escapeHtml(p.playUrl) + '">' + escapeHtml(p.playUrl) + '</a></li>';
-    h += '<li><strong>Shared</strong>: ' + renderWorkspaceSharingValue(info.panels.sharing) + '</li>';
+    if (media.quotaBytes !== undefined && media.quotaBytes !== null) {
+        h += '<li><strong>' + escapeHtml(labels.size) + '</strong>: ' + escapeHtml(Math.round(media.quotaBytes / 10000) / 100) + ' MB</li>';
+    }
+    if (p.access) h += '<li><strong>' + escapeHtml(labels.access) + '</strong>: ' + escapeHtml(p.access) + '</li>';
+    if (p.numberOfViews !== null && p.numberOfViews !== undefined) h += '<li><strong>' + escapeHtml(labels.views) + '</strong>: ' + escapeHtml(p.numberOfViews) + '</li>';
+    if (p.playUrl) h += '<li><strong>' + escapeHtml(labels.url) + '</strong>: <a target="_blank" href="' + escapeHtml(p.playUrl) + '">' + escapeHtml(p.playUrl) + '</a></li>';
+    h += '<li><strong>' + escapeHtml(labels.shared) + '</strong>: ' + renderWorkspaceSharingValue(info.panels.sharing, labels.notShared) + '</li>';
     h += '</ul>';
 
     if (p.embed && p.embed.iframeSnippet) {
-        h += '<label class="block" for="workspace_embed_code"><strong>Embed code</strong>:</label>';
+        h += '<label class="block" for="workspace_embed_code"><strong>' + escapeHtml(labels.embed) + '</strong>:</label>';
         h += '<textarea readonly id="workspace_embed_code" rows="3" cols="30" onfocus="this.select()">' + escapeHtml(p.embed.iframeSnippet) + '</textarea>';
+    }
+
+    if (info.lti_published) {
+        h += '<p>' + escapeHtml(labels.ltiPublished) + '</p>';
+    }
+    if (info.xapi_url) {
+        h += '<p>' + escapeHtml(labels.xapiPublished) + ' ';
+        h += '<a target="_blank" rel="noopener" href="' + escapeHtml(info.xapi_url) + '">' + escapeHtml(info.xapi_url) + '</a></p>';
     }
 
     // Stats placeholder for xAPIDashboard
@@ -1028,8 +1041,8 @@ function renderWorkspaceTemplateInfo(info) {
     return h;
 }
 
-function renderWorkspaceSharingValue(sharing) {
-    if (!sharing || sharing.empty) return 'Not shared';
+function renderWorkspaceSharingValue(sharing, notSharedLabel) {
+    if (!sharing || sharing.empty) return escapeHtml(notSharedLabel === undefined ? 'Not shared' : notSharedLabel);
 
     var h = '<ul class="workspace_info_list">';
     var users = sharing.users || [];
