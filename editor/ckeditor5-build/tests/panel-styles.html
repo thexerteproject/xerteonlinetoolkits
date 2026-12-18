@@ -1,0 +1,212 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Panel styles: authoring, CKEditor 4 compatibility and player appearance</title>
+<style>body{margin:24px;font:14px Arial,sans-serif}#results{white-space:pre-wrap}section{margin:20px 0}iframe.player{box-sizing:border-box;width:100%;height:250px;border:1px solid #ccc}</style>
+<h1>Panel styles</h1>
+<p>Temporary content only. Checks Fay Cross's inline and block panel markup against the shared player styles.</p>
+<pre id="results">Running…</pre>
+<script src="test-page.js"></script>
+<script src="load-editor.js" data-bridge></script>
+<script>
+( async () => {
+	const { modes, assert, mountEditor, record } = await import( './browser-helpers.js' );
+	const finish = error => {
+		if ( error ) document.querySelector( '#results' ).textContent += '\nFAIL: ' + ( error.stack || error );
+		document.documentElement.dataset.testStatus = error ? 'failed' : 'passed';
+	};
+	const fragment = html => { const node = document.createElement( 'div' ); node.innerHTML = html; return node; };
+	const select = ( editor, block, start = 0, end = start ) => editor.model.change( writer => {
+		writer.setSelection( writer.createRange( writer.createPositionAt( block, start ), writer.createPositionAt( block, end ) ) );
+	} );
+	const panels = html => fragment( html ).querySelectorAll( '.panel.editorStyle' );
+	const menuRow = ( editor, name ) => {
+		const dropdown = editor.ui.view.toolbar.items.find( item => /\bck-style-dropdown\b/.test( item.class ) );
+		dropdown.isOpen = true;
+		const row = Array.from( dropdown.panelView.element.querySelectorAll( '.ck-style-grid__button' ) )
+			.find( row => row.querySelector( '.ck-button__label' ).textContent === name );
+		assert( row && !row.hidden && !row.disabled, name + ': cannot create a new panel from the Styles menu' );
+		return row;
+	};
+	const toggle = ( editor, name ) => editor.execute( 'style', { styleName: name } );
+	const legacy = '<div id="old-panel" class="panel editorStyle custom" data-example="keep" style="padding:12px">' +
+		'<p>First <strong>bold</strong></p><p>Second <span id="old-inline" class="panel editorStyle inline custom-inline" data-example="inline">inside <em>italic</em></span> after</p></div>';
+	try {
+		for ( const mode of modes ) {
+			const entry = await mountEditor( mode );
+			const { editor } = entry;
+			try {
+				editor.setData( '<p>Before selected after</p>' );
+				let root = editor.model.document.getRoot();
+				select( editor, root.getChild( 0 ), 7, 15 );
+				menuRow( editor, 'Inline Panel' ).click();
+				let saved = editor.getData();
+				assert( panels( saved ).length === 1 && panels( saved )[ 0 ].matches( 'span.inline' ) &&
+					panels( saved )[ 0 ].textContent === 'selected', mode.name + ': inline panel must cover only the selected text: ' + saved );
+				editor.execute( 'undo' ); assert( !panels( editor.getData() ).length, mode.name + ': inline undo failed' );
+				editor.execute( 'redo' ); assert( editor.getData() === saved, mode.name + ': inline redo failed' );
+				toggle( editor, 'Inline Panel' );
+				assert( editor.getData() === '<p>Before selected after</p>', mode.name + ': removing inline panel lost content' );
+				select( editor, root.getChild( 0 ), 7 );
+				toggle( editor, 'Inline Panel' );
+				editor.model.change( writer => editor.model.insertContent( writer.createText( 'typed', editor.model.document.selection.getAttributes() ) ) );
+				assert( panels( editor.getData() )[ 0 ]?.textContent === 'typed', mode.name + ': typing at a collapsed selection lost inline style' );
+				record( mode.name + ': inline menu, selection, typing, removal and undo/redo' );
+
+				editor.setData( '<p>Before</p><p>First <strong>bold</strong></p><p>Second</p><p>After</p>' );
+				root = editor.model.document.getRoot();
+				editor.model.change( writer => writer.setSelection( writer.createRange(
+					writer.createPositionAt( root.getChild( 1 ), 0 ), writer.createPositionAt( root.getChild( 2 ), 'end' ) ) ) );
+				menuRow( editor, 'Block Panel' ).click();
+				saved = editor.getData();
+				let panel = panels( saved )[ 0 ];
+				assert( panels( saved ).length === 1 && panel.matches( 'div' ) && panel.querySelectorAll( ':scope > p' ).length === 2 &&
+					panel.textContent === 'First boldSecond' && panel.querySelector( 'strong' )?.textContent === 'bold', mode.name + ': block panel must wrap both paragraphs: ' + saved );
+				assert( fragment( saved ).firstElementChild.textContent === 'Before' && fragment( saved ).lastElementChild.textContent === 'After', mode.name + ': block panel swallowed adjacent content' );
+				editor.execute( 'undo' ); assert( !panels( editor.getData() ).length, mode.name + ': block undo failed' );
+				editor.execute( 'redo' ); assert( editor.getData() === saved, mode.name + ': block redo failed' );
+				editor.setData( saved );
+				select( editor, root.getChild( 1 ).getChild( 0 ) );
+				assert( editor.commands.get( 'style' ).value.includes( 'Block Panel' ), mode.name + ': reloaded block panel is not recognized' );
+				editor.execute( 'style', { styleName: 'Block Panel', forceValue: true } );
+				assert( panels( editor.getData() ).length === 1, mode.name + ': reapplying a block panel nested a duplicate wrapper' );
+				toggle( editor, 'Block Panel' );
+				assert( !panels( editor.getData() ).length && fragment( editor.getData() ).querySelectorAll( 'p' ).length === 4, mode.name + ': block removal lost paragraphs' );
+				record( mode.name + ': block menu, multi-paragraph wrapping, removal and undo/redo' );
+
+				editor.setData( '<p>Before <strong>bold</strong> <em>italic</em> <a href="media/example.html">link</a> after</p>' );
+				editor.model.change( writer => writer.setSelection( editor.model.document.getRoot().getChild( 0 ), 'in' ) );
+				toggle( editor, 'Inline Panel' );
+				for ( let cycle = 0; cycle < 3; cycle++ ) {
+					saved = editor.getData();
+					const inline = panels( saved )[ 0 ];
+					assert( panels( saved ).length === 1 && inline?.querySelector( 'strong, b' )?.textContent === 'bold' &&
+						inline.querySelector( 'em, i' )?.textContent === 'italic' && inline.querySelector( 'a' )?.getAttribute( 'href' ) === 'media/example.html', mode.name + ': inline panel was split around formatting or links: ' + saved );
+					if ( !mode.inlineEditor ) {
+						const source = editor.plugins.get( 'SourceEditing' );
+						source.isSourceEditingMode = true; source.isSourceEditingMode = false;
+					}
+					editor.setData( editor.getData() );
+				}
+				record( mode.name + ': newly authored inline panel stays together around bold, italic and links through Source/reload cycles' );
+
+				editor.setData( legacy );
+				for ( let cycle = 0; cycle < 3; cycle++ ) {
+					saved = editor.getData(); panel = fragment( saved ).querySelector( '#old-panel' );
+					const inline = panel?.querySelector( '#old-inline' );
+					assert( panel?.matches( 'div.panel.editorStyle.custom' ) && panel.dataset.example === 'keep' && panel.style.padding === '12px' &&
+						panel.querySelectorAll( ':scope > p' ).length === 2 && inline?.matches( 'span.panel.editorStyle.inline.custom-inline' ) &&
+						inline.dataset.example === 'inline' && inline.querySelector( 'em, i' )?.textContent === 'italic' &&
+						panel.querySelectorAll( 'span.panel.editorStyle' ).length === 1, mode.name + ': CKEditor 4 panel structure/attributes lost: ' + saved );
+					editor.setData( '<p>Other page</p>' ); editor.setData( saved );
+				}
+				root = editor.model.document.getRoot();
+				select( editor, root.getChild( 0 ).getChild( 1 ), 7, 20 );
+				toggle( editor, 'Inline Panel' );
+				const inline = fragment( editor.getData() ).querySelector( '#old-inline' );
+				assert( inline?.classList.contains( 'custom-inline' ) && inline.dataset.example === 'inline' && !inline.classList.contains( 'panel' ), mode.name + ': removing legacy inline panel removed unrelated attributes: ' + editor.getData() );
+				select( editor, root.getChild( 0 ).getChild( 0 ) );
+				toggle( editor, 'Block Panel' );
+				panel = fragment( editor.getData() ).querySelector( '#old-panel' );
+				assert( panel?.classList.contains( 'custom' ) && panel.dataset.example === 'keep' && panel.style.padding === '12px' && !panel.classList.contains( 'panel' ), mode.name + ': removing legacy block panel removed unrelated attributes' );
+				record( mode.name + ': CKEditor 4 panels survive reloads; removal retains custom attributes and formatting' );
+
+				// The panel converter also sees ordinary GHS spans. Adding/removing
+				// a default panel must preserve the independent numbered styles.
+				for ( const className of [ 'panel1', 'highlight1' ] ) {
+					editor.setData( '<p><span class="' + className + '" data-example="keep">Styled</span> after</p>' );
+					const original = editor.getData();
+					select( editor, root.getChild( 0 ), 0, 6 );
+					toggle( editor, 'Inline Panel' );
+					assert( panels( editor.getData() )[ 0 ]?.classList.contains( className ), mode.name + ': inline panel replaced ' + className );
+					toggle( editor, 'Inline Panel' );
+					assert( editor.getData() === original, mode.name + ': removing inline panel changed ' + className );
+				}
+				editor.enableReadOnlyMode( 'panel-test' );
+				try {
+					assert( !editor.commands.get( 'style' ).isEnabled, mode.name + ': panel commands remain enabled in read-only mode' );
+				} finally { editor.disableReadOnlyMode( 'panel-test' ); }
+				record( mode.name + ': numbered panels/highlights survive inline panel toggles; read-only disables styling' );
+			} finally { await CKEDITOR.instances[ entry.field.id ].destroy(); entry.section.remove(); }
+		}
+
+		const appRoot = new URL( '../../../', location.href );
+		const appearance = element => {
+			const css = element.ownerDocument.defaultView.getComputedStyle( element );
+			return Object.fromEntries( [ 'display', 'background-color', 'color', 'padding', 'border-top', 'border-radius', 'box-shadow',
+				'font-family', 'font-size', 'font-weight', 'line-height', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left' ]
+				.map( property => [ property, css.getPropertyValue( property ) ] ) );
+		};
+		// Use the bridge's real stylesheet selection, resolving paths from the Xerte root as in the wizard.
+		const cases = [
+			...[ 'default', 'xot1', 'xot2', 'darkmode' ].map( theme => ( { framework: 'xerte', theme } ) ),
+			...[ 'default', 'apereo', 'blackgrey', 'bluegrey', 'sectionpages' ].map( theme => ( { framework: 'site', theme } ) )
+		];
+		for ( const test of cases ) {
+			window.templateframework = test.framework;
+			window.lo_data = { treeroot: { attributes: { targetFolder: 'Nottingham', theme: test.theme } } };
+			const config = XerteCKEditor5Facade.mergeEditorConfig( {} );
+			config.xerteIframeStylesheets = config.xerteIframeStylesheets.map( url => new URL( url, appRoot ).href );
+			// Viewport units in themes (e.g. xot2 border radii) need equal frame sizes.
+			config.height = 250;
+			const section = document.createElement( 'section' ); document.body.append( section );
+			section.innerHTML = '<h2>' + ( test.framework === 'site' ? 'Site' : 'Nottingham' ) + ' / ' + test.theme + '</h2><textarea></textarea>';
+			const field = section.querySelector( 'textarea' ); field.id = 'appearance_' + test.framework + '_' + test.theme;
+			const editor = await XerteCKEditor5Facade.create( field, config );
+			const player = document.createElement( 'iframe' ); player.className = 'player'; section.append( player );
+			try {
+				const loaded = new Promise( resolve => player.onload = resolve );
+				const body = test.framework === 'site' ? '<div id="aboveFooter"><div class="container"><div class="row-fluid"><div class="span9" id="mainContent"><section id="sample"></section></div></div></div></div>' :
+					'<div id="x_mainHolder"><div id="x_pageHolder"><div id="x_pageDiv"><div id="sample"></div></div></div></div>';
+				// Player JavaScript normally sizes the page and reveals the current Site section.
+				// Keep that layout visible in this CSS-only fixture without changing panel rules.
+				const layout = '<style>html,body{height:auto;min-height:100%}#x_mainHolder,#x_pageHolder,#x_pageDiv{position:static;width:auto;height:auto;min-width:0;min-height:0;overflow:visible}#mainContent>section#sample{display:block}</style>';
+				player.srcdoc = '<!doctype html><meta charset="utf-8">' + config.xerteIframeStylesheets.map( url => '<link rel="stylesheet" href="' + url + '">' ).join( '' ) + layout + body;
+				await loaded;
+				const sample = player.contentDocument.querySelector( '#sample' );
+				// These are ordinary CKEditor 4 panel elements; no CKEditor classes or bundle CSS in the player.
+				const html = '<div class="panel editorStyle"><p>Block <strong>bold</strong></p><p>Second paragraph</p></div><p>Before <span class="panel editorStyle inline">Inline <em>italic</em></span> after</p><div class="panel editorStyle"><p>Last block panel</p></div>';
+				editor.setData( html ); sample.innerHTML = editor.getData();
+				const editable = editor.ui.getEditableElement();
+				assert( editable.ownerDocument !== document, 'Appearance check requires the real editor iframe' );
+				for ( const selector of [ 'div.panel.editorStyle:first-child', 'div.panel.editorStyle:last-child', 'span.panel.editorStyle.inline' ] ) {
+					for ( const element of [ editable.querySelector( selector ), sample.querySelector( selector ) ] ) {
+						const rect = element.getBoundingClientRect();
+						assert( rect.width > 0 && rect.height > 0 && element.ownerDocument.defaultView.getComputedStyle( element ).visibility === 'visible', test.framework + '/' + test.theme + ': panel is not visibly rendered' );
+					}
+					const actual = appearance( editable.querySelector( selector ) );
+					const expected = appearance( sample.querySelector( selector ) );
+					for ( const property of Object.keys( expected ) ) assert( actual[ property ] === expected[ property ], test.framework + '/' + test.theme + ' ' + selector + ': editor/player ' + property + ' differs: ' + JSON.stringify( { actual, expected } ) );
+					assert( parseFloat( actual.padding ) > 0 && ( actual[ 'box-shadow' ] !== 'none' || ![ 'rgba(0, 0, 0, 0)', 'transparent' ].includes( actual[ 'background-color' ] ) ), 'Panel styling did not load' );
+				}
+				assert( appearance( editable.querySelector( 'span.panel' ) ).display === 'inline-block', test.framework + '/' + test.theme + ': inline panel must remain inline' );
+				// Menu samples must pick up the same theme colours as the editable, including dark themes.
+				select( editor, editor.model.document.getRoot().getChild( 0 ).getChild( 0 ) );
+				for ( const name of [ 'Inline Panel', 'Block Panel' ] ) {
+					const row = menuRow( editor, name );
+					const preview = row.querySelector( '.ck-style-grid__button__preview' ).firstElementChild;
+					const source = appearance( editable.querySelector( name === 'Inline Panel' ? 'span.panel' : 'div.panel' ) );
+					assert( getComputedStyle( preview ).backgroundColor === source[ 'background-color' ], test.framework + '/' + test.theme + ': menu sample lost panel background' );
+				}
+				// Panel exclusions must not increase CKEditor's rule specificity for
+				// ordinary content and thereby override existing custom theme margins.
+				const saved = editor.getData();
+				const themeRule = editable.ownerDocument.createElement( 'style' );
+				themeRule.textContent = '.ck-editor__editable_inline > p.margin-probe:first-child{margin-top:37px}.ck-editor__editable_inline > p.margin-probe:last-child{margin-bottom:41px}';
+				editable.ownerDocument.head.prepend( themeRule );
+				editor.setData( '<p class="margin-probe">Ordinary content</p>' );
+				const ordinary = appearance( editable.querySelector( 'p' ) );
+				assert( ordinary[ 'margin-top' ] === '37px' && ordinary[ 'margin-bottom' ] === '41px', 'Panel margin exclusion changed the specificity for non-panel content' );
+				themeRule.remove(); editor.setData( saved );
+				record( ( test.framework === 'site' ? 'Site' : 'Nottingham' ) + '/' + test.theme + ': inline/block panel appearance matches player CSS; Styles menu previews follow the theme' );
+			} finally {
+				const dropdown = editor.ui.view.toolbar.items.find( item => /\bck-style-dropdown\b/.test( item.class ) );
+				dropdown.isOpen = false;
+			}
+		}
+		// Leave the themed editors and player samples available for visual inspection.
+		const inspect = new URLSearchParams( location.search ).get( 'inspect' );
+		if ( inspect ) document.getElementById( 'appearance_' + inspect.replace( '/', '_' ) )?.closest( 'section' ).scrollIntoView();
+		finish();
+	} catch ( error ) { finish( error ); }
+} )();
+</script>

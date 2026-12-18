@@ -2,6 +2,8 @@ export const browserChecks = [
 	{ name: 'Initial check — English', url: 'smoke.html?language=en' },
 	{ name: 'Initial check — Dutch', url: 'smoke.html?language=nl' },
 	{ name: 'Older content and custom widgets', url: 'legacy-content.html' },
+	{ name: 'Panel authoring, older content and themed appearance', url: 'panel-styles.html' },
+	{ name: 'Special Container paragraph compatibility', url: 'special-container.html' },
 	{ name: 'Editor lifecycle, undo and read-only', url: 'editor-lifecycle.html' },
 	{ name: 'Iframe contextual toolbar visibility', url: 'contextual-toolbars.html' },
 	{ name: 'Save while Source stays open', url: 'source-save.html' },

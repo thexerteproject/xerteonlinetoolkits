@@ -54,6 +54,8 @@ both locations. PHP tests remain separate; see the root `tests/README.txt`.
 | Node | Actual CKEditor translation service for all shipped languages, override precedence, failed language downloads, concurrent language loading, legacy toolbar mapping, media URLs, theme selection, Source synchronization, async cleanup, table CSS, and existing dimension/link/lightbox/math helpers |
 | Initial browser check | Installed version matches `package.json`; explicit custom-plugin inventory and toolbar controls; English/Dutch; Classic, iframe, and Inline editors |
 | Legacy-content fixtures | Styled DIVs, text languages, nested lists, table headers/captions/merged cells, images/alt text, Xerte page links, lightboxes, icons, ruby, equation source, audio settings, and columns through repeated save/reload cycles |
+| Panel styles | Inline and block panel creation from the Styles menu, removal, typing, undo/redo, CKEditor 4 attributes and nested formatting; editor/player CSS and menu samples across Nottingham and Site themes |
+| Special Container | CKEditor 4 per-paragraph DIV conversion in all three modes; original CSS serialization, custom attributes, Source/reload, removal, formatting clear, undo/redo, list/table content and earlier migration containers |
 | Lifecycle fixture | Undo/redo, bridge get/set data, read-only state, Inline Source Save/Cancel, iframe fullscreen/height, independent fields, destroy/recreate |
 | Contextual toolbar fixture | Image/table controls mount in the wizard document, remain within the viewport, and pass hit testing on a scrolled page, in fullscreen, and after leaving fullscreen |
 | General iframe fixtures | Live webpage previews, visible/hit-tested properties icon, actual resize drags, shared media/iframe dialogs, legacy properties and attribute/theme preservation, Source/reload, cancel, undo/redo, read-only and cleanup in all three modes |
@@ -109,6 +111,11 @@ media widgets and explicit HTML Embed blocks retain their own controls.
    returning to removed `/src/` imports. Review editor creation, translations,
    conversion rules, table styles, and the iframe plugin's private CKEditor hooks.
    Keep the bridge's `CKEDITOR.instances`/jQuery compatibility behavior.
+
+   Special Container also filters the v49 RemoveFormat command's
+   `_getFormattingAttributes` iterator so clearing inline formatting preserves
+   its block styles. Recheck `special-container.html` after an upstream change;
+   its checks cover both normal undo and a no-op clear without an extra undo step.
 
    In iframe mode, floating UI must stay in the wizard document. CKEditor 49
    otherwise follows the editable into the content iframe, while Xerte's balloon

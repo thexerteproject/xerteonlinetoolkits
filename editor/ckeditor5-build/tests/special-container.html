@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Special Container: CKEditor 4 paragraph behaviour</title>
+<style>body{margin:24px;font:14px Arial,sans-serif}#results{white-space:pre-wrap}section{margin:20px 0}</style>
+<h1>Special Container compatibility</h1>
+<p>Disposable content. Each affected paragraph becomes a styled div, as in Xerte's CKEditor 4.</p>
+<pre id="results">Running…</pre>
+<script src="test-page.js"></script>
+<script src="load-editor.js" data-bridge></script>
+<script>
+( async () => {
+	const { modes, assert, mountEditor, record } = await import( './browser-helpers.js' );
+	const finish = error => {
+		if ( error ) document.querySelector( '#results' ).textContent += '\nFAIL: ' + ( error.stack || error );
+		document.documentElement.dataset.testStatus = error ? 'failed' : 'passed';
+	};
+	const fragment = html => { const node = document.createElement( 'div' ); node.innerHTML = html; return node; };
+	const toggle = editor => editor.execute( 'style', { styleName: 'Special Container' } );
+	const select = ( editor, first, last = first, start = 0, end = 'end' ) => {
+		editor.editing.view.focus();
+		editor.model.change( writer => writer.setSelection( writer.createRange(
+			writer.createPositionAt( first, start ), writer.createPositionAt( last, end )
+		) ) );
+	};
+	const styled = node => node?.matches( 'div' ) && node.style.backgroundColor === 'rgb(238, 238, 238)' &&
+		node.style.color === 'rgb(0, 0, 0)' && node.style.padding === '5px 10px';
+	try {
+		for ( const mode of modes ) {
+			const entry = await mountEditor( mode ); const { editor } = entry;
+			try {
+				editor.setData( '<p>Outside before</p><p>First <strong>bold</strong></p><p>Second</p><p>Outside after</p>' );
+				const root = editor.model.document.getRoot();
+				select( editor, root.getChild( 1 ), root.getChild( 2 ), 2, 4 ); toggle( editor );
+				const saved = editor.getData(); let html = fragment( saved );
+				assert( html.children.length === 4 && styled( html.children[ 1 ] ) && styled( html.children[ 2 ] ), mode.name + ': each selected paragraph needs its own styled div: ' + saved );
+				assert( !html.querySelector( ':scope > div p' ) && html.children[ 1 ].querySelector( 'strong, b' )?.textContent === 'bold', mode.name + ': paragraph conversion changed nesting or formatting: ' + saved );
+				assert( html.firstElementChild.textContent === 'Outside before' && html.lastElementChild.textContent === 'Outside after', mode.name + ': conversion changed adjacent paragraphs' );
+				editor.execute( 'undo' ); assert( !fragment( editor.getData() ).querySelector( 'div' ), mode.name + ': undo did not restore paragraphs' );
+				editor.execute( 'redo' ); assert( editor.getData() === saved, mode.name + ': redo changed the converted blocks' );
+				for ( let cycle = 0; cycle < 3; cycle++ ) { editor.setData( editor.getData() ); assert( editor.getData() === saved, mode.name + ': reload inserted paragraphs inside a Special Container' ); }
+				select( editor, root.getChild( 1 ), root.getChild( 2 ) );
+				assert( editor.commands.get( 'style' ).value.includes( 'Special Container' ), mode.name + ': reloaded Special Container is not recognized' );
+				toggle( editor ); html = fragment( editor.getData() );
+				assert( html.querySelectorAll( 'p' ).length === 4 && !html.querySelector( 'div' ), mode.name + ': toggling off must restore individual paragraphs' );
+				record( mode.name + ': per-paragraph conversion, partial selection, removal, undo/redo and repeated reloads' );
+
+				// These full-length hex colours are the actual CKEditor 4 serializer's output.
+				const legacy = '<div id="special-old" class="custom" data-example="keep" style="background:#eeeeee;border:1px solid #cccccc;color:#000000;padding:5px 10px;margin-left:12px">Before <strong>bold</strong> after</div>';
+				editor.setData( legacy ); select( editor, root.getChild( 0 ) );
+				assert( editor.commands.get( 'style' ).value.includes( 'Special Container' ), mode.name + ': old full-length CSS colours prevent recognition: ' + JSON.stringify( Array.from( root.getChild( 0 ).getAttributes() ) ) );
+				for ( let cycle = 0; cycle < 3; cycle++ ) {
+					html = fragment( editor.getData() ); const div = html.querySelector( '#special-old' );
+					assert( styled( div ) && !div.querySelector( 'p' ) && div.classList.contains( 'custom' ) && div.dataset.example === 'keep' && div.style.marginLeft === '12px', mode.name + ': old Special Container attributes/structure changed' );
+					if ( !mode.inlineEditor ) { const source = editor.plugins.get( 'SourceEditing' ); source.isSourceEditingMode = true; source.isSourceEditingMode = false; }
+					editor.setData( editor.getData() );
+				}
+				select( editor, root.getChild( 0 ) ); toggle( editor ); html = fragment( editor.getData() );
+				const paragraph = html.querySelector( 'p#special-old' );
+				assert( paragraph?.classList.contains( 'custom' ) && paragraph.dataset.example === 'keep' && paragraph.style.marginLeft === '12px' && paragraph.querySelector( 'strong, b' )?.textContent === 'bold', mode.name + ': removal lost unrelated block attributes: ' + editor.getData() );
+				record( mode.name + ': CKEditor 4 colours, IDs, classes, custom CSS and Source round trips' );
+
+				editor.setData( '<p id="paragraph-id" class="custom" data-example="keep" style="margin-left:12px">Before <em>selected</em> after</p>' );
+				select( editor, root.getChild( 0 ), root.getChild( 0 ), 7, 15 ); toggle( editor );
+				html = fragment( editor.getData() ); const converted = html.querySelector( 'div#paragraph-id' );
+				assert( styled( converted ) && converted.classList.contains( 'custom' ) && converted.dataset.example === 'keep' && converted.style.marginLeft === '12px', mode.name + ': paragraph attributes were not transferred to the div' );
+				const formatted = editor.getData();
+				select( editor, root.getChild( 0 ) ); editor.execute( 'removeFormat' ); html = fragment( editor.getData() );
+				assert( styled( html.querySelector( '#paragraph-id' ) ) && !html.querySelector( 'em, i' ), mode.name + ': Remove Formatting must preserve block styling and clear inline formatting: ' + editor.getData() );
+				const cleared = editor.getData(); editor.execute( 'undo' );
+				assert( editor.getData() === formatted, mode.name + ': formatting removal must undo in one step' );
+				editor.execute( 'redo' ); assert( editor.getData() === cleared, mode.name + ': formatting removal redo changed block styles' );
+				editor.setData( '<p>Plain</p>' ); select( editor, root.getChild( 0 ) ); toggle( editor );
+				editor.execute( 'removeFormat' ); editor.execute( 'undo' );
+				assert( editor.getData() === '<p>Plain</p>', mode.name + ': clearing only protected block styles added an empty undo step' );
+				record( mode.name + ': block attributes survive conversion and Remove Formatting follows CKEditor 4' );
+
+				const earlierV5 = '<div style="background-color:#eee;border:1px solid #ccc;color:#000;padding:5px 10px"><p>First</p><p>Second</p></div>';
+				editor.setData( earlierV5 ); const previous = editor.getData();
+				select( editor, root.getChild( 0 ).getChild( 0 ) ); editor.execute( 'style', { styleName: 'Special Container', forceValue: true } );
+				assert( editor.getData() === previous && fragment( previous ).querySelectorAll( 'div > p' ).length === 2, mode.name + ': existing CKEditor 5 containers were flattened or duplicated' );
+				toggle( editor ); assert( fragment( editor.getData() ).querySelectorAll( 'p' ).length === 2, mode.name + ': removing an earlier container lost its paragraphs' );
+				record( mode.name + ': containers authored during the migration retain their existing content' );
+
+				for ( const sample of [ '<ul><li><p>List text</p></li></ul>', '<table><tbody><tr><td><p>Cell text</p></td></tr></tbody></table>' ] ) {
+					editor.setData( sample );
+					const findTextBlock = node => { for ( const child of node.getChildren() ) { if ( !child.is( 'element' ) ) continue; if ( editor.model.schema.checkChild( child, '$text' ) ) return child; const found = findTextBlock( child ); if ( found ) return found; } };
+					const block = findTextBlock( root ); select( editor, block ); toggle( editor );
+					html = fragment( editor.getData() );
+					assert( html.querySelector( sample.startsWith( '<ul>' ) ? 'li' : 'td' ) && html.textContent.includes( sample.startsWith( '<ul>' ) ? 'List text' : 'Cell text' ), mode.name + ': conversion damaged a list/table boundary' );
+					toggle( editor ); assert( editor.getData().includes( sample.startsWith( '<ul>' ) ? 'List text' : 'Cell text' ), mode.name + ': removal lost list/table text' );
+				}
+				record( mode.name + ': list and table boundaries retain their content' );
+			} finally { await CKEDITOR.instances[ entry.field.id ].destroy(); entry.section.remove(); }
+		}
+		finish();
+	} catch ( error ) { finish( error ); }
+} )();
+</script>
