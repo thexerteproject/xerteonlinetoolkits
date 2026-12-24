@@ -265,16 +265,30 @@
 							$prevBtn.button("enable");
 						});
 
-				// only the 1st bullet will be shown initially
 				$(".bullet").hide();
-				$(".bullet:eq(0)").show();
 
 				// start the timer that will add bullets gradually
-				$pageContents.data({
-					"currentBullet": 1,
-					"playing": true
-				});
-				bullets.timer();
+				if (x_currentPageXML.getAttribute("pause") !== "true") {
+					$(".bullet:eq(0)").show();
+					$pageContents.data({
+						"currentBullet": 1,
+						"playing": true
+					});
+					bullets.timer();
+				} else {
+					$playPauseBtn.button({
+						icons: {primary: "fa fa-fw fa-x-play"},
+						label: x_currentPageXML.getAttribute("playBtn") && x_currentPageXML.getAttribute("playBtn") != "" ? x_currentPageXML.getAttribute("playBtn") : "Play"
+					});
+
+					$pageContents.data("playing", false);
+					if (x_currentPageXML.getAttribute("showFirst") === "false") {
+						$pageContents.data("currentBullet", 0);
+					} else {
+						$(".bullet:eq(0)").show();
+						$pageContents.data("currentBullet", 1);
+					}
+				}
 			}
 			
 			// call this function in every model once everything's loaded

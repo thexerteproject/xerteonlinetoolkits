@@ -829,6 +829,10 @@ td.wizardlabel {
     min-width: 155px;
 }
 
+td.wizardlabel.info {
+	width: auto;
+}
+
 .wizardgroup .column_table > tbody > tr > td {
 	vertical-align: top;
 }

@@ -1020,7 +1020,7 @@ var EDITOR = (function ($, parent) {
 			}
 
 			if (options.type.toLowerCase() === "info") {
-                tdlabel.attr("colspan", "2");
+                tdlabel.attr("colspan", "2").addClass("info");
 			    tr.append(tdlabel)
             } else {
                 tr.append(tdlabel)
