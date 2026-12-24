@@ -6872,8 +6872,17 @@ var EDITOR = (function ($, parent) {
                                 $(gridId).trigger('reloadGrid');
                                 $.featherlight.current().close();
                             },
-                            error: () => {
-                                // error message here.
+                            error: xhr => {
+                                if (xhr.status === 400) {
+                                    try {
+                                        const response = JSON.parse(xhr.responseText);
+                                        if (response.message) {
+                                            alert(response.message);
+                                        }
+                                    } catch (e) {
+                                        // Ignore responses that are not JSON upload errors.
+                                    }
+                                }
                             }
                         });
                     }

@@ -25,6 +25,7 @@
 			fixedCells = [],
 			timeout,
 			labelData = [],
+			gridData = null,
 			separator = "|",
 			$pageContents,
             checked = false;
@@ -41,8 +42,11 @@
 
 		// function called every time the size of the LO is changed
 		this.sizeChanged = function() {
+			if (gridData === null) {
+				return; // A CSV may still be loading.
+			}
 			var $grid = $("#grid");
-			var data = x_currentPageXML.getAttribute("data").split("||");
+			var data = gridData;
 			this.addLabelRefresh(data)
 
 			row = data[0].split(separator);
@@ -436,11 +440,27 @@
 					url: x_evalURL(x_currentPageXML.getAttribute("url")),
 					dataType: "text",
 					success: function(csv) {
-						var csvData = csv.split("\r\n");
+						var csvData = csv.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
 						if (csvData[csvData.length-1] == "") {
 							csvData.splice(csvData.length-1, 1);
 						}
-						separator = ","
+						// Prefer the delimiter with the most consistent multi-column rows.
+						separator = ",";
+						var sample = csvData.filter(function(row) { return row.trim() !== ""; }).slice(0, 10);
+						var bestMatches = 0;
+						[",", ";", "\t"].forEach(function(candidate) {
+							var counts = {};
+							sample.forEach(function(row) {
+								var columns = row.split(candidate).length;
+								if (columns > 1) {
+									counts[columns] = (counts[columns] || 0) + 1;
+									if (counts[columns] > bestMatches) {
+										bestMatches = counts[columns];
+										separator = candidate;
+									}
+								}
+							});
+						});
 						grid.sortData(csvData);
 					},
 					error: function () {
@@ -451,8 +471,6 @@
 				grid.sortData(x_currentPageXML.getAttribute("data").split("||"), false);
 			}
 			this.initTracking();
-			// call this function in every model once everything has loaded
-			this.sizeChanged();
 			x_pageLoaded();
 		}
 
@@ -487,6 +505,7 @@
 
 
 		this.sortData = function(data) {
+			gridData = data;
 
 			var $grid = $("#grid"), $ul, $holder, row,
 				$gridBorders = $("#gridBorders"), $tr;
@@ -967,6 +986,7 @@
 					});
 
 			$grid.find("ul li").css("color",$x_body.css("color")); // override jquery ui style
+			this.sizeChanged();
 		}
 
 		this.sortDataRefresh = function (data){
