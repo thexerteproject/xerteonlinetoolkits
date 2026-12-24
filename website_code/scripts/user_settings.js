@@ -228,7 +228,7 @@ function applyWorkspacePanelPreferences(prefs) {
     }
 }
 
-function savePreferencesFromForm($root) {
+function savePreferencesFromForm($root, onSuccess) {
     var fixedToolbar = $root.find('#editor_fixed_toolbar').is(':checked');
     var quickFillCollapseMode = $root.find('input[name="editor_quickfill_collapse_mode"]:checked').val() || 'with_children';
     var prefs = {
@@ -268,6 +268,9 @@ function savePreferencesFromForm($root) {
         }
         applyUserPreferences(prefs);
         $status.text($status.attr('data-saved-message'));
+        if (typeof onSuccess === 'function') {
+            onSuccess();
+        }
     }).fail(function(xhr, status, error) {
         var message = xhr.responseJSON && xhr.responseJSON.error
             ? xhr.responseJSON.error.message
@@ -317,7 +320,7 @@ function getSettingsDialogElement() {
 function bindPreferencesModalHandlers($dialog) {
     var $root = $dialog.find('#preferences-form');
 
-    $root.find('.preferences-modal-close, .preferences-btn-cancel').off('click.prefs').on('click.prefs', function() {
+    $root.find('.preferences-modal-close').off('click.prefs').on('click.prefs', function() {
         $dialog.dialog('close');
     });
 
@@ -331,7 +334,9 @@ function bindPreferencesModalHandlers($dialog) {
     });
 
     $root.find('.preferences-btn-save').off('click.prefs').on('click.prefs', function() {
-        savePreferencesFromForm($root);
+        savePreferencesFromForm($root, function() {
+            $dialog.dialog('close');
+        });
     });
 }
 

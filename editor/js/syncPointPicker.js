@@ -283,7 +283,8 @@ var EDITOR = (function ($, parent) {
         // check that popcorn has loaded
         if (typeof Popcorn !== "undefined"
             && typeof loadMedia !== "undefined"
-            && typeof $.fn.mediaPlayer === "function") {
+            && typeof $.fn.mediaPlayer === "function"
+            && typeof $.fn.mediaPlayerSize === "function") {
             callback();
             return;
         }
@@ -312,6 +313,7 @@ var EDITOR = (function ($, parent) {
         const pickerScriptChain = [
             { url: "modules/common/js/popcorn/popcorn-complete.js" },
             { url: "modules/common/mediaelement/mediaelement-and-player.js" },
+            { url: "modules/common/js/mediaelement-sizing.js" },
             { url: "modules/xerte/parent_templates/Nottingham/common/js/mediaPlayer.js", optional: true },
             { url: "modules/common/js/popcorn/config/peertube_urls.js", optional: true },
             { url: "modules/common/js/popcorn/plugins/popcorn.mediaconstructor.js" }
@@ -391,6 +393,9 @@ var EDITOR = (function ($, parent) {
 
     // called when lightbox is closed
     function destroyPlayer(state) {
+        if (state.resizeObserver) {
+            state.resizeObserver.disconnect();
+        }
         if (state.popcornInstance) {
             try {
                 state.popcornInstance.pause();
@@ -435,6 +440,15 @@ var EDITOR = (function ($, parent) {
             state.youtubeStartParam = true;
         }
         state.popcornInstance = loadMedia($holder, "video", mediaData, true);
+        if ($holder.find("video").length) {
+            // Metadata and window resizes must retain the picker's frame dimensions.
+            const resizePlayer = function () {
+                $holder.mediaPlayerSize($holder.width(), $holder.height());
+            };
+            resizePlayer();
+            state.resizeObserver = new ResizeObserver(resizePlayer);
+            state.resizeObserver.observe($holder[0]);
+        }
         let readyDone = false;
         const fireReadyOnce = function () {
             if (readyDone || !state.popcornInstance) {

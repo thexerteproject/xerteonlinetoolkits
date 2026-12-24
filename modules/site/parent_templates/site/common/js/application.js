@@ -5207,7 +5207,8 @@ var XBOOTSTRAP = (function ($, parent) { var self = parent.VARIABLES = {};
 					}
 
 					var result = variables.reduce(function(accumulator, variable) {
-						return accumulator.replace(new RegExp('\\[' + variable.name + '\\]', 'g'), checkDecimalSeparator(variable.value));
+						// Use the stored numeric format for arithmetic; localize only the result.
+						return accumulator.replace(new RegExp('\\[' + variable.name + '\\]', 'g'), variable.value);
 					}, dynamicCalcs[id][0]);
 					round = dynamicCalcs[id][1];
 
@@ -5219,7 +5220,8 @@ var XBOOTSTRAP = (function ($, parent) { var self = parent.VARIABLES = {};
 					}
 					catch (e) {}
 
-					$('.x_dyn_' + id).html(checkDecimalSeparator(result));
+					result = checkDecimalSeparator(result);
+					$('.x_dyn_' + id).html(result);
 					return '<span class="x_var x_dyn_' + id + '">' + result + '</span>';
 				}
 			);
@@ -5233,19 +5235,15 @@ var XBOOTSTRAP = (function ($, parent) { var self = parent.VARIABLES = {};
 					var thisTag = tags[p];
 
 					if (tempText.indexOf('[' + variables[k].name + ']') != -1) {
-						let $tempText;
-						try {
-							$tempText = $(tempText).length == 0 ? $('<span>' + tempText + '</span>') : $(tempText);
-						} catch (e) {
-							$tempText = $('<span>' + tempText + '</span>');
-						}
+						// Parse inside a container to retain text nodes and include root tags in find().
+						const $tempText = $('<div>').html(tempText);
 						for (var m=0; m<$tempText.find(thisTag).length; m++){
 							var tempTag = $tempText.find(thisTag)[m].outerHTML,
 								regExp2 = new RegExp('\\[' + variables[k].name + '\\]', 'g');
 							tempTag = tempTag.replace(regExp2, checkDecimalSeparator(variables[k].value));
 							$($tempText.find(thisTag)[m]).replaceWith(tempTag);
 						}
-						tempText = $tempText.map(function(){ return this.outerHTML; }).get().join('');
+						tempText = $tempText.html();
 					}
 				}
 

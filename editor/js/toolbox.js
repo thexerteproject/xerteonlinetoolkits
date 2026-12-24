@@ -3226,7 +3226,7 @@ var EDITOR = (function ($, parent) {
                 };
             case 'imageSequence':
                 return {
-                    "case": quickFillCount(attributes["qfCase"] || "3"),
+                    "case": quickFillCount(attributes["qfCase"], "3"),
                     "imgSeries": quickFillCount(attributes["qfImgSeries"], "3"),
                     "singleImg": quickFillCount(attributes["qfSingleImg"], "5"),
                 };
@@ -3278,7 +3278,7 @@ var EDITOR = (function ($, parent) {
                 };
             case 'buttonSequence':
                 return {
-                    "button": quickFillCount(attributes["qfButton"], "5"),
+                    "button": quickFillCount(attributes["qfNodeButton"], "5"),
                 };
             case 'categories':
                 return {
@@ -3314,8 +3314,8 @@ var EDITOR = (function ($, parent) {
                     "description": quickFillCount(attributes["qfDescription"], "1"),
                     "tableDoc": quickFillCount(attributes["qfTableDoc"], "1"),
                     "checkbox": quickFillCount(attributes["qfCheckbox"], "1"),
-                    "textArea": quickFillCount(attributes["qfTextArea"], "1"),
-                    "textBox": quickFillCount(attributes["qfTextBox"], "1"),
+                    "textarea": quickFillCount(attributes["qfTextArea"], "1"),
+                    "textbox": quickFillCount(attributes["qfTextBox"], "1"),
                 };
             case 'section':
                 return {
@@ -3325,8 +3325,8 @@ var EDITOR = (function ($, parent) {
                     "description": quickFillCount(attributes["qfDescription"], "1"),
                     "tableDoc": quickFillCount(attributes["qfTableDoc"], "1"),
                     "checkbox": quickFillCount(attributes["qfCheckbox"], "1"),
-                    "textArea": quickFillCount(attributes["qfTextArea"], "1"),
-                    "textBox": quickFillCount(attributes["qfTextBox"], "1"),
+                    "textarea": quickFillCount(attributes["qfTextArea"], "1"),
+                    "textbox": quickFillCount(attributes["qfTextBox"], "1"),
                 };
             case 'dragDropLabel':
                 return {
@@ -3383,7 +3383,7 @@ var EDITOR = (function ($, parent) {
                 };
             case 'crossword':
                 return {
-                    "wordAndHint": quickFillCount(attributes["qfWordAndHint"], "6"),
+                    "wordAndHint": quickFillCount(attributes["qfWordAndHin"], "6"),
                 };
             case 'links':
                 return {
@@ -5389,9 +5389,9 @@ var EDITOR = (function ($, parent) {
                 }
                 var fieldName = child.name;
                 var fieldLabel = child.value.label || fieldName;
-                var fieldValue = (formState && formState[fieldName] !== undefined && formState[fieldName] !== '')
+                var fieldValue = (formState && formState[fieldName] !== undefined && formState[fieldName] !== null)
                     ? formState[fieldName]
-                    : (child.value.defaultValue || '');
+                    : (child.value.defaultValue ?? '');
                 if (typeof fieldValue === 'string' && fieldValue.indexOf('<') >= 0) {
                     fieldValue = stripP(fieldValue);
                 }
@@ -5519,11 +5519,14 @@ var EDITOR = (function ($, parent) {
         var lo_attributes = lo_data['treeroot']['attributes'];
         formState = { ...attributes };
         if (mode === 'initialize') {
-            //if not exists or empty option =>
+            // Quick Fill retains intentional blanks; missing values use the initial defaults.
             for (let input = 0; input < groupChildren.length; input++) {
                 //get data from previous ai generation
-                if (attributes[groupChildren[input].name] !== undefined && attributes[groupChildren[input].name] !== ""){
-                    formState[groupChildren[input].name] = attributes[groupChildren[input].name];
+                const savedValue = attributes[groupChildren[input].name];
+                const hasSavedValue = savedValue !== undefined &&
+                    (group === 'QFGroup' ? savedValue !== null : savedValue !== "");
+                if (hasSavedValue) {
+                    formState[groupChildren[input].name] = savedValue;
                 } else if (groupChildren[input].value.defaultValue !== undefined) {
                     //get default values for form
                     formState[groupChildren[input].name] = groupChildren[input].value.defaultValue;
@@ -6869,8 +6872,17 @@ var EDITOR = (function ($, parent) {
                                 $(gridId).trigger('reloadGrid');
                                 $.featherlight.current().close();
                             },
-                            error: () => {
-                                // error message here.
+                            error: xhr => {
+                                if (xhr.status === 400) {
+                                    try {
+                                        const response = JSON.parse(xhr.responseText);
+                                        if (response.message) {
+                                            alert(response.message);
+                                        }
+                                    } catch (e) {
+                                        // Ignore responses that are not JSON upload errors.
+                                    }
+                                }
                             }
                         });
                     }

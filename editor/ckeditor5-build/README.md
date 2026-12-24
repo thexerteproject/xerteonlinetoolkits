@@ -54,6 +54,8 @@ both locations. PHP tests remain separate; see the root `tests/README.txt`.
 | Node | Actual CKEditor translation service for all shipped languages, override precedence, failed language downloads, concurrent language loading, legacy toolbar mapping, media URLs, theme selection, Source synchronization, async cleanup, table CSS, and existing dimension/link/lightbox/math helpers |
 | Initial browser check | Installed version matches `package.json`; explicit custom-plugin inventory and toolbar controls; English/Dutch; Classic, iframe, and Inline editors |
 | Legacy-content fixtures | Styled DIVs, text languages, nested lists, table headers/captions/merged cells, images/alt text, Xerte page links, lightboxes, icons, ruby, equation source, audio settings, and columns through repeated save/reload cycles |
+| Panel styles | Inline and block panel creation, removal, typing and undo/redo; all numbered panels/highlights remain one box across formatting, with clickable new/legacy links through Source/reload; CKEditor 4 attributes, editor/player CSS and themed menu samples |
+| Special Container | CKEditor 4 per-paragraph DIV conversion in all three modes; original CSS serialization, custom attributes, Source/reload, removal, formatting clear, undo/redo, list/table content and earlier migration containers |
 | Lifecycle fixture | Undo/redo, bridge get/set data, read-only state, Inline Source Save/Cancel, iframe fullscreen/height, independent fields, destroy/recreate |
 | Contextual toolbar fixture | Image/table controls mount in the wizard document, remain within the viewport, and pass hit testing on a scrolled page, in fullscreen, and after leaving fullscreen |
 | General iframe fixtures | Live webpage previews, visible/hit-tested properties icon, actual resize drags, shared media/iframe dialogs, legacy properties and attribute/theme preservation, Source/reload, cancel, undo/redo, read-only and cleanup in all three modes |
@@ -68,6 +70,11 @@ The browser runner visits fixtures sequentially in an iframe, captures explicit
 completion or errors, and produces a copyable report. Individual links allow
 debugging a check on its own. Browser test assets receive fresh cache keys.
 The old `v49-smoke.html` URL redirects to the reusable `smoke.html` check.
+
+Numbered panels/highlights now wrap formatting and links in one span. Loading an
+older link around a panel may move the link inside it: linked text and its URL
+survive, while the panel's padding need not remain clickable. Exact nesting of
+overlapping custom spans is not preserved by this conversion.
 
 The optional headless runner uses Node 24 and a separate temporary browser
 profile. `XERTE_TEST_BROWSER` selects another Chrome/Edge executable;
@@ -109,6 +116,11 @@ media widgets and explicit HTML Embed blocks retain their own controls.
    returning to removed `/src/` imports. Review editor creation, translations,
    conversion rules, table styles, and the iframe plugin's private CKEditor hooks.
    Keep the bridge's `CKEDITOR.instances`/jQuery compatibility behavior.
+
+   Special Container also filters the v49 RemoveFormat command's
+   `_getFormattingAttributes` iterator so clearing inline formatting preserves
+   its block styles. Recheck `special-container.html` after an upstream change;
+   its checks cover both normal undo and a no-op clear without an extra undo step.
 
    In iframe mode, floating UI must stay in the wizard document. CKEditor 49
    otherwise follows the editable into the content iframe, while Xerte's balloon

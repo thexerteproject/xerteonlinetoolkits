@@ -7,7 +7,12 @@
 <link rel="stylesheet" href="../../../modules/common/mediaelement/mediaelementplayer-legacy.min.css">
 <link rel="stylesheet" href="../../../modules/common/mediaelement/xerte-player.css">
 <style>#preview{width:800px;margin:20px}#results{white-space:pre-wrap}button[data-test-user-gesture]{margin:16px}</style>
-<pre id="results">Running...</pre><button data-test-user-gesture disabled>Enter fullscreen to test Bootstrap/Site</button><div id="editor"></div><section id="preview"></section>
+<!-- Use Site's normal non-shrinking content wrapper. A direct flex-child section
+     shrinks in the suite's short iframe, adding a scrollbar to the video panel. -->
+<main id="aboveFooter">
+<p>These checks need four separate clicks, one per case. Click the test button below whenever it becomes available. Each check enters and exits fullscreen automatically.</p>
+<pre id="results">Preparing the editor and fullscreen checks...</pre><button data-test-user-gesture disabled>Preparing the first check...</button><div id="editor"></div><section id="preview"></section>
+</main>
 <script src="test-page.js"></script>
 <script src="../../../modules/site/parent_templates/site/common/js/jquery-1.9.1.min.js"></script>
 <script src="../../../modules/common/mediaelement/mediaelement-and-player.min.js"></script>
@@ -28,6 +33,7 @@ $.fn.ready=function(callback){return callback.name==='init'?this:originalReady.c
  const src=new URL('../../../src/popcorn-js/test/trailer.mp4',location.href).href;
  const delay=ms=>new Promise(r=>setTimeout(r,ms)),assert=(ok,message)=>{if(!ok)throw new Error(message)};
  async function waitFor(check,message){for(let i=0;i<100;i++){if(check())return;await delay(50)}throw new Error(message)}
+ function progress(message){document.querySelector('#results').textContent=passed.concat(message).join('\n')}
  function fail(error){document.querySelector('#results').textContent=passed.join('\n')+'\nFAIL: '+error.stack;document.documentElement.dataset.testStatus='failed';button.disabled=true}
  function fits(video,w,h,label){for(const element of [video,$(video).closest('.mejs-container')[0]]){const box=element.getBoundingClientRect();assert(Math.abs(box.width-w)<1.1&&Math.abs(box.height-h)<1.1,label+': '+element.tagName+' '+box.width+'x'+box.height+' != '+w+'x'+h+'; '+JSON.stringify(Array.from($(video).parents().slice(0,8),item=>({className:item.className,width:$(item).width(),height:$(item).height(),style:item.getAttribute('style')}))))}}
  const cases=[['rich-text','button'],['rich-text','browser'],['dedicated','button'],['dedicated','browser']];let index=0,video,saved;
@@ -40,6 +46,7 @@ $.fn.ready=function(callback){return callback.name==='init'?this:originalReady.c
    passed.push('PASS: Site hidden sections and carousel video layouts resize their existing players');
    button.disabled=true;document.querySelector('#results').textContent=passed.join('\n');document.documentElement.dataset.testStatus='passed';return;
   }
+  progress('Preparing check '+(index+1)+'/'+cases.length+'...');
   Popcorn.instances.slice().forEach(instance=>instance.destroy());$('#preview video').each(function(){if(this.player)this.player.remove()});$('#preview').width(800).empty();
   if(cases[index][0]==='rich-text')preview.innerHTML=saved;
   else{const media=setUpVideo(src,'4:3','fullscreen');preview.innerHTML=media[0];$('.vidHolder',preview).data('iframeRatio',media[1])}
@@ -47,10 +54,15 @@ $.fn.ready=function(callback){return callback.name==='init'?this:originalReady.c
   if(cases[index][0]==='dedicated')videoResize($(video).closest('.popcornMedia'));
   await delay(180);assert(getComputedStyle(preview.querySelector('.mejs-controls')).height==='30px','Site did not load the established skin');
   const seek=Math.min(1,video.duration/2);video.currentTime=seek;await waitFor(()=>!video.seeking&&Math.abs(video.currentTime-seek)<.05,'Could not set a nonzero playback position');
-  button.disabled=false;button.textContent='Test Site '+cases[index][0]+' ('+cases[index][1]+' exit)';document.documentElement.dataset.testStatus='awaiting-gesture';
+  button.disabled=false;button.textContent='Run check '+(index+1)+'/'+cases.length+': Site '+cases[index][0]+' ('+cases[index][1]+' exit)';
+  progress('WAITING FOR YOUR CLICK: '+button.textContent+'. Use the test button below, rather than the controls on the video.');document.documentElement.dataset.testStatus='awaiting-gesture';
  }
  button.addEventListener('click',()=>{
   if(button.disabled)return;button.disabled=true;document.documentElement.dataset.testStatus='running';
+  progress('Running check '+(index+1)+'/'+cases.length+'...');
+  // The position check needs a stationary baseline, even if the person running
+  // the fixture played the video while waiting for the next fullscreen check.
+  video.pause();
   const [kind,exit]=cases[index],player=video.player,$frame=$(video).closest('.mejs-container'),$holder=$(video).closest('.x_videoContainer');
   const w=$frame.width(),h=$frame.height(),currentTime=video.currentTime;
   $frame.find('.mejs-fullscreen-button button')[0].click();
@@ -61,7 +73,8 @@ $.fn.ready=function(callback){return callback.name==='init'?this:originalReady.c
    if(exit==='button')$frame.find('.mejs-fullscreen-button button')[0].click();else await document.exitFullscreen();
    await waitFor(()=>!document.fullscreenElement&&!player.isFullScreen&&!player.isNativeFullScreen,'Browser did not leave native fullscreen');
    await delay(700);fits(video,w,h,'Site '+kind+' fullscreen return');
-   assert(Math.abs(video.currentTime-currentTime)<.1,'Site lost playback position after fullscreen');
+   assert(video.paused,'Site '+kind+' unexpectedly resumed playback after fullscreen');
+   assert(Math.abs(video.currentTime-currentTime)<.1,'Site '+kind+' lost playback position after fullscreen: '+currentTime+'s before, '+video.currentTime+'s after');
    $('#preview').width(600);window.dispatchEvent(new Event('resize'));await delay(250);
    const width=kind==='rich-text'?450:600,height=kind==='rich-text'?240:450;
    fits(video,width,height,'Site '+kind+' narrower layout');assert(Math.abs($holder.width()-width)<1.1&&Math.abs($holder.height()-height)<1.1,'Site holder did not follow its content width');

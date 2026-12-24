@@ -6,7 +6,8 @@
 <link rel="stylesheet" href="../../../modules/common/mediaelement/xerte-player.css">
 <link rel="stylesheet" href="../../../modules/xerte/parent_templates/Nottingham/models/textVideo.css">
 <style>body{overflow:auto}#fixture{width:800px;min-height:400px;margin:30px}#results{white-space:pre-wrap}button[data-test-user-gesture]{margin:16px}</style>
-<pre id="results">Running...</pre><button data-test-user-gesture disabled>Enter fullscreen to test the return size</button><div id="fixture"></div>
+<p>These checks need four separate clicks, one per case. Click the test button below whenever it becomes available. Each check enters and exits fullscreen automatically.</p>
+<pre id="results">Preparing fullscreen checks...</pre><button data-test-user-gesture disabled>Preparing the first check...</button><div id="fixture"></div>
 <script src="test-page.js"></script>
 <script src="../../../modules/common/js/jquery-1.9.1.min.js"></script>
 <script src="../../../modules/common/mediaelement/mediaelement-and-player.js"></script>
@@ -25,6 +26,7 @@ function x_pageLoaded(){}function x_pageContentsUpdated(){}function XTVideo(){}f
  const src=new URL('../../../src/popcorn-js/test/trailer.mp4',location.href).href,button=document.querySelector('[data-test-user-gesture]'),passed=[];
  const delay=ms=>new Promise(r=>setTimeout(r,ms)),assert=(ok,message)=>{if(!ok)throw new Error(message)};
  async function waitFor(check,message){for(let i=0;i<100;i++){if(check())return;await delay(50)}throw new Error(message)}
+ function progress(message){document.querySelector('#results').textContent=passed.concat(message).join('\n')}
  function fail(error){document.querySelector('#results').textContent=passed.join('\n')+'\nFAIL: '+error.stack;document.documentElement.dataset.testStatus='failed';button.disabled=true}
  async function model(name){
   const html=await(await fetch('../../../modules/xerte/parent_templates/Nottingham/models/'+name+'.html')).text();
@@ -50,10 +52,13 @@ function x_pageLoaded(){}function x_pageContentsUpdated(){}function XTVideo(){}f
  const cases=[['title','button',false],['title','browser',true],['textVideo','button',false],['textVideo','browser',true]];let index=0,video;
  async function next(){
   if(index===cases.length){button.disabled=true;document.querySelector('#results').textContent=passed.join('\n');document.documentElement.dataset.testStatus='passed';return}
-  video=await prepare(cases[index][0]);button.disabled=false;button.textContent='Test '+cases[index][0]+' fullscreen ('+cases[index][1]+' exit)';document.documentElement.dataset.testStatus='awaiting-gesture';
+  progress('Preparing check '+(index+1)+'/'+cases.length+'...');
+  video=await prepare(cases[index][0]);button.disabled=false;button.textContent='Run check '+(index+1)+'/'+cases.length+': '+cases[index][0]+' fullscreen ('+cases[index][1]+' exit)';
+  progress('WAITING FOR YOUR CLICK: '+button.textContent+'. Use the test button below, rather than the controls on the video.');document.documentElement.dataset.testStatus='awaiting-gesture';
  }
  button.addEventListener('click',()=>{
   if(button.disabled)return;button.disabled=true;document.documentElement.dataset.testStatus='running';
+  progress('Running check '+(index+1)+'/'+cases.length+'...');
   const [name,exit,transient]=cases[index],player=video.player,$frame=$(video).closest('.mejs-container'),w=$frame.width(),h=$frame.height();
   const $panel=name==='title'?$('#mediaHolder .mediaPanel'):$('#pageVideo');
   const panelStyle=$panel.attr('style');

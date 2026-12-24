@@ -119,29 +119,28 @@
 		
 		// function resizes media controls
 		this.resizeMedia = function($holder) {
-			// resize if the media is now the wrong size for its holder
-			// this is done by manually triggering the window resize event (mediaelement.js listens to this event)
-			
+			// Audio controls below still need one window resize notification.
 			var triggerResize = true;
 			$(".popcornMedia video").each(function(i) {
 				var	$this = $(this),
-					$popcornMedia = $this.closest(".popcornMedia");
-				var titleHeight = $(".panelTitle").outerHeight(true) || 0;
-				
-				var tempW = $popcornMedia.data("max-width");
-				var tempH = $popcornMedia.data("max-height") - titleHeight;
-				if (tempW > $popcornMedia.closest(".layoutPanel").width()) {
-					var scale = $popcornMedia.closest(".layoutPanel").width() / tempW;
-					tempW = $popcornMedia.closest(".layoutPanel").width();
-					tempH = Math.floor(tempH * scale);
-				}
-				if (tempH > $popcornMedia.closest(".layoutPanel").height() - titleHeight) {
-					var scale = ($popcornMedia.closest(".layoutPanel").height() - titleHeight) / tempH;
-					tempH = $popcornMedia.closest(".layoutPanel").height() - titleHeight;
-					tempW = Math.floor(tempW * scale);
-				}
+					$popcornMedia = $this.closest(".popcornMedia"),
+					$panel = $popcornMedia.closest(".layoutPanel"),
+					titleHeight = $panel.children(".panelTitle").outerHeight(true) || 0,
+					videoWidth = $popcornMedia.data("max-width"),
+					videoHeight = $popcornMedia.data("max-height"),
+					availableWidth = $panel.width(),
+					availableHeight = $panel.height() - titleHeight;
+
+				// Initial setup runs before metadata arrives. Reserve title space
+				// in the panel, preserving the video's own aspect ratio.
+				if (!(videoWidth > 0 && videoHeight > 0 && availableWidth > 0 && availableHeight > 0)) return;
+				var scale = Math.min(1, availableWidth / videoWidth, availableHeight / videoHeight),
+					tempW = Math.floor(videoWidth * scale),
+					tempH = Math.floor(videoHeight * scale);
 				
 				$popcornMedia.css({
+						"width"     :tempW,
+						"height"    :tempH,
 						"max-width"	:tempW,
 						"max-height":tempH
 					});
@@ -150,10 +149,7 @@
 					$(this).css("max-height", $(this).parent().css("max-height"));
 				});
 
-				if ($this.width() != $popcornMedia.width() && triggerResize == true) {
-					triggerResize = false;
-					$x_window.resize();
- 				}
+				$popcornMedia.mediaPlayerSize(tempW, tempH);
 				if ($popcornMedia.next().hasClass("transcriptHolder")) {
 					$popcornMedia.next().width($popcornMedia.width());
 				}

@@ -10,6 +10,7 @@ const runnerSource = ( await readFile( new URL( './browser-runner.js', import.me
 // Run the actual runner with controlled iframe load events and a manual clock.
 function runnerHarness() {
 	let poll, load, frame, now = 0, documentReads = 0, removed = false, cleared = false;
+	let status = 'passed', scrolled = false;
 	const context = vm.createContext( {
 		browserChecks: [], pageResult, URL, location: { href: 'https://example.test/tests/index.html' },
 		Date: { now: () => now },
@@ -21,8 +22,9 @@ function runnerHarness() {
 					addEventListener( type, callback ) { if ( type === 'load' ) load = callback; },
 					get contentDocument() {
 						documentReads++;
-						return { documentElement: { dataset: { testStatus: 'passed' } }, querySelector: () => ( { textContent: 'PASS: complete' } ) };
+						return { documentElement: { dataset: { testStatus: status } }, querySelector: () => ( { textContent: status === 'passed' ? 'PASS: complete' : 'Waiting for the next check' } ) };
 					},
+					scrollIntoView() { scrolled = true; },
 					remove() { removed = true; }
 				};
 				return frame;
@@ -32,8 +34,10 @@ function runnerHarness() {
 	} );
 	vm.runInContext( runnerSource, context );
 	return {
-		start: () => context.runPage( { name: 'Fixture', url: 'smoke.html' }, 1 ),
+		start: onProgress => context.runPage( { name: 'Fixture', url: 'smoke.html' }, 1, onProgress ),
 		poll: () => poll(), load: () => load(), advance: milliseconds => { now += milliseconds; },
+		setStatus: value => { status = value; },
+		interaction: () => ( { allowFullscreen: frame.allowFullscreen, scrolled } ),
 		state: () => ( { documentReads, removed, cleared } )
 	};
 }
@@ -54,6 +58,30 @@ test( 'runner reports a real timeout when an iframe never loads', async () => {
 	runner.advance( 90001 ); runner.poll();
 	assert.match( ( await result ).output, /No final result within 90 seconds/ );
 	assert.deepEqual( runner.state(), { documentReads: 0, removed: true, cleared: true } );
+} );
+
+test( 'runner exposes required fullscreen clicks and gives the following check its own timeout', async () => {
+	const runner = runnerHarness(), progress = [];
+	runner.setStatus( 'awaiting-gesture' );
+	const result = runner.start( status => progress.push( status ) );
+	runner.load(); runner.poll();
+	assert.deepEqual( runner.interaction(), { allowFullscreen: true, scrolled: true } );
+	assert.deepEqual( progress, [ 'awaiting-gesture' ] );
+	runner.advance( 85000 ); runner.poll();
+	assert.equal( runner.state().removed, false );
+	runner.setStatus( 'running' ); runner.poll();
+	runner.advance( 6000 ); runner.poll();
+	assert.equal( runner.state().removed, false );
+	runner.setStatus( 'passed' ); runner.poll();
+	assert.equal( ( await result ).status, 'passed' );
+	assert.deepEqual( progress, [ 'awaiting-gesture', 'running', 'passed' ] );
+} );
+
+test( 'fullscreen checks waiting for interaction report the missing click instead of a stalled test', () => {
+	const result = pageResult( { status: 'awaiting-gesture', output: 'Check 2/4' }, true );
+	assert.equal( result.status, 'failed' );
+	assert.match( result.output, /Check 2\/4/ );
+	assert.match( result.output, /No click received within 90 seconds/ );
 } );
 
 test( 'browser runner waits for explicit completion instead of accepting partial PASS output', () => {

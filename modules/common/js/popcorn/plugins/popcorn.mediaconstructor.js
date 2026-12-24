@@ -74,6 +74,8 @@ this.loadMedia = function($holder, mediaType, mediaData, mainMedia = true) {
                 width: "100%",
                 height: "100%",
                 autoPlay: mediaData.autoplay,
+                element: mediaData.element,
+                title: mediaData.element ? mediaData.tip : undefined,
                 pageName: mediaData.pageName ? mediaData.pageName : "mediaLesson"
             };
 

@@ -186,7 +186,6 @@ if ($section === 'preferences') {
     <div class="preferences-modal-footer">
         <div class="preferences-save-status" role="status" aria-live="polite" data-saved-message="<?php echo htmlspecialchars(USER_SETTINGS_PREFERENCES_SAVED, ENT_QUOTES, 'UTF-8'); ?>" data-error-message="<?php echo htmlspecialchars(USER_SETTINGS_PREFERENCES_SAVE_FAILED, ENT_QUOTES, 'UTF-8'); ?>"></div>
         <button type="button" class="preferences-btn preferences-btn-reset"><?php echo USER_SETTINGS_RESET_DEFAULTS; ?></button>
-        <button type="button" class="preferences-btn preferences-btn-cancel"><?php echo USER_SETTINGS_CANCEL; ?></button>
         <button type="button" class="preferences-btn preferences-btn-save"><?php echo USER_SETTINGS_SAVE; ?></button>
     </div>
 </div>

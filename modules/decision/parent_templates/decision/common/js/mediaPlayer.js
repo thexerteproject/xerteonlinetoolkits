@@ -140,11 +140,11 @@
 					classPrefix: 'mejs-', // use the class used in old version so we don't have to update use of the classes in page models & themes
 					
 					success: function (mediaElement, domObject) {
-						// forces Jaws screen reader to find label for button
+						// Keep the JAWS text fallback visually hidden even when themes resize buttons.
 						var $container = $(mediaElement).parents(".mejs-container");
-						$container.find(".mejs-playpause-button button").html(x_mediaText[1].label);
-						$container.find(".mejs-volume-button button").html(x_mediaText[2].label);
-						$container.find(".mejs-fullscreen-button button").html(x_mediaText[3].label);
+						$container.find(".mejs-playpause-button button").empty().append($('<span class="mejs-offscreen"></span>').text(x_mediaText[1].label));
+						$container.find(".mejs-volume-button button").empty().append($('<span class="mejs-offscreen"></span>').text(x_mediaText[2].label));
+						$container.find(".mejs-fullscreen-button button").empty().append($('<span class="mejs-offscreen"></span>').text(x_mediaText[3].label));
 						$container.find(".mejs-overlay-play").attr("aria-hidden", true);
 						
 						if (opts.title != undefined && opts.title != '') {

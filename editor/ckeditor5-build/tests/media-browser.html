@@ -40,7 +40,9 @@
 			let dialog = open( 'mediaEmbed' );
 			let browse = button( dialog, 'Browse Server' );
 			assert( browse && !browse.disabled, name + ': missing browse button' );
-			const chosen = new URL( '/xotlatest/USER-FILES/demo/video.mp4?x=1&y=2', location.href ).href;
+			// Use a real bundled clip: the editor previews the selected URL even
+			// though this test mocks the file picker rather than testing playback.
+			const chosen = new URL( '../../../src/popcorn-js/test/trailer.mp4?x=1&y=2', location.href ).href;
 			let popupUrl;
 			window.open = url => { popupUrl = url; queueMicrotask( () => window.__xerteCke5FilePickerResolve( chosen ) ); return { closed: false }; };
 			browse.click(); await pause();
@@ -69,11 +71,12 @@
 			assert( field( dialog, 'URL' ).value === chosen && !browse.disabled, name + ': cancelled picker changed source' );
 			field( dialog, 'URL' ).value = 'https://example.test/unsupported.pdf'; await submit( dialog );
 			assert( field( dialog, 'URL' ).validationMessage, name + ': unsupported file not rejected' );
-			window.open = () => { queueMicrotask( () => window.__xerteCke5FilePickerResolve( 'clips/replacement.webm' ) ); return { closed: false }; };
+			const replacement = '../../../src/popcorn-js/test/trailer.mp4?replacement=1&name=two';
+			window.open = () => { queueMicrotask( () => window.__xerteCke5FilePickerResolve( replacement ) ); return { closed: false }; };
 			browse.click(); await pause();
 			assert( !field( dialog, 'URL' ).validationMessage, name + ': picker left stale validation error' );
 			await submit( dialog );
-			assert( media.getAttribute( 'url' ) === new URL( 'clips/replacement.webm', document.baseURI ).href, name + ': relative file path not resolved' );
+			assert( media.getAttribute( 'url' ) === new URL( replacement, document.baseURI ).href, name + ': relative file path not resolved' );
 			editor.execute( 'undo' );
 			assert( media.getAttribute( 'url' ) === chosen, name + ': update did not undo together' );
 			dialog = open( 'menuBar:mediaEmbed' );

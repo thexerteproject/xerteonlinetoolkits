@@ -9,23 +9,31 @@ const entries = browserChecks.map( check => {
 	return { ...check, row, state };
 } );
 
-function runPage( check, runId ) {
+function runPage( check, runId, onProgress = () => {} ) {
 	return new Promise( resolve => {
 		const frame = document.createElement( 'iframe' );
 		frame.title = check.name;
+		frame.allowFullscreen = true;
 		const url = new URL( check.url, location.href ); url.searchParams.set( 'testRun', runId );
 		let loaded = false;
 		frame.addEventListener( 'load', () => { loaded = true; } );
 		frame.src = url.href;
 		document.querySelector( '#active' ).replaceChildren( frame );
-		const start = Date.now();
+		let start = Date.now(), previousStatus;
 		const poll = setInterval( () => {
 			let result;
 			try {
 				const doc = loaded ? frame.contentDocument : null;
 				const root = doc?.documentElement;
+				const status = root?.dataset.testStatus;
+				if ( status !== previousStatus ) {
+					start = Date.now();
+					previousStatus = status;
+					onProgress( status );
+					if ( status === 'awaiting-gesture' ) frame.scrollIntoView( { block: 'start' } );
+				}
 				result = pageResult( {
-					status: root?.dataset.testStatus,
+					status,
 					runtimeFailure: root?.dataset.runtimeFailure,
 					output: doc?.querySelector( '#results' )?.textContent || ''
 				}, Date.now() - start >= 90000 );
@@ -51,7 +59,10 @@ document.querySelector( '#run' ).addEventListener( 'click', async event => {
 		for ( const entry of entries ) {
 			summary.textContent = `Running ${ results.length + 1 }/${ entries.length }: ${ entry.name }`;
 			entry.state.textContent = ' — running';
-			const result = await runPage( entry, Date.now() );
+			const result = await runPage( entry, Date.now(), status => {
+				entry.state.textContent = status === 'awaiting-gesture' ? ' — waiting: click the test button in the frame below' : ' — running';
+				summary.textContent = `${ results.length + 1 }/${ entries.length }: ${ entry.name }${ status === 'awaiting-gesture' ? ' — click the test button below for the next fullscreen check.' : ' — running' }`;
+			} );
 			results.push( result );
 			entry.state.textContent = ' — ' + result.status.toUpperCase();
 			entry.row.dataset.status = result.status;

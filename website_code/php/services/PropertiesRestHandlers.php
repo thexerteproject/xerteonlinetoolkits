@@ -840,12 +840,26 @@ function properties_rest_lti_update(array $params)
         ApiResponse::error(403, 'forbidden', 'No access');
         return;
     }
+    // The REST panel calls this tsugi_privateonly; the legacy updater uses tsugi_useprivateonly.
+    if (isset($params['tsugi_privateonly']) && !isset($params['tsugi_useprivateonly'])) {
+        $params['tsugi_useprivateonly'] = $params['tsugi_privateonly'];
+    }
     foreach ($params as $k => $v) {
+        // JSON booleans must match the form values expected by the legacy updater.
+        if (is_bool($v)) {
+            $v = $v ? 'true' : 'false';
+        }
         $_POST[$k] = $v;
         $_REQUEST[$k] = $v;
     }
+    $buffer_level = ob_get_level();
     ob_start();
-    include dirname(__FILE__) . '/../properties/lti_update.php';
-    ob_end_clean();
+    try {
+        include dirname(__FILE__) . '/../properties/lti_update.php';
+    } finally {
+        while (ob_get_level() > $buffer_level) {
+            ob_end_clean();
+        }
+    }
     ApiResponse::success(properties_rest_tsugi_payload((int) $template_id, PROPERTIES_LIBRARY_TSUGI_UPDATED));
 }

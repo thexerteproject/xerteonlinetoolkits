@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Player labels under responsive button styles</title>
+<style>
+body{margin:12px;font:14px Arial;background:white;color:#222}
+#examples{display:grid;grid-template-columns:repeat(3,410px);gap:12px}
+iframe{width:410px;height:225px;border:1px solid #ccc}
+#results{white-space:pre-wrap}
+/* Deliberately override the player's font-size:0, including in the old viewer. */
+.panel button,.panelContent button{font-size:20px!important}
+</style>
+<pre id="results">Running...</pre><div id="examples"></div><div class="panel" id="fixture"></div>
+<script src="test-page.js"></script>
+<script>
+var x_volume=.8,m_volume=.8,x_audioBarH=30,x_currentPage=0;
+var x_mediaText=['Stop','Play/Pause','Mute & unmute','Fullscreen','Captions','Video','Transcript'].map(label=>({label}));
+var x_templateLocation='modules/xerte/parent_templates/Nottingham/';
+var x_pageInfo=[{type:'labelFixture'}],x_browserInfo={mobile:false};
+var labelFixture={mediaMetadata(){},mediaFunct(){}};
+(async()=>{
+ const name=new URL(location.href).searchParams.get('case');
+ const assert=(value,message)=>{if(!value)throw new Error(message)};
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const waitFor=async(check,message,attempts=150)=>{for(let i=0;i<attempts;i++){if(check())return;await delay(100)}throw new Error(message)};
+ const root='../../../',common=root+'modules/common/mediaelement/';
+ const nottingham=root+'modules/xerte/parent_templates/Nottingham/common/';
+ async function asset(url,script=false){await new Promise((resolve,reject)=>{
+  const item=document.createElement(script?'script':'link');
+  if(script)item.src=url;else{item.rel='stylesheet';item.href=url}
+  item.onload=resolve;item.onerror=()=>reject(new Error('Missing asset: '+url));document.head.append(item);
+ })}
+ try{
+  if(!name){
+   const cases=['nottingham-video','nottingham-audio','nottingham-footer','popcorn-video','popcorn-audio','decision-video','decision-audio','site-video','site-audio','me4-default','legacy-viewer'];
+   const frames=cases.map(id=>{
+    const frame=document.createElement('iframe');frame.title=id;frame.src='player-labels.html?case='+id;
+    document.querySelector('#examples').append(frame);return frame;
+   });
+   await waitFor(()=>frames.every(frame=>['passed','failed'].includes(frame.contentDocument?.documentElement.dataset.testStatus)),'Label cases did not finish',600);
+   const results=frames.map(frame=>frame.contentDocument.querySelector('#results').textContent);
+   document.querySelector('#results').textContent=results.join('\n');
+   assert(frames.every(frame=>frame.contentDocument.documentElement.dataset.testStatus==='passed'),'Some label cases failed');
+  }else{
+   const legacy=name==='legacy-viewer',site=name.startsWith('site-'),decision=name.startsWith('decision-');
+   const raw=name==='me4-default',popcorn=name.startsWith('popcorn-');
+   const audio=name.includes('audio')||name.endsWith('footer');
+   if(site){
+    await asset(root+'modules/site/parent_templates/site/common/css/bootstrap.css');
+    await asset(root+'modules/site/parent_templates/site/common/css/custom.css');
+   }else if(!legacy){
+    await asset(nottingham+'css/mainStyles.css');
+    await asset(nottingham+'css/responsivetext.css');
+   }
+   if(legacy){
+    await asset(nottingham+'mediaelement/mediaelementplayer.min.css');
+    // Include the real viewer's inline styles, including its legacy label fallback.
+    const viewer=new DOMParser().parseFromString(await(await fetch(root+'mediaViewer/mediaHTML5.htm')).text(),'text/html');
+    for(const style of viewer.querySelectorAll('style'))document.head.append(style.cloneNode(true));
+   }else{
+    await asset(common+'mediaelementplayer.min.css');
+    await asset(common+'mediaelementplayer-legacy.min.css');
+    await asset(common+'xerte-player.css');
+   }
+   await asset(root+'modules/common/js/jquery-1.9.1.min.js',true);
+   await asset(legacy?nottingham+'mediaelement/mediaelement-and-player.js':common+'mediaelement-and-player.min.js',true);
+   if(!legacy)await asset(root+'modules/common/js/mediaelement-sizing.js',true);
+   if(!raw)await asset(site?root+'modules/site/parent_templates/site/common/js/mediaPlayerSite.js':decision?root+'modules/decision/parent_templates/decision/common/js/mediaPlayer.js':nottingham+'js/mediaPlayer.js',true);
+   const $fixture=$('#fixture'),$holder=$('<div id="holder" style="width:370px"></div>').appendTo($fixture);
+   if(name.endsWith('footer'))$fixture.attr('id','x_footerBlock');
+   const src=new URL(root+'src/popcorn-js/test/'+(audio?'silence.mp3':'trailer.mp4'),location.href).href;
+   let instance,directPlayer;
+   if(popcorn){
+    await asset(root+'modules/common/js/popcorn/popcorn-complete.js',true);
+    await asset(root+'modules/common/js/popcorn/plugins/popcorn.mediaconstructor.js',true);
+    instance=loadMedia($holder,audio?'audio':'video',{media:src,tip:'Label test',autoplay:'false'});
+   }else if(raw){
+    const video=document.createElement('video');video.preload='metadata';video.width=370;video.height=135;
+    const source=document.createElement('source');source.src=src;source.type='video/mp4';video.append(source);
+    const track=document.createElement('track');track.kind='subtitles';track.srclang='en';track.label='English';
+    track.src='fixtures/site-media-captions.vtt';video.append(track);$holder.append(video);
+    $(video).mediaelementplayer({alwaysShowControls:true});
+    directPlayer=$(video).data('mediaelementplayer')||video.player;
+   }else $holder.mediaPlayer({type:audio?'audio':'video',source:src,width:370,height:135});
+   const media=$holder.find('video,audio')[0];
+   const player=directPlayer||media?.player||$(media).data('mediaelementplayer'),prefix=raw?'mejs__':'mejs-';
+   await waitFor(()=>player?.media.readyState>=1,'Media metadata did not load');
+   player.showControls();
+   const container=$holder.find('.'+prefix+'container')[0];
+   const button=kind=>container.querySelector('.'+prefix+kind+' button');
+   const play=button('playpause-button');
+   for(const kind of ['playpause-button','volume-button',...(!audio?['fullscreen-button']:[])]){
+    const control=button(kind);assert(control&&control.getAttribute('aria-label'),kind+' lost its accessible name');
+    // Override even the footer's existing !important protection as a stress check.
+    control.style.setProperty('font-size','20px','important');
+    assert(getComputedStyle(control).fontSize==='20px','Fixture did not override the icon font size');
+    for(const node of control.childNodes){
+     if(node.nodeType===Node.TEXT_NODE)assert(!node.textContent.trim(),kind+' has exposed text: '+node.textContent);
+     else if(node.textContent.trim()){
+      const style=getComputedStyle(node),bounds=node.getBoundingClientRect();
+      assert(style.position==='absolute'&&style.overflow==='hidden'&&bounds.width<=1&&bounds.height<=1&&style.clip!=='auto',kind+' label is not visually clipped');
+      assert(style.display!=='none'&&style.visibility!=='hidden'&&!node.hasAttribute('aria-hidden'),'Label hidden from screen readers');
+     }
+    }
+   }
+   if(!site&&!raw){
+    assert(play.textContent==='Play/Pause','Screen-reader fallback text was lost');
+    assert(button('volume-button').textContent==='Mute & unmute','Translated label changed');
+   }
+   const initialName=play.getAttribute('aria-label');
+   player.media.setMuted(true);play.click();
+   await waitFor(()=>!player.media.paused&&player.media.currentTime>0,'Play failed');
+   if(!legacy)assert(play.getAttribute('aria-label')!==initialName,'Play/Pause accessible name did not update');
+   play.click();await waitFor(()=>player.media.paused,'Pause failed');
+   button('volume-button').click();assert(!player.media.muted,'Mute toggle failed');
+   if(raw){
+    await waitFor(()=>container.querySelector('.mejs__captions-selector-label'),'Caption menu missing');
+    const caption=container.querySelector('.mejs__captions-selector-label');
+    assert(getComputedStyle(caption).fontSize!=='0px'&&caption.textContent.trim(),'Caption menu text was hidden');
+   }
+   if(name==='nottingham-footer'){
+    // Exercise the real transcript helper without loading the unrelated project shell.
+    const source=await(await fetch(nottingham+'js/xenith.js')).text();
+    const helper=source.match(/function x_addAudioTranscript\([\s\S]*?\n\}/)[0];
+    window.x_languageData=$('<root><mediaElementControls><transcriptButton label="Transcript"/></mediaElementControls></root>');
+    window.x_getLangInfo=()=> 'Transcript';$.globalEval(helper);x_addAudioTranscript($holder,'Transcript content');
+    const transcript=container.querySelector('.audioTranscriptBtn button');
+    assert(getComputedStyle(transcript).fontSize==='15px'&&transcript.getAttribute('aria-label')==='Transcript','Transcript icon was hidden');
+   }
+   player.showControls();if(instance)instance.destroy();
+   document.querySelector('#results').textContent='PASS: '+name+' (hidden labels, accessible names, play/pause, mute)';
+  }
+  document.documentElement.dataset.testStatus='passed';
+ }catch(error){document.querySelector('#results').textContent+='\nFAIL: '+(name||'overview')+': '+error.message;document.documentElement.dataset.testStatus='failed'}
+})();
+</script>

@@ -83,30 +83,27 @@
         var vimeoFixed = false;
         // function resizes media controls
         this.resizeMedia = function($holder) {
-            // resize if the media is now the wrong size for its holder
-            // this is done by manually triggering the window resize event (mediaelement.js listens to this event)
-
-            var triggerResize = true;
             $(".popcornMedia video").each(function(i) {
                 var	$this = $(this),
-                    $popcornMedia = $this.closest(".popcornMedia");
-                var holderHeight = toResize ? $('#trackBarHolder').height() : 0;
-                var titleHeight = $(".panelTitle").outerHeight(true) || 0;
+                    $popcornMedia = $this.closest(".popcornMedia"),
+                    $panel = $popcornMedia.closest(".videoPanel.panel"),
+                    holderHeight = toResize && $popcornMedia.hasClass("mainMedia") ? $('#trackBarHolder').outerHeight(true) : 0,
+                    titleHeight = $panel.children(".panelTitle").outerHeight(true) || 0,
+                    videoWidth = $popcornMedia.data("max-width"),
+                    videoHeight = $popcornMedia.data("max-height"),
+                    availableWidth = $panel.width(),
+                    availableHeight = $panel.height() - titleHeight - holderHeight;
 
-                var tempW = $popcornMedia.data("max-width");
-                var tempH = $popcornMedia.data("max-height") - titleHeight - holderHeight;
-                if (tempW > $popcornMedia.closest(".videoPanel.panel").width()) {
-                    var scale = $popcornMedia.closest(".videoPanel.panel").width() / tempW;
-                    tempW = $popcornMedia.closest(".videoPanel.panel").width();
-                    tempH = Math.floor(tempH * scale);
-                }
-                if (tempH > $popcornMedia.closest(".videoPanel.panel").height() - titleHeight - holderHeight) {
-                    var scale = ($popcornMedia.closest(".videoPanel.panel").height() - titleHeight - holderHeight) / tempH;
-                    tempH = $popcornMedia.closest(".videoPanel.panel").height() - titleHeight - holderHeight;
-                    tempW = Math.floor(tempW * scale);
-                }
+                // Initial setup runs before metadata arrives. Reserve title and
+                // timeline space in the panel, preserving the video's own ratio.
+                if (!(videoWidth > 0 && videoHeight > 0 && availableWidth > 0 && availableHeight > 0)) return;
+                var scale = Math.min(1, availableWidth / videoWidth, availableHeight / videoHeight),
+                    tempW = Math.floor(videoWidth * scale),
+                    tempH = Math.floor(videoHeight * scale);
 
                 $popcornMedia.css({
+                        "width"     :tempW,
+                        "height"    :tempH,
                         "max-width"	:tempW,
                         "max-height":tempH
                     });

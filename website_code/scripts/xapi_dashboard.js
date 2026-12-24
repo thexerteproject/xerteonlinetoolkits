@@ -3583,11 +3583,15 @@ xAPIDashboard.prototype.regenerate_dashboard = function () {
   q["until"] = end.toISOString();
 
   var $this = this;
-  this.data.getStatements(q, false, function () {
+  this.data.getStatements(q, false, function (error) {
     $("#dp-start").prop("disabled", false);
     $("#dp-end").prop("disabled", false);
     $("#dp-unanonymous-view").prop("disabled", false);
     $("#journeyData").html("");
+    if (error && error.message) {
+      $("#journeyData").text(error.message);
+      return;
+    }
     $this.createJourneyTableSession($("#journeyData"));
   });
 };

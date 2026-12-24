@@ -391,7 +391,7 @@ const xerteDefaultConfig = {
 				name: 'Inline Panel',
 				element: 'span',
 				classes: [ 'panel', 'editorStyle', 'inline' ],
-				existingOnly: true
+				textStyle: true
 			},
 			...styleVariants.map( number => ( {
 				name: `Panel ${ number }`,

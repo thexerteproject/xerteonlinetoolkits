@@ -66,7 +66,19 @@ for($i = 0; $i < count($result->paths); $i++){
     global $xerte_toolkits_site;
     $full_path = $result->paths[$i];
 
-    $web_path = str_replace($xerte_toolkits_site->root_file_path, $xerte_toolkits_site->site_url, $full_path);
+    $web_path = $full_path;
+    if (!in_array($api, $hotlink_vendors, true)) {
+        // User files may live outside the application root (e.g. on mounted storage).
+        $storage_root = rtrim(str_replace('\\', '/', $xerte_toolkits_site->users_file_area_full), '/') . '/';
+        $normalized_path = str_replace('\\', '/', $full_path);
+        if (strpos($normalized_path, $storage_root) !== 0) {
+            throw new UnexpectedValueException('The image path is outside the configured user file area.');
+        }
+        $relative_path = substr($normalized_path, strlen($storage_root));
+        $web_path = rtrim($xerte_toolkits_site->site_url, '/') . '/'
+            . trim($xerte_toolkits_site->users_file_area_short, '/\\') . '/'
+            . implode('/', array_map('rawurlencode', explode('/', $relative_path)));
+    }
     $result->paths[$i] = $web_path;
 
     if (!in_array($api, $no_credits_vendors)) {

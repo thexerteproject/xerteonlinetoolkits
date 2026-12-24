@@ -25,6 +25,22 @@ function template_workspace_get_info($template_id)
     $info = array(
         'template_id' => $template_id,
         'role' => get_user_access_rights($template_id),
+        'labels' => array(
+            'id' => PROJECT_INFO_ID,
+            'created' => PROJECT_INFO_CREATED,
+            'modified' => PROJECT_INFO_MODIFIED,
+            'template' => PROJECT_INFO_FRAMEWORK,
+            'player' => PROJECT_INFO_RUNTIME,
+            'size' => PROJECT_INFO_MEDIA,
+            'access' => PROJECT_INFO_ACCESS,
+            'views' => PROJECT_INFO_NRVIEWSTITLE,
+            'url' => PROJECT_INFO_URL,
+            'shared' => PROJECT_INFO_SHARED,
+            'notShared' => PROJECT_INFO_NOTSHARED,
+            'embed' => PROJECT_INFO_EMBEDCODE,
+            'ltiPublished' => PROJECT_INFO_LTI_PUBLISHED,
+            'xapiPublished' => PROJECT_INFO_XAPI_PUBLISHED,
+        ),
         'panels' => array(
             'project' => properties_rest_project_payload($template_id, false, ''),
             'media' => properties_rest_media_quota_payload($template_id),

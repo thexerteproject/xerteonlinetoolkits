@@ -19,6 +19,7 @@
  */
 require_once("../config.php");
 require_once("../website_code/php/user_library.php");
+_load_language_file('/setuptsugi/index.inc');
 
 if ( ! is_Cli() ) {
     // https://stackoverflow.com/questions/3133209/how-to-flush-output-after-each-echo-call
@@ -295,15 +296,6 @@ $_SESSION['admin'] = true;
 
         echo "<br>Running pre-flight checks<br>\n";
         flush();
-        // Check OS
-        $os = php_uname('s');
-        if ($mode === "update" && $os === "Windows")
-        {
-            echo "<span style='color:#F41F15;'>Updating on Windows is not supported (as there is no reliable way to create a backup)</span> <br>\n";
-            echo "Aborting!";
-            exit(-1);
-        }
-
         // Check PHP version
         $phpversion = phpversion();
         if ($phpversion < "7.2.0")
@@ -331,6 +323,13 @@ $_SESSION['admin'] = true;
 		{
 			$branch = "master";
 		}
+        // PHP_OS_FAMILY is available from the minimum supported PHP version (7.2). This also returns Windows always, unlike php_uname('s') which will return Windows NT for newer versions (10,11, etc)
+        if ($mode === "update" && PHP_OS_FAMILY === 'Windows')
+        {
+            echo "<span style='color:#F41F15;'>Updating on Windows is not supported (as there is no reliable way to create a backup)</span> <br>\n";
+            echo "Aborting!";
+            exit(-1);
+        }
 		flush();
         // Check zip extension
         $zipextension = phpversion("zip");
@@ -408,6 +407,14 @@ $_SESSION['admin'] = true;
 		flush();
     }
             
+    function tsugi_setup_abort($message)
+    {
+        echo "<span style='color:#F41F15;'>" . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . "</span><br>\n"
+            . htmlspecialchars(SETUP_TSUGI_ABORTED, ENT_QUOTES, 'UTF-8') . "<br>\n";
+        flush();
+        exit(1);
+    }
+
     function install()
     {
         global $xerte_toolkits_site, $branch, $tag;
@@ -480,7 +487,12 @@ $_SESSION['admin'] = true;
             exit(-1);
         }
 
-        rename($xerte_toolkits_site->root_file_path . "tsugi-{$version}", $xerte_toolkits_site->root_file_path . "tsugi");
+        $extracted_directory = $xerte_toolkits_site->root_file_path . "tsugi-{$version}";
+        $install_directory = $xerte_toolkits_site->root_file_path . "tsugi";
+        if (!rename($extracted_directory, $install_directory))
+        {
+            tsugi_setup_abort(SETUP_TSUGI_RENAME_FAILED);
+        }
 
         echo "<span style='color:#099E12;'>TSUGI package successfully installed</span><br>\n";
         flush();
@@ -503,10 +515,11 @@ $_SESSION['admin'] = true;
     function install_config_file($config_file)
     {
         global $xerte_toolkits_site;
-        $ok = file_put_contents($xerte_toolkits_site->root_file_path .  "tsugi/config.php", $config_file);
-        if ($ok === false)
+        $config_path = $xerte_toolkits_site->root_file_path . "tsugi/config.php";
+        $ok = file_put_contents($config_path, $config_file);
+        if ($ok === false || $ok !== strlen($config_file))
         {
-            echo "<span style='color:#F41F15;'>config.php can't be copied!</span> <br>\n";
+            tsugi_setup_abort(SETUP_TSUGI_CONFIG_WRITE_FAILED);
         }
         else
         {
@@ -517,7 +530,11 @@ $_SESSION['admin'] = true;
 
     function copy_config_template()
     {
-        $config_file = file_get_contents("config.php");
+        $config_file = file_get_contents(__DIR__ . "/config.php");
+        if ($config_file === false)
+        {
+            tsugi_setup_abort(SETUP_TSUGI_CONFIG_READ_FAILED);
+        }
         $config_file = prepare_config($config_file);
         install_config_file($config_file);
     }
@@ -528,9 +545,12 @@ $_SESSION['admin'] = true;
         flush();
         $_SESSION['admin'] = true;
         // Try to call commandline php
-        $ok = exec("cd ../tsugi/admin; php upgrade.php", $out, $result);
+        $changeDirectory = PHP_OS_FAMILY === 'Windows' ? 'cd /d ' : 'cd ';
+        $command = $changeDirectory . escapeshellarg(__DIR__ . '/../tsugi/admin')
+            . ' && php upgrade.php';
+        $ok = exec($command, $out, $result);
         if ($ok === false || $result !== 0) {
-            echo "<span style='color:#F41F15;'>upgrading database failed, please navigate to the TSUGI admin panel, and try from there!</span><br>\n";
+            tsugi_setup_abort(SETUP_TSUGI_DATABASE_UPGRADE_FAILED);
         }
         else{
             $upgrade_log = "<div><div class=\"log\">\n";

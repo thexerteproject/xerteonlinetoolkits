@@ -29,6 +29,18 @@
 	<script type="text/javascript" src="../modules/xerte/parent_templates/Nottingham/common/js/mediaPlayer.js"></script>
 	
 	<style type="text/css">
+		/* The legacy MediaElement skin predates the shared offscreen label class. */
+		.mejs-offscreen {
+			position: absolute;
+			clip: rect(1px, 1px, 1px, 1px);
+			clip-path: inset(50%);
+			width: 1px;
+			height: 1px;
+			padding: 0;
+			border: 0;
+			overflow: hidden;
+		}
+
 		body {
 			margin: 0;
 			font-family: Arial, sans-serif;
