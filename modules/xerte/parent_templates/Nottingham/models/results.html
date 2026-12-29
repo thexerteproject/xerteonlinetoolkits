@@ -370,7 +370,7 @@
                 // Only show Details column in full-report mode
                 if (globalColumns[i].col != 'Details' || xtresults.mode == 'full-results') {
                   tableSetUp += '<th>' + globalColumns[i].data + '</th>';
-                  globalPDFcolumns.push(globalColumns[i].col == 'Name' ? x_GetTrackingTextFromHTML(globalColumns[i].data, "") : globalColumns[i].data);
+                  globalPDFcolumns.push(x_GetTrackingTextFromHTML(globalColumns[i].data, ""));
                   if (globalColumns[i].col == 'Name') {
                     globalPDFname = globalPDFcolumns.length - 1;
                   } else if (globalColumns[i].col == 'Completed') {
@@ -451,7 +451,7 @@
                   } else {
 					if(judge || specificColumns[i].col !== "Correct"){
 						tableSetUp += '<th>' + specificColumns[i].data + '</th>';
-						specificPDFcolumn.push(specificColumns[i].col == 'Name' ? x_GetTrackingTextFromHTML(specificColumns[i].data, "") : specificColumns[i].data);
+						specificPDFcolumn.push(x_GetTrackingTextFromHTML(specificColumns[i].data, ""));
 				    }else {
 						tableSetUp += '<th>' + '' + '</th>';
 					}
@@ -635,7 +635,8 @@
       }
 
       pdf.setFont('NotoSerif', 'bold');
-      pdf.text(generalResultsTxt + ": " + loTitle, pdfPageMargins.left, cursor);
+      var summaryLabel = x_GetTrackingTextFromHTML(generalResultsTxt, "");
+      pdf.text((summaryLabel != '' ? summaryLabel + ": " : '') + loTitle, pdfPageMargins.left, cursor);
       pdf.lines([[pdfPageWidth - pdfPageMargins.left - pdfPageMargins.right, 0]], pdfPageMargins.left, cursor + pdfUnderlineOffset);
       cursor += pdfPostTextSpacing / 2;
 
@@ -643,12 +644,34 @@
         // ** add the page text to the pdf
       }
 
-      if ($('.fbPDF').length > 0) {
-        // ** add the tailored feedback to the pdf
-      }
+      $('#feedbackHolder .fbPDF').each(function() {
+        // Keep paragraph and heading breaks when converting the displayed feedback to plain text.
+        var feedbackText = $(this).clone()
+          .find('br').replaceWith('\n').end()
+          .find('p, div, h1, h2, h3, h4, h5, h6, li').prepend('\n').append('\n').end()
+          .text().trim();
+        if (feedbackText == '') {
+          return;
+        }
+
+        pdf.autoTable({
+          body: [[feedbackText]],
+          startY: cursor,
+          theme: 'plain',
+          margin: pdfPageMargins,
+          styles: {
+            font: 'NotoSerif',
+            fontStyle: 'normal',
+            overflow: 'linebreak',
+            cellWidth: 'auto',
+            cellPadding: 0
+          }
+        });
+        cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
+      });
 
       var general_table = $("#general_summary");
-      if (general_table != null) {
+      if (general_table.length > 0) {
         var elem = document.getElementById("general_summary");
         pdf.autoTable({
           html: elem,
@@ -668,9 +691,13 @@
 
       if (xtresults.mode == 'normal-results' || xtresults.mode == 'full-results') {
         if (globalPDFcolumns.length > 0 && globalPDFrows.length > 0) {
-          pdf.text(interactivityResultsTxt, pdfPageMargins.left, cursor);
+          if (cursor + pdfPostTextSpacing * 2 > pdf.internal.pageSize.getHeight() - pdfPageMargins.bottom) {
+            pdf.addPage();
+            cursor = pdfPageMargins.top;
+          }
+          pdf.text(x_GetTrackingTextFromHTML(interactivityResultsTxt, ""), pdfPageMargins.left, cursor);
           cursor += pdfPostTextSpacing;
-          pdf.text(globalResultsTxt, pdfPageMargins.left, cursor);
+          pdf.text(x_GetTrackingTextFromHTML(globalResultsTxt, ""), pdfPageMargins.left, cursor);
           cursor += pdfPostTextSpacing;
           pdf.setFontSize(pdfH2Size);
 
@@ -713,14 +740,17 @@
               }
             }
           });
+          cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
         }
-        cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
       }
 
       if (xtresults.mode == 'full-results') {
         if (specificPDFcolumns.length > 0 && specificPDFrows.length > 0) {
-          cursor = pdf.autoTable.previous.finalY + pdfPostTableSpacing;
-          pdf.text(specificResultsTxt, pdfPageMargins.left, cursor);
+          if (cursor + pdfPostTextSpacing > pdf.internal.pageSize.getHeight() - pdfPageMargins.bottom) {
+            pdf.addPage();
+            cursor = pdfPageMargins.top;
+          }
+          pdf.text(x_GetTrackingTextFromHTML(specificResultsTxt, ""), pdfPageMargins.left, cursor);
           cursor += pdfPostTextSpacing;
 
           for (var i = 0; i < specificPDFcolumns.length; i++) {

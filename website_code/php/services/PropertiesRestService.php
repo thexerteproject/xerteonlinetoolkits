@@ -72,6 +72,15 @@ function properties_rest_update_oai_access_from_change($prefix, $path_root, $tem
     }
 }
 
+/** Summary labels must never contain a password stored in access_to_whom. */
+function properties_rest_access_label($access)
+{
+    if (is_string($access) && stripos($access, 'PasswordPlay') === 0) {
+        return PROJECT_INFO_PASSWORD_PLAY;
+    }
+    return $access;
+}
+
 function properties_rest_project_payload($template_id, $change, $msgtype)
 {
     global $xerte_toolkits_site;
@@ -145,7 +154,7 @@ function properties_rest_project_payload($template_id, $change, $msgtype)
         'dateCreated' => $row['date_created'],
         'dateModified' => $row['date_modified'],
         'numberOfViews' => (int) $row['number_of_uses'],
-        'access' => $access,
+        'access' => properties_rest_access_label($access),
         'playUrl' => $play_url,
         'embed' => array(
             'width' => $embed_width,
@@ -185,7 +194,7 @@ function properties_rest_publish_payload($template_id)
         'templateId' => $template_id,
         'name' => $display_name,
         'engineLabel' => $engine_label,
-        'access' => $template_access,
+        'access' => properties_rest_access_label($template_access),
         'playUrl' => ($template_access !== 'Private') ? ($xerte_toolkits_site->site_url . url_return('play', $template_id)) : null,
         'rssIncluded' => is_template_rss($template_id),
         'syndicated' => is_template_syndicated($template_id),
@@ -467,16 +476,118 @@ function properties_rest_media_quota_payload($template_id)
     );
 }
 
+/** Keep the strongest grant and the source that supplies it; prefer direct grants on ties. */
+function sharing_summary_add(&$entries, $id, $recipient, $role, $source)
+{
+    if (compare_roles_helper($role) < 0
+        || (isset($entries[$id]) && compare_roles($role, $entries[$id]['role']) >= 0)) {
+        return;
+    }
+    $recipient['role'] = $role;
+    $recipient['roleLabel'] = sharing_summary_role_label($role);
+    $recipient['sourceLabel'] = $source;
+    $entries[$id] = $recipient;
+}
+
+/** Read-only sharing summary; editing continues to use direct grants. */
+function sharing_summary_project_payload($template_id)
+{
+    global $xerte_toolkits_site;
+    $p = $xerte_toolkits_site->database_table_prefix;
+    $project = db_query_one("select creator_id from {$p}templatedetails where template_id=?", array($template_id));
+    $owner_id = $project ? $project['creator_id'] : null;
+    $users = array();
+    $groups = array();
+    $placements = db_query("select tr.user_id as userId, ld.firstname, ld.surname, ld.username, tr.role, tr.folder "
+        . "from {$p}templaterights tr join {$p}logindetails ld on ld.login_id=tr.user_id where tr.template_id=?", array($template_id));
+    foreach ($placements as $row) {
+        $recipient = $row;
+        unset($recipient['folder']);
+        sharing_summary_add($users, $row['userId'], $recipient, $row['role'], SHARING_SHARED_DIRECTLY);
+    }
+    $direct_groups = db_query("select ug.group_id as groupId, ug.group_name as name, tgr.role "
+        . "from {$p}template_group_rights tgr join {$p}user_groups ug on ug.group_id=tgr.group_id where tgr.template_id=?", array($template_id));
+    foreach ($direct_groups as $row) {
+        sharing_summary_add($groups, $row['groupId'], $row, $row['role'], SHARING_SHARED_DIRECTLY);
+    }
+
+    $folders = array();
+    $owner_groups_checked = false;
+    foreach ($placements as $placement) {
+        $folder_id = (int) $placement['folder'];
+        $seen = $stopped_users = $stopped_groups = array();
+        // Group inheritance follows the owner's placement, as in get_implicit_group_role().
+        $include_groups = $placement['role'] === 'creator' && !$owner_groups_checked;
+        if ($include_groups) $owner_groups_checked = true;
+        while ($folder_id > 0 && !isset($seen[$folder_id]) && count($seen) < 50) {
+            $seen[$folder_id] = true;
+            if (!array_key_exists($folder_id, $folders)) {
+                $folder = db_query_one("select fr.folder_parent, fd.folder_name from {$p}folderrights fr "
+                    . "join {$p}folderdetails fd on fd.folder_id=fr.folder_id where fr.folder_id=? and fr.role='creator'", array($folder_id));
+                if ($folder) {
+                    $folder['users'] = db_query("select fr.login_id as userId, ld.firstname, ld.surname, ld.username, fr.role "
+                        . "from {$p}folderrights fr join {$p}logindetails ld on ld.login_id=fr.login_id where fr.folder_id=?", array($folder_id));
+                    $folder['groups'] = db_query("select ug.group_id as groupId, ug.group_name as name, fgr.role "
+                        . "from {$p}folder_group_rights fgr join {$p}user_groups ug on ug.group_id=fgr.group_id where fgr.folder_id=?", array($folder_id));
+                }
+                $folders[$folder_id] = $folder;
+            }
+            $folder = $folders[$folder_id];
+            if (!$folder) break;
+            $source = sprintf(SHARING_INHERITED_FROM_FOLDER, str_replace('_', ' ', $folder['folder_name']));
+            foreach ($folder['users'] as $row) {
+                $id = $row['userId'];
+                if (isset($stopped_users[$id])) continue;
+                // Folder lookup stops at a creator/co-author grant, matching the permission helper.
+                if (in_array($row['role'], array('creator', 'co-author'), true)) $stopped_users[$id] = true;
+                $row['folderOwner'] = $row['role'] === 'creator';
+                $role = compare_roles($row['role'], $placement['role']) < 0 ? $placement['role'] : $row['role'];
+                sharing_summary_add($users, $id, $row, $role, $source);
+            }
+            if ($include_groups) {
+                foreach ($folder['groups'] as $row) {
+                    $id = $row['groupId'];
+                    if (isset($stopped_groups[$id])) continue;
+                    if (in_array($row['role'], array('creator', 'co-author'), true)) $stopped_groups[$id] = true;
+                    sharing_summary_add($groups, $id, $row, $row['role'], $source);
+                }
+            }
+            $folder_id = (int) $folder['folder_parent'];
+        }
+    }
+
+    // Include group recipients themselves, and combine group and individual roles.
+    foreach ($groups as $id => $group) {
+        $groups[$id]['roleLabel'] = sharing_summary_project_role_label($group['role'], false);
+        $members = db_query("select ld.login_id as userId, ld.firstname, ld.surname, ld.username "
+            . "from {$p}user_group_members gm join {$p}logindetails ld on ld.login_id=gm.login_id where gm.group_id=?", array($group['groupId']));
+        foreach ($members as $member) {
+            sharing_summary_add($users, $member['userId'], $member, $group['role'], sprintf(SHARING_SOURCE_GROUP, $group['name']) . ' (' . $group['sourceLabel'] . ')');
+        }
+    }
+    foreach ($users as &$user) {
+        $user['isOwner'] = (string) $user['userId'] === (string) $owner_id;
+        $user['roleLabel'] = sharing_summary_project_role_label($user['role'], $user['isOwner'], !empty($user['folderOwner']));
+        if ($user['isOwner']) $user['sourceLabel'] = '';
+    }
+    unset($user);
+    $shared_users = array_filter($users, function ($user) { return !$user['isOwner']; });
+    return array('users' => array_values($users), 'groups' => array_values($groups),
+        'empty' => empty($shared_users) && empty($groups));
+}
+
 function properties_rest_sharing_status_payload($template_id)
 {
     global $xerte_toolkits_site;
     $prefix = $xerte_toolkits_site->database_table_prefix;
+    $project = db_query_one("select creator_id from {$prefix}templatedetails where template_id=?", array($template_id));
+    $owner_id = $project ? $project['creator_id'] : null;
 
     $sql = "SELECT template_id, user_id, firstname, surname, username, role FROM "
         . " {$prefix}templaterights, {$prefix}logindetails WHERE "
-        . " {$prefix}logindetails.login_id = {$prefix}templaterights.user_id and template_id= ? AND user_id != ? ";
+        . " {$prefix}logindetails.login_id = {$prefix}templaterights.user_id and template_id= ? ";
 
-    $query_sharing_rows = db_query($sql, array($template_id, $_SESSION['toolkits_logon_id']));
+    $query_sharing_rows = db_query($sql, array($template_id));
 
     $sqlg = "SELECT ug.group_id, group_name, role FROM "
         . " {$prefix}template_group_rights tgr, {$prefix}user_groups ug WHERE "
@@ -486,7 +597,8 @@ function properties_rest_sharing_status_payload($template_id)
 
     $can_manage = is_user_creator_or_coauthor($template_id) || is_user_permitted('projectadmin');
     $is_creator = is_user_creator($template_id);
-    $show_self_remove = !$is_creator && !is_user_permitted('projectadmin');
+    $show_self_remove = !$is_creator && (string) $_SESSION['toolkits_logon_id'] !== (string) $owner_id
+        && !is_user_permitted('projectadmin');
 
     $groups = array();
     foreach ($query_sharing_rows_group as $row) {
@@ -494,16 +606,24 @@ function properties_rest_sharing_status_payload($template_id)
             'groupId' => $row['group_id'],
             'name' => $row['group_name'],
             'role' => $row['role'],
+            'roleLabel' => sharing_summary_project_role_label($row['role'], false),
         );
     }
     $users = array();
+    $has_self_share = false;
     foreach ($query_sharing_rows as $row) {
+        $is_owner = (string) $row['user_id'] === (string) $owner_id;
+        if ((string) $row['user_id'] === (string) $_SESSION['toolkits_logon_id'] && $row['role'] !== 'creator') {
+            $has_self_share = true;
+        }
         $users[] = array(
             'userId' => $row['user_id'],
             'firstname' => $row['firstname'],
             'surname' => $row['surname'],
             'username' => $row['username'],
             'role' => $row['role'],
+            'roleLabel' => sharing_summary_project_role_label($row['role'], $is_owner),
+            'isOwner' => $is_owner,
         );
     }
 
@@ -511,7 +631,7 @@ function properties_rest_sharing_status_payload($template_id)
         'panel' => 'sharing',
         'templateId' => $template_id,
         'canManage' => $can_manage,
-        'showSelfRemove' => $show_self_remove,
+        'showSelfRemove' => $show_self_remove && $has_self_share,
         'currentUserId' => (int) $_SESSION['toolkits_logon_id'],
         'groups' => $groups,
         'users' => $users,

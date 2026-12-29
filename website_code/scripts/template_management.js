@@ -1020,6 +1020,14 @@ function renderWorkspaceTemplateInfo(info) {
     h += '<li><strong>' + escapeHtml(labels.shared) + '</strong>: ' + renderWorkspaceSharingValue(info.panels.sharing, labels.notShared) + '</li>';
     h += '</ul>';
 
+    var publication = info.panels.publication || {};
+    if (publication.rss) h += '<p>' + escapeHtml(labels.rssEnabled) + '</p>';
+    if (publication.export) h += '<p>' + escapeHtml(labels.exportEnabled) + '</p>';
+    if (publication.syndication) h += '<p>' + escapeHtml(labels.syndicationEnabled) + '</p>';
+    if (publication.harvesting !== null && publication.harvesting !== undefined) {
+        h += '<p><strong>' + escapeHtml(labels.harvesting) + '</strong>: ' + escapeHtml(publication.harvesting ? labels.shared : labels.notShared) + '</p>';
+    }
+
     if (p.embed && p.embed.iframeSnippet) {
         h += '<label class="block" for="workspace_embed_code"><strong>' + escapeHtml(labels.embed) + '</strong>:</label>';
         h += '<textarea readonly id="workspace_embed_code" rows="3" cols="30" onfocus="this.select()">' + escapeHtml(p.embed.iframeSnippet) + '</textarea>';
@@ -1042,18 +1050,18 @@ function renderWorkspaceTemplateInfo(info) {
 }
 
 function renderWorkspaceSharingValue(sharing, notSharedLabel) {
-    if (!sharing || sharing.empty) return escapeHtml(notSharedLabel === undefined ? 'Not shared' : notSharedLabel);
+    if (!sharing || sharing.empty) return escapeHtml(notSharedLabel);
 
     var h = '<ul class="workspace_info_list">';
     var users = sharing.users || [];
     for (var i = 0; i < users.length; i++) {
         var user = users[i];
-        h += '<li>' + escapeHtml(user.firstname) + ' ' + escapeHtml(user.surname) + ' (' + escapeHtml(user.username) + ') – ' + escapeHtml(user.role) + (user.inherited ? ' (inherited)' : '') + '</li>';
+        h += '<li>' + escapeHtml(user.firstname) + ' ' + escapeHtml(user.surname) + ' (' + escapeHtml(user.username) + ') – ' + escapeHtml(user.roleLabel) + (user.sourceLabel ? ' (' + escapeHtml(user.sourceLabel) + ')' : '') + '</li>';
     }
     var groups = sharing.groups || [];
     for (var j = 0; j < groups.length; j++) {
         var group = groups[j];
-        h += '<li>' + escapeHtml(group.name) + ' – ' + escapeHtml(group.role) + (group.inherited ? ' (inherited)' : '') + '</li>';
+        h += '<li>' + escapeHtml(group.name) + ' – ' + escapeHtml(group.roleLabel) + (group.sourceLabel ? ' (' + escapeHtml(group.sourceLabel) + ')' : '') + '</li>';
     }
     return h + '</ul>';
 }
@@ -1111,12 +1119,13 @@ function getFolderInformation(user_id, folder_id) {
 
 function renderWorkspaceFolderInfo(info) {
     if (!info) return '';
+    var labels = info.labels || {};
     var h = '<div class="workspace_info">';
     h += '<h3>' + escapeHtml(info.name || '') + '</h3>';
     h += '<ul class="workspace_info_list">';
-    h += '<li><strong>ID</strong>: ' + escapeHtml(info.folder_id) + '</li>';
-    if (info.date_created) h += '<li><strong>Created on</strong>: ' + escapeHtml(info.date_created) + '</li>';
-    h += '<li><strong>Shared</strong>: ' + renderWorkspaceSharingValue(info.sharing) + '</li>';
+    h += '<li><strong>' + escapeHtml(labels.id) + '</strong>: ' + escapeHtml(info.folder_id) + '</li>';
+    if (info.date_created) h += '<li><strong>' + escapeHtml(labels.created) + '</strong>: ' + escapeHtml(info.date_created) + '</li>';
+    h += '<li><strong>' + escapeHtml(labels.shared) + '</strong>: ' + renderWorkspaceSharingValue(info.sharing, labels.notShared) + '</li>';
     h += '</ul>';
     h += '</div>';
     return h;

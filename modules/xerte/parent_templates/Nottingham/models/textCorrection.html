@@ -50,7 +50,7 @@
                 var input = $textArea.val();
 
                 var checkAnswer = false;
-                if(input === $pageContents.data('answer')){
+                if(x_answersMatch(input, $pageContents.data('answer'))){
                     checkAnswer = true;
                 }
 
@@ -152,7 +152,7 @@
                         $(this).button("disable");
 
                         var input = $textArea.val(),
-							attemptMade = !(input === "" || ($textArea.data('placeHolder') != undefined && $textArea.data('placeHolder') == input));
+							attemptMade = !(input === "" || ($textArea.data('placeHolder') != undefined && x_answersMatch(input, $textArea.data('placeHolder'))));
 
 						if (attemptMade && $pageContents.data('triesLeft') !== undefined) {
 							$pageContents.data('triesLeft', $pageContents.data('triesLeft') - 1);
@@ -177,7 +177,7 @@
 							$correctOrNot.append(incompleet);
 
 						} else {
-							if (input == $pageContents.data('answer')) {
+							if (x_answersMatch(input, $pageContents.data('answer'))) {
 								$correctOrNot.append(correct);
 							}else{
 								$correctOrNot.append(incorrect);
@@ -187,9 +187,9 @@
 							$pageContents.data('hasExited', true);
 						}
 
-                        if (attemptMade && (input === $pageContents.data('answer') || triesLeft == undefined || triesLeft <= 0)) {
+                        if (attemptMade && (x_answersMatch(input, $pageContents.data('answer')) || triesLeft == undefined || triesLeft <= 0)) {
 							// disable text area when correct answer entered or max tries reached
-							if ((triesLeft != undefined && triesLeft <= 0) || input == $pageContents.data('answer')) {
+								if ((triesLeft != undefined && triesLeft <= 0) || x_answersMatch(input, $pageContents.data('answer'))) {
 								$textArea.attr('readonly','true');
 							}
 
@@ -199,7 +199,7 @@
                             }
 
                             // show the correct answer unless answer entered is correct or show answer optional property is off
-                            if (input !== $pageContents.data('answer')) {
+                            if (!x_answersMatch(input, $pageContents.data('answer'))) {
                                 $answer.html($answer.data("fb"));
                             }
                         }

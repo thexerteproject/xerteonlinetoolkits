@@ -493,7 +493,7 @@
 
 							setTimeout(function() {
 								var currvalue = !casesensitive ? $this.val().trim().toLowerCase() : $this.val().trim();
-								if (answerData[$this.data("index")].indexOf(currvalue) != -1) {
+								if (answerData[$this.data("index")].some(answer => x_answersMatch(currvalue, answer))) {
 									// correct answer entered
 									$this
 										.addClass("correct judged")
@@ -1390,7 +1390,7 @@
 						}
 
 						// correct answer entered (or it's not being judged)
-						if ((answerData.length > 0 && answerData[$this.data("index")].indexOf(currvalue) != -1) || !judge) {
+						if ((answerData.length > 0 && answerData[$this.data("index")].some(answer => x_answersMatch(currvalue, answer))) || !judge) {
 							if (!$this.hasClass("correct")) {
 								$this.removeAttr("incorrect");
 

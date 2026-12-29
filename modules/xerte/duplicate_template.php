@@ -42,16 +42,17 @@ $temp_new_path="";
 
 function create_folder_loop_xerte($dir_path,$new_path){
 
-    $folder_name = opendir($dir_path);
+    $folder_name = @opendir($dir_path);
+    if ($folder_name === false) return false;
 
-    while($f = readdir($folder_name)){
+    while(false !== ($f = readdir($folder_name))){
         $full = $dir_path . $f;
         if(is_dir($full)){
             if(($f!=".")&&($f!="..")){
                 $temp_new_path = $new_path . $f . "/";
                 if(@mkdir($temp_new_path)){
                     if(@chmod($temp_new_path, 0777)){
-                        create_folder_loop_xerte($full . "/", $temp_new_path);
+                        if (!create_folder_loop_xerte($full . "/", $temp_new_path)) return false;
                     }else{
                         receive_message($_SESSION['toolkits_logon_username'], "FILE_SYSTEM", "MAJOR", "Failed to set permissions on folder", "Failed to set correct rights on " . $temp_new_path);
                         return false;
@@ -94,24 +95,24 @@ function create_folder_loop_xerte($dir_path,$new_path){
  * @author Patrick Lockley
  */
 
-function duplicate_template_xerte($folder_name_id,$id_to_copy,$tutorial_id_from_post){
+function duplicate_template_xerte($folder_name_id,$id_to_copy,$tutorial_id_from_post,$recipient_username=null,$source_username=null){
 
     global $dir_path, $new_path, $temp_dir_path, $temp_new_path, $xerte_toolkits_site;
 
     /*
      * Get username of original template (might be from a different user, if current user is co-author)
      */
-    $username = get_template_creator_username($id_to_copy);
+    $username = $source_username !== null ? $source_username : get_template_creator_username($id_to_copy);
     $dir_path = $xerte_toolkits_site->users_file_area_full . $id_to_copy. "-" . $username . "-" . $tutorial_id_from_post . "/";
     x_check_path_traversal($dir_path, $xerte_toolkits_site->users_file_area_full, "Failed to check path traversal on folder " . $dir_path, "folder");
     /*
      * Get the id of the folder we are looking to copy into
      */
-    $newusername = get_template_creator_username($folder_name_id);
+    $newusername = $recipient_username !== null ? $recipient_username : get_template_creator_username($folder_name_id);
     $new_path = $xerte_toolkits_site->users_file_area_full . $folder_name_id . "-" . $newusername . "-" . $tutorial_id_from_post . "/";
     x_check_path_traversal_newpath($new_path, $xerte_toolkits_site->users_file_area_full, "Failed to check path traversal on folder " . $new_path);
 
-    if(mkdir($new_path)){
+    if(@mkdir($new_path)){
 
         if(@chmod($new_path,0777)){
 
@@ -119,18 +120,18 @@ function duplicate_template_xerte($folder_name_id,$id_to_copy,$tutorial_id_from_
 
                 // Remove lockfile in new folder
                 if(file_exists($new_path  . "lockfile.txt")){
-                    unlink($new_path . "lockfile.txt");
+                    if (!@unlink($new_path . "lockfile.txt")) return false;
                 }
 
                 // Remove oai-pmh consent flag if present from
                 if (file_exists($new_path . "preview.xml"))
                 {
-                    change_copied_xml($new_path . "preview.xml");
+                    if (!change_copied_xml($new_path . "preview.xml")) return false;
                 }
                 // Remove oai-pmh consent flag if present from
                 if (file_exists($new_path . "data.xml"))
                 {
-                    change_copied_xml($new_path . "data.xml");
+                    if (!change_copied_xml($new_path . "data.xml")) return false;
                 }
 
                 return true;
@@ -143,7 +144,7 @@ function duplicate_template_xerte($folder_name_id,$id_to_copy,$tutorial_id_from_
 
         }else{
 
-            receive_message($_SESSION['toolkits_logon_username'], "FILE_SYSTEM", "MAJOR", "Failed to set rights on parent folder for template", "Failed to set rights on parent folder " . $path);
+            receive_message($_SESSION['toolkits_logon_username'], "FILE_SYSTEM", "MAJOR", "Failed to set rights on parent folder for template", "Failed to set rights on parent folder " . $new_path);
 
             return false;
 

@@ -27,84 +27,17 @@
  */
 
 require_once("../../../config.php");
+require_once __DIR__ . '/../user_library.php';
+require_once __DIR__ . '/../folder_status.php';
 _load_language_file("/website_code/php/folderproperties/share_this_folder.inc");
 
-if (!isset($_SESSION['toolkits_logon_id']))
-{
-    _debug("Session is invalid or expired");
-    die("Session is invalid or expired");
-}
-
-$prefix = $xerte_toolkits_site->database_table_prefix;
-
-$folder_id = explode('_', $_POST['folder_id']);
-$folder_id = $folder_id[0];
-if(is_numeric($_POST['id'])&&is_numeric($folder_id)){
-
-    $id = $_POST['id'];
-
-    //$folder_id = $_POST['folder_id'];
-
-    $new_role = $_POST['role'];
-
-    $groupbool = $_POST['group'] == "true";
-
-
-    $database_id=database_connect("Share this folder database connect success","Share this folder database connect success");
-
-
-    $query_to_find_out_root_folder = "select folder_id from {$prefix}folderdetails where login_id = ? and folder_parent=? and folder_name!=?";
-    $params = array($id, '0', 'recyclebin');
-    $root_folder = db_query_one($query_to_find_out_root_folder, $params);
-
-    $result = false;
-    if (!$groupbool){
-        //See if folder is already shared with this user, update or insert:
-        $query = "SELECT * from {$prefix}folderrights where folder_id=? and login_id=?";
-        $params = array($folder_id, $id);
-
-        if (db_query_one($query, $params)){
-            $query = "UPDATE {$prefix}folderrights SET role = ? WHERE folder_id=? and login_id=?";
-            $params = array($new_role, $folder_id, $id);
-        }else{
-            $query = "INSERT INTO {$prefix}folderrights (role, folder_id, folder_parent, login_id) VALUES (?,?,?,?)";
-            $params = array($new_role, $folder_id, $root_folder['folder_id'], $id);
-        }
-
-        $result = db_query($query, $params);
-    }else{
-        //See if folder is already shared with this group, update or insert:
-        $query = "SELECT * from {$prefix}folder_group_rights where folder_id=? and group_id=?";
-        $params = array($folder_id, $id);
-
-        if (db_query_one($query, $params)){
-            $query = "UPDATE {$prefix}folder_group_rights SET role = ? WHERE folder_id=? and group_id=?";
-        }else{
-            $query = "INSERT INTO {$prefix}folder_group_rights (role, folder_id, group_id) VALUES (?,?,?)";
-        }
-
-        $params = array($new_role, $folder_id, $id);
-        $result = db_query($query, $params);
-    }
-
-    if ($result === false){
-        echo '<p>' . SHARING_THIS_FEEDBACK_FAIL . "</p>";
-    }else{
-        $query_for_name = "";
-        if(!$groupbool){
-            $query_for_name = "select firstname, surname, username from {$prefix}logindetails WHERE login_id=?";
-            $params = array($id);
-            $row = db_query_one($query_for_name, $params);
-            echo "<p>" . SHARING_THIS_FEEDBACK_SUCCESS .
-                $row['firstname'] . " " . $row['surname'] . " (". $row['username'] . ").</p>";
-        }else{
-            $query_for_name = "select group_name from {$prefix}user_groups WHERE group_id=?";
-            $params = array($id);
-            $group = db_query_one($query_for_name, $params);
-            echo "<p>" . SHARING_THIS_FEEDBACK_SUCCESS . $group['group_name'] . ".</p>";
-        }
-
-    }
-
-
+try {
+    // Add and role-change requests share the same validation and owner protection.
+    $share = sharing_change('folder', $_POST, 'upsert');
+    $recipient = $share['recipient'];
+    $name = $share['group'] ? $recipient['group_name'] : $recipient['firstname'] . ' ' . $recipient['surname'] . ' (' . $recipient['username'] . ')';
+    echo '<p>' . SHARING_THIS_FEEDBACK_SUCCESS . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '.</p>';
+} catch (InvalidArgumentException | RuntimeException $e) {
+    http_response_code($e->getCode());
+    echo '<p>' . SHARING_THIS_FEEDBACK_FAIL . '</p>';
 }

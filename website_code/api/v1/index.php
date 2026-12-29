@@ -91,11 +91,12 @@ if ($method === 'POST' && $path === 'templates/info') {
         exit;
     }
     $template_id = x_clean_input($params['template_id'], 'numeric');
-    if (!has_rights_to_this_template($template_id, $_SESSION['toolkits_logon_id']) && !is_user_permitted("projectadmin")) {
+    $info = template_workspace_get_info($template_id);
+    if ($info === null) {
         ApiResponse::error(403, 'forbidden', 'No access to this template');
         exit;
     }
-    ApiResponse::success(template_workspace_get_info($template_id));
+    ApiResponse::success($info);
     exit;
 }
 
@@ -106,7 +107,12 @@ if ($method === 'POST' && $path === 'folders/info') {
         ApiResponse::error(400, 'missing_folder_id', 'No folder id');
         exit;
     }
-    ApiResponse::success(folder_workspace_get_info($params['folder_id']));
+    $info = folder_workspace_get_info($params['folder_id']);
+    if ($info === null) {
+        ApiResponse::error(403, 'forbidden', 'No access to this folder');
+        exit;
+    }
+    ApiResponse::success($info);
     exit;
 }
 

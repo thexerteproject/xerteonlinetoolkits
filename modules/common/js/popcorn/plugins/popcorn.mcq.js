@@ -74,7 +74,7 @@ optional: feedback page synch play enable
 				l_options.push({
 							id: (v + 1) + "",
 							answer: x_GetTrackingTextFromHTML(options.childNodes[v].getAttribute("text"), (v+1) + ""),
-							result: options.childNodes[i].getAttribute("correct") === "true"
+							result: options.childNodes[v].getAttribute("correct") === "true"
 				});
 
 				l_answers.push(x_GetTrackingTextFromHTML(options.childNodes[v].getAttribute("text"), (v+1) + ""));
@@ -249,6 +249,7 @@ optional: feedback page synch play enable
 				(options.childNodes).each(function(i) {
 					elements.push(
 						{
+							index:		i,
 							label:		this.getAttribute("name"),
 							text:		this.getAttribute("text"),
 							correct:	this.getAttribute("correct"),
@@ -282,6 +283,8 @@ optional: feedback page synch play enable
 				} else {
 					// create answer options (could be buttons, radio list or drop down menu)
 					$(elements).each(function(i) {
+						// Keep selections tied to the authored option after shuffling.
+						var optionIndex = this.index;
 						if (judge == false && (this.correct == "true" && judgeOverride == "true")) {
 							judge = true;
 							autoEnable = false;
@@ -314,7 +317,7 @@ optional: feedback page synch play enable
 								.button({"label": this.text + authorSupport})
 								.click(function() {
 									$feedbackDiv.html("");
-									selected = [i];
+									selected = [optionIndex];
 									
 									answerSelected();
 								});
@@ -337,7 +340,7 @@ optional: feedback page synch play enable
 										"id": options.target + "_option" + i,
 										"value": this.text
 									})
-									.data("index", i)
+									.data("index", optionIndex)
 									.change(function() {
 										$feedbackDiv.html("");
 										var $selected = $optHolder.find("input:checked");
@@ -391,7 +394,7 @@ optional: feedback page synch play enable
 												$checkBtn.show();
 											}
 											
-											selected = [this.selectedIndex-1];
+											selected = this.selectedIndex > 0 ? [elements[this.selectedIndex-1].index] : [];
 										})
 										.css("font-size", $x_body.css("font-size"))
 										.find("option").html(options.topOption);

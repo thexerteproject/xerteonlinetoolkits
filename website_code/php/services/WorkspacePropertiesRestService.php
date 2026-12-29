@@ -4,6 +4,7 @@
  */
 
 require_once dirname(__FILE__) . '/../../../config.php';
+require_once __DIR__ . '/../template_status.php';
 
 function workspaceproperties_rest_load_language_sets()
 {
@@ -70,11 +71,44 @@ function workspaceproperties_rest_shared_projects()
     global $xerte_toolkits_site;
     workspaceproperties_rest_load_language_sets();
     $p = $xerte_toolkits_site->database_table_prefix;
-    $sql = "select td.template_id, td.template_name, ld.firstname, ld.surname from {$p}logindetails ld, {$p}templatedetails td, {$p}templaterights tr where tr.user_id= ? and td.template_id = tr.template_id and td.creator_id = ld.login_id";
-    $rows = db_query($sql, array($_SESSION['toolkits_logon_id']));
-    usort($rows, function ($a, $b) { return $a['template_id'] > $b['template_id']; });
+    $user_id = $_SESSION['toolkits_logon_id'];
+    $seeds = db_query("select folder_id from {$p}folderrights where login_id=? union "
+        . "select fgr.folder_id from {$p}folder_group_rights fgr join {$p}user_group_members gm on gm.group_id=fgr.group_id where gm.login_id=?", array($user_id, $user_id));
+    $folder_ids = array();
+    $queue = array();
+    foreach ($seeds as $seed) {
+        $folder_ids[(int) $seed['folder_id']] = true;
+        $queue[] = (int) $seed['folder_id'];
+    }
+    // Follow the original folder hierarchy, rather than recipients' workspace placements.
+    $children = array();
+    if ($queue) {
+        foreach (db_query("select folder_id, folder_parent from {$p}folderrights where role='creator'") as $folder) {
+            $children[(int) $folder['folder_parent']][] = (int) $folder['folder_id'];
+        }
+    }
+    for ($i = 0; $i < count($queue); $i++) {
+        foreach (isset($children[$queue[$i]]) ? $children[$queue[$i]] : array() as $child) {
+            if (!isset($folder_ids[$child])) {
+                $folder_ids[$child] = true;
+                $queue[] = $child;
+            }
+        }
+    }
+    $access_sql = "select template_id from {$p}templaterights where user_id=? union "
+        . "select tgr.template_id from {$p}template_group_rights tgr join {$p}user_group_members gm on gm.group_id=tgr.group_id where gm.login_id=?";
+    $params = array($user_id, $user_id);
+    if ($folder_ids) {
+        $access_sql .= " union select template_id from {$p}templaterights where folder in (" . implode(',', array_fill(0, count($folder_ids), '?')) . ')';
+        $params = array_merge($params, array_keys($folder_ids));
+    }
+    $sql = "select td.template_id, td.template_name, ld.firstname, ld.surname from {$p}templatedetails td "
+        . "join {$p}logindetails ld on ld.login_id=td.creator_id where td.template_id in ($access_sql)";
+    $rows = db_query($sql, $params);
+    usort($rows, function ($a, $b) { return (int) $a['template_id'] <=> (int) $b['template_id']; });
     $items = array();
     foreach ($rows as $r) {
+        if (!has_rights_to_this_template($r['template_id'], $user_id)) continue;
         $items[] = array(
             'templateId' => (int) $r['template_id'],
             'name' => str_replace('_', ' ', $r['template_name']),

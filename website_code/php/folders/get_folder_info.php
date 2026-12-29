@@ -12,4 +12,13 @@ if (empty($_SESSION['toolkits_logon_id'])) {
     die("Please login");
 }
 
-echo json_encode(folder_workspace_get_info($_POST['folder_id']));
+if (!isset($_POST['folder_id'])) {
+    http_response_code(400);
+    exit;
+}
+$info = folder_workspace_get_info($_POST['folder_id']);
+if ($info === null) {
+    http_response_code(403);
+    exit;
+}
+echo json_encode($info);

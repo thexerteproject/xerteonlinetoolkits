@@ -16,6 +16,9 @@ if (!isset($_POST['template_id'])) {
 }
 
 $template_id = x_clean_input($_POST['template_id'], 'numeric');
-if (has_rights_to_this_template($template_id, $_SESSION['toolkits_logon_id']) || is_user_permitted("projectadmin")) {
-    echo json_encode(template_workspace_get_info($template_id));
+$info = template_workspace_get_info($template_id);
+if ($info === null) {
+    http_response_code(403);
+    exit;
 }
+echo json_encode($info);

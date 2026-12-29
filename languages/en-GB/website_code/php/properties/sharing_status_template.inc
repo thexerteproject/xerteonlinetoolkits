@@ -33,6 +33,18 @@
 
     define("SHARING_CREATOR", "Creator");
 
+    define("SHARING_PROJECT_OWNER", "Project owner");
+
+    define("SHARING_FOLDER_OWNER", "Folder owner");
+
+    define("SHARING_INHERITED_FROM_FOLDER", 'access inherited from "%s"');
+
+    define("SHARING_SHARED_DIRECTLY", "shared directly");
+
+    define("SHARING_SOURCE_GROUP", 'access through group "%s"');
+
+    define("SHARING_OWNERSHIP_CONFLICT", "Conflicting ownership record");
+
     define("SHARING_COAUTHOR", "Co-author");
 
     define("SHARING_EDITOR","Editor");

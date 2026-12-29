@@ -136,13 +136,13 @@
 								var splitAnswers = correctAnswer.split(answerDelimeter);
 								for (var i=0; i<splitAnswers.length; i++) {
 									if ($("#pageContents").data("casesensitive")) {
-										if ($.trim($thisInput.val()) == $.trim(splitAnswers[i])) {
+										if (x_answersMatch($.trim($thisInput.val()), $.trim(splitAnswers[i]))) {
 											isCorrect = true;
 											break;
 										}
 									}
 									else {
-										if ($.trim($thisInput.val().toLowerCase()) == $.trim(splitAnswers[i]).toLowerCase()) {
+										if (x_answersMatch($.trim($thisInput.val().toLowerCase()), $.trim(splitAnswers[i]).toLowerCase())) {
 											isCorrect = true;
 											break;
 										}
@@ -150,12 +150,12 @@
 								}
 							} else {
 									if ($("#pageContents").data("casesensitive")) {
-										if ($.trim($thisInput.val()) == correctAnswer) {
+									if (x_answersMatch($.trim($thisInput.val()), correctAnswer)) {
 											isCorrect = true;
 										}
 									}
 									else {
-										if ($.trim($thisInput.val().toLowerCase()) == correctAnswer.toLowerCase()) {
+									if (x_answersMatch($.trim($thisInput.val().toLowerCase()), correctAnswer.toLowerCase())) {
 											isCorrect = true;
 										}
 									}

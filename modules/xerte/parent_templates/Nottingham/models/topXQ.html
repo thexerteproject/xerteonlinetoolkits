@@ -57,7 +57,7 @@
 					for (i = 0; i < inputs.length; i++) {
 						for (k = 0; k < answers.length; k++) {
 							for (j = 0; j < answers[k].options.length; j++) {
-								if (!doneAnswers.includes(k) && inputs[i] === answers[k].options[j].trim()) {
+								if (!doneAnswers.includes(k) && x_answersMatch(inputs[i], answers[k].options[j].trim())) {
 									doneAnswers.push(k);
 									$("#topXQ-correctAnswer-" + k).addClass("fa").addClass("fa-fw").addClass("fa-long-arrow-left")
 								}
@@ -103,7 +103,7 @@
 					for (x = 0; x < answers[j].options.length; x++) {
 						var givenAnswer = x_currentPageXML.getAttribute("caseSensitivity") == "true" || x_currentPageXML.getAttribute("caseSensitivity") == undefined ? inputs[i] : inputs[i].toLowerCase(),
 							correctAnswer = x_currentPageXML.getAttribute("caseSensitivity") == "true" || x_currentPageXML.getAttribute("caseSensitivity") == undefined ? answers[j].options[x].trim() : answers[j].options[x].trim().toLowerCase();
-						if (givenAnswer === correctAnswer || !judge) {
+						if (x_answersMatch(givenAnswer, correctAnswer) || !judge) {
 							if (answers[j].counter == 1) {
 								// probably a duplicate that will be marked wrong but continue checking in case more than 1 identical answer is allowed
 								isCorrect = true;
@@ -331,7 +331,7 @@
 
 													var givenAnswer = inputs[i];
 													var correctAnswer = answers[j].options[x].trim();
-													if (givenAnswer === correctAnswer || !judge) {
+													if (x_answersMatch(givenAnswer, correctAnswer) || !judge) {
 														answers[j].counter2++;
 														amountOfGood++;
 														if (answers[j].counter2 > 1) {
@@ -351,7 +351,7 @@
 													var givenAnswer = inputs[i].toLowerCase();
 													var correctAnswer = answers[j].options[x].trim().toLowerCase();
 
-													if (givenAnswer === correctAnswer || !judge) {
+													if (x_answersMatch(givenAnswer, correctAnswer) || !judge) {
 														answers[j].counter2++;
 														amountOfGood++;
 														if (answers[j].counter2 > 1) {
@@ -416,7 +416,7 @@
                                             for (j=0; j<answers[i].options.length; j++) {
                                                 var inputs = $pageContents.data('inputs');
                                                 for (k=0; k<inputs.length; k++) {
-                                                    if (inputs[k] === answers[i].options[j].trim()) {
+                                                    if (x_answersMatch(inputs[k], answers[i].options[j].trim())) {
                                                         used = true;
                                                     }
                                                 }

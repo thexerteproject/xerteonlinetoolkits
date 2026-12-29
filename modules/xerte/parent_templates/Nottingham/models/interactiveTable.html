@@ -676,7 +676,7 @@
 
 			const correctAnswers = $cell.data("correctAnswers");
 			const submittedAnswer = $parent.find("input").length > 0 ? $parent.find("input").val().trim() : $parent.find("select").val().trim();
-			const correct = submittedAnswer == "" ? undefined : correctAnswers.indexOf(submittedAnswer) >= 0 ? true : false;
+			const correct = submittedAnswer == "" ? undefined : correctAnswers.some(answer => x_answersMatch(submittedAnswer, answer));
 
 			if (correct === undefined) {
 				// unanswered - prompt to attempt the question

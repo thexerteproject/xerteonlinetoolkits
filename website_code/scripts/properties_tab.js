@@ -352,12 +352,13 @@ function renderSharingPanel(d) {
 		h += "<p class=\"share_files_paragraph\"><span>" + SHARING_NOT_SHARED + "</span></p></div>";
 		return h;
 	}
-	h += '<p class="share_intro_p"><span>' + SHARING_CURRENT + '</span></p><ul class="share_users ' + (d.canManage ? '' : 'show_list') + '">';
+	var hasRecipients = d.groups.length > 0 || d.users.some(function(user) { return !user.isOwner; });
+	h += '<p class="share_intro_p"><span>' + (hasRecipients ? SHARING_CURRENT : SHARING_ROLE_LABEL) + '</span></p><ul class="share_users ' + (d.canManage ? '' : 'show_list') + '">';
 	var i, u, g;
 	for (i = 0; i < d.groups.length; i++) {
 		g = d.groups[i];
 		h += '<li>' + escapeHtml(g.name);
-		if (d.canManage) {
+		if (d.canManage && g.role !== 'creator') {
 			h += ' <label class="sr-only" for="groupRole_' + g.groupId + '">' + SHARING_ROLE_LABEL + ' (' + escapeHtml(g.name) + ')</label>';
 			h += '<select name="groupRole_' + g.groupId + '" id="groupRole_' + g.groupId + '" onchange="set_sharing_rights_template(\'' + d.templateId + '\', \'' + g.groupId + '\', true)">';
 			h += '<option value="co-author_' + g.groupId + '"' + (g.role === 'co-author' ? ' selected' : '') + '>' + SHARING_COAUTHOR + '</option>';
@@ -365,24 +366,22 @@ function renderSharingPanel(d) {
 			h += '<option value="read-only_' + g.groupId + '"' + (g.role === 'read-only' ? ' selected' : '') + '>' + SHARING_READONLY + '</option></select>';
 			h += '&nbsp;<button type="button" class="xerte_button" onclick="javascript:delete_sharing_template(\'' + d.templateId + '\',\'' + g.groupId + '\',false,true)"><i class="fa fa-times"></i> ' + SHARING_REMOVE + '<span class="sr-only"> (' + escapeHtml(g.name) + ')</span></button>';
 		} else {
-			h += ' - ' + escapeHtml(g.role);
+			h += ' - ' + escapeHtml(g.roleLabel);
 		}
 		h += '</li>';
 	}
 	for (i = 0; i < d.users.length; i++) {
 		u = d.users[i];
 		h += '<li>' + escapeHtml(u.firstname) + ' ' + escapeHtml(u.surname) + ' (' + escapeHtml(u.username) + ')';
-		if (u.role !== 'creator' && d.canManage) {
+		if (!u.isOwner && u.role !== 'creator' && String(u.userId) !== String(d.currentUserId) && d.canManage) {
 			h += ' <label class="sr-only" for="role_' + u.userId + '">' + SHARING_ROLE_LABEL + '</label>';
 			h += '<select name="role_' + u.userId + '" id="role_' + u.userId + '" onchange="set_sharing_rights_template(\'' + d.templateId + '\', \'' + u.userId + '\', false)">';
 			h += '<option value="co-author_' + u.userId + '"' + (u.role === 'co-author' ? ' selected' : '') + '>' + SHARING_COAUTHOR + '</option>';
 			h += '<option value="editor_' + u.userId + '"' + (u.role === 'editor' ? ' selected' : '') + '>' + SHARING_EDITOR + '</option>';
 			h += '<option value="read-only_' + u.userId + '"' + (u.role === 'read-only' ? ' selected' : '') + '>' + SHARING_READONLY + '</option></select>';
 			h += '&nbsp;<button type="button" class="xerte_button" onclick="javascript:delete_sharing_template(\'' + d.templateId + '\',\'' + u.userId + '\',false,false)"><i class="fa fa-times"></i> ' + SHARING_REMOVE + '</button>';
-		} else if (u.role === 'creator') {
-			h += ' - ' + escapeHtml(u.role);
 		} else {
-			h += ' - ' + escapeHtml(u.role);
+			h += ' - ' + escapeHtml(u.roleLabel);
 		}
 		h += '</li>';
 	}
@@ -1035,6 +1034,7 @@ function delete_unused_files_ajax(delete_path, delete_string){
 	}
 	files = btoa(JSON.stringify(files));
 	propertiesApiMutation('properties/delete-unused-files', {
+			template_id: window.name,
 			data: files
 	}, function () {
 			delete_file_stateChanged('');
@@ -1058,6 +1058,7 @@ function delete_file(file, answer = false){
 	}
 	if(answer){
 		propertiesApiMutation('properties/delete-file', {
+				template_id: window.name,
 				file: encodeURIComponent(file)
 		}, function () {
 			delete_file_stateChanged('');

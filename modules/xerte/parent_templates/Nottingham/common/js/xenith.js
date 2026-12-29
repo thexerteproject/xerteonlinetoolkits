@@ -1074,6 +1074,12 @@ function x_GetTrackingTextFromHTML(html, fallback)
     return txt;
 }
 
+// Compare canonically equivalent Unicode answers without changing case, spacing or accents.
+// Callers retain their own HTML decoding, trimming and case-sensitivity rules.
+function x_answersMatch(givenAnswer, correctAnswer) {
+    return givenAnswer.normalize('NFC') === correctAnswer.normalize('NFC');
+}
+
 // Gets the trackinglabel of the current page.
 // This is either the page's name or (if set) a custom label.
 function x_GetTrackingLabelOfPage() {

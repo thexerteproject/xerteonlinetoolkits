@@ -207,7 +207,7 @@
 						$("#answer").html('<div><p>' + $pageContents.data("captionInfo")[$pageContents.data("current")].answer + '</p></div>');
 					}
 
-					if (answer == text) {
+					if (x_answersMatch(answer, text)) {
 						correct_answers++;
 						correct = true;
 						feedback="Correct";

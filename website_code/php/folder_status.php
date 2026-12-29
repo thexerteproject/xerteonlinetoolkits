@@ -254,6 +254,44 @@ function is_user_creator_or_coauthor_folder($folder_id){
     }
 }
 
+/**
+ * Shared by the folder removal warning and the mutation itself.
+ * Leaving a direct share never permits removing another user or a group.
+ */
+function can_remove_folder_share($folder_id, $recipient_id, $group, $removing_self)
+{
+    global $xerte_toolkits_site;
+    require_once(dirname(__FILE__) . '/user_library.php');
+
+    if (empty($_SESSION['toolkits_logon_id'])
+        || ($removing_self && ($group || (string) $recipient_id !== (string) $_SESSION['toolkits_logon_id']))) {
+        return false;
+    }
+    if (!$removing_self && !is_user_permitted('projectadmin') && !is_user_creator_or_coauthor_folder($folder_id)) {
+        return false;
+    }
+
+    $prefix = $xerte_toolkits_site->database_table_prefix;
+    $folder = db_query_one("select login_id from {$prefix}folderdetails where folder_id = ?", array($folder_id));
+    if (!$folder) {
+        return false;
+    }
+    if ($group) {
+        return (bool) db_query_one("select group_id from {$prefix}folder_group_rights where folder_id = ? AND group_id = ?", array($folder_id, $recipient_id));
+    }
+    if ((string) $folder['login_id'] === (string) $recipient_id) {
+        return false;
+    }
+    $rights = db_query("select role from {$prefix}folderrights where folder_id = ? AND login_id = ?", array($folder_id, $recipient_id));
+    foreach ($rights as $right) {
+        if ($right['role'] === 'creator') {
+            return false;
+        }
+    }
+    // Without a direct share, a self-removal must not relocate any projects.
+    return !empty($rights);
+}
+
 function get_implicit_folder_role($login_id, $folder_id, $group_id=-1){
     require_once("template_status.php");
     global $xerte_toolkits_site;
@@ -275,6 +313,9 @@ function get_implicit_folder_role($login_id, $folder_id, $group_id=-1){
                 "LEFT JOIN {$pre}folder_group_rights fgr ON fgr.folder_id=fr.folder_id and fgr.group_id = ?".
                 "where fr.folder_id=? and fr.role='creator'";
             $result = db_query_one($query, array($group_id, $folder_id));
+        }
+        if (!$result) {
+            break;
         }
         if (!is_null($result['role'])){
             array_push($current_known_roles, $result['role']);

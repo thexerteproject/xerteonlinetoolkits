@@ -232,13 +232,15 @@ function get_template_data_as_xml($template_id, $creator_user_name="", $template
 
 function change_copied_xml($xmlfile)
 {
-    $xml = file_get_contents($xmlfile);
-    $xml = simplexml_load_string($xml);
+    $contents = @file_get_contents($xmlfile);
+    if ($contents === false) return false;
+    $xml = @simplexml_load_string($contents);
+    if ($xml === false) return false;
     if ((string)$xml['oaiPmhAgree'] === 'true')
     {
         $xml['oaiPmhAgree'] = 'false';
     }
-    $xml->asXML($xmlfile);
+    return @$xml->asXML($xmlfile);
 }
 
 function get_meta_data($template_id, $template_name, $creator_user_name="", $template_type_name="", $template_owner="")
@@ -472,3 +474,161 @@ function get_meta_data($template_id, $template_name, $creator_user_name="", $tem
     return $xerteMetaObj;
 }
 
+/** Find the project's folder from its owner and type, rather than a path from the browser. */
+function project_gift_path($id, $username, $type, $existing)
+{
+    global $xerte_toolkits_site;
+    foreach (array($username, $type) as $component) {
+        if (!is_string($component) || $component === '' || strpbrk($component, "/\\\0:") !== false) {
+            throw new InvalidArgumentException('Invalid project directory', 409);
+        }
+    }
+    $root = realpath($xerte_toolkits_site->users_file_area_full);
+    if ($root === false) throw new RuntimeException('Project file area is unavailable', 500);
+    $path = $root . DIRECTORY_SEPARATOR . $id . '-' . $username . '-' . $type;
+    clearstatcache(true);
+    $resolved = realpath($path);
+    if ($existing && ($resolved !== $path || !is_dir($path))) {
+        throw new InvalidArgumentException('Project directory is missing or redirected', 409);
+    }
+    if (!$existing && ($resolved !== false || is_link($path) || @readlink($path) !== false)) {
+        throw new InvalidArgumentException('Recipient project directory already exists', 409);
+    }
+    return $path;
+}
+
+/** If copying failed, remove only the new copy's files and leave the original project alone. */
+function project_gift_remove_copy($path)
+{
+    clearstatcache(true);
+    if (!file_exists($path)) return;
+    if (realpath($path) !== $path || !is_dir($path)) {
+        throw new RuntimeException('Copy failed; its temporary project files need manual review', 500);
+    }
+    foreach (new DirectoryIterator($path) as $file) {
+        if ($file->isDot()) continue;
+        $child = $file->getPathname();
+        if ($file->isDir()) project_gift_remove_copy($child);
+        elseif (!@unlink($child)) throw new RuntimeException('Unable to remove the failed copy files', 500);
+    }
+    if (!@rmdir($path)) throw new RuntimeException('Unable to remove the failed copy directory', 500);
+}
+
+/**
+ * Give away the original project, or give the recipient a separate private copy.
+ * Do not report success until both the database changes and file operation succeed.
+ */
+function project_gift($project_id, $recipient_id, $action)
+{
+    global $xerte_toolkits_site;
+    $project_id = sharing_positive_id($project_id);
+    $recipient_id = sharing_positive_id($recipient_id);
+    if ($project_id === null || $recipient_id === null || !in_array($action, array('give', 'keep', 'copy'), true)) {
+        throw new InvalidArgumentException('Valid project, recipient and give/copy action required', 400);
+    }
+    if (empty($_SESSION['toolkits_logon_id']) || (!is_user_permitted('projectadmin') && !is_user_creator_or_coauthor($project_id))) {
+        throw new InvalidArgumentException('No access', 403);
+    }
+    $prefix = $xerte_toolkits_site->database_table_prefix;
+    // Remember only the paths moved or created by this request. The failure handler
+    // below can then restore a move or remove an unfinished copy.
+    $old_path = null; $new_path = null; $renamed = false; $copy_started = false;
+    $undo = array('owner' => null, 'folder' => null, 'recipient_rows' => array(), 'recipient_removed' => false, 'owner_changed' => false, 'copy_id' => null);
+    return sharing_transaction('project', $project_id, function ($db, $project) use ($project_id, $recipient_id, $action, $prefix, &$old_path, &$new_path, &$renamed, &$copy_started, &$undo) {
+        if (!is_user_permitted('projectadmin') && !is_user_creator_or_coauthor($project_id)) {
+            throw new InvalidArgumentException('No access', 403);
+        }
+
+        // The recipient must be able to receive the project in their own workspace.
+        $recipient = sharing_query($db, "select * from {$prefix}logindetails where login_id=? and disabled=0", array($recipient_id))->fetch(PDO::FETCH_ASSOC);
+        $root = sharing_query($db, "select folder_id from {$prefix}folderdetails where login_id=? and folder_parent=0 and folder_name!=?", array($recipient_id, 'recyclebin'))->fetchColumn();
+        if (!$recipient || sharing_positive_id($root) === null) {
+            throw new InvalidArgumentException('Recipient must be active and have a workspace root', 400);
+        }
+
+        // Find the original folder using its saved owner and type. The caller may
+        // be a co-author, so their username is not necessarily the folder's username.
+        $type = sharing_query($db, "select o.template_name, o.template_framework, l.username, l.firstname, l.surname from {$prefix}originaltemplatesdetails o join {$prefix}logindetails l on l.login_id=? where o.template_type_id=?", array($project['creator_id'], $project['template_type_id']))->fetch(PDO::FETCH_ASSOC);
+        if (!$type) throw new InvalidArgumentException('Project owner or template type is missing', 409);
+        $old_path = project_gift_path($project_id, $type['username'], $type['template_name'], true);
+
+        if ($action === 'give') {
+            // There must be one creator entry matching the saved owner. Transfer
+            // that entry only; updating every sharing row would overwrite collaborators.
+            $owners = sharing_query($db, "select user_id, role, folder from {$prefix}templaterights where template_id=? and role='creator'", array($project_id))->fetchAll(PDO::FETCH_ASSOC);
+            if (count($owners) !== 1 || (string) $owners[0]['user_id'] !== (string) $project['creator_id'] || $owners[0]['role'] !== 'creator') {
+                throw new InvalidArgumentException('Project owner record is inconsistent', 409);
+            }
+            if ((string) $project['creator_id'] === (string) $recipient_id) return $recipient;
+            $new_path = project_gift_path($project_id, $recipient['username'], $type['template_name'], false);
+
+            // Claim the original folder before changing ownership. If moving it
+            // fails, no sharing rows have changed, even on older storage engines.
+            if (!@rename($old_path, $new_path)) throw new RuntimeException('Unable to move project files to the recipient', 500);
+            $renamed = true;
+            $undo['owner'] = $project['creator_id'];
+            $undo['folder'] = $owners[0]['folder'];
+            $undo['recipient_rows'] = sharing_query($db, "select role, folder, notes from {$prefix}templaterights where template_id=? and user_id=? and role!='creator'", array($project_id, $recipient_id))->fetchAll(PDO::FETCH_ASSOC);
+
+            // The new owner may already be an editor. Remove that extra entry, then
+            // change only the old owner's entry and leave everyone else's entries alone.
+            $removed = sharing_query($db, "delete from {$prefix}templaterights where template_id=? and user_id=? and role!='creator'", array($project_id, $recipient_id));
+            $undo['recipient_removed'] = $removed->rowCount() > 0;
+            $changed = sharing_query($db, "update {$prefix}templaterights set user_id=?, folder=? where template_id=? and user_id=? and role='creator'", array($recipient_id, $root, $project_id, $project['creator_id']));
+            if ($changed->rowCount() !== 1) throw new RuntimeException('Unable to transfer the owner grant', 500);
+            $undo['owner_changed'] = true;
+            $changed = sharing_query($db, "update {$prefix}templatedetails set creator_id=? where template_id=? and creator_id=?", array($recipient_id, $project_id, $project['creator_id']));
+            if ($changed->rowCount() !== 1) throw new RuntimeException('Unable to transfer project ownership', 500);
+        } else {
+            // A copy is a new private project with one owner. Leave the original
+            // project's owner and collaborators unchanged.
+            if (!in_array($type['template_framework'], array('xerte', 'site', 'decision'), true)) {
+                throw new InvalidArgumentException('This template type cannot be copied', 400);
+            }
+            $name = $project['template_name'] . '_' . $project_id . '_' . $type['firstname'] . '_' . $type['surname'];
+            sharing_query($db, "INSERT INTO {$prefix}templatedetails (creator_id,template_type_id,template_name,date_created,date_modified,date_accessed,number_of_uses,access_to_whom,extra_flags) VALUES (?,?,?,?,?,?,?,?,?)",
+                array($recipient_id, $project['template_type_id'], $name, date('Y-m-d'), date('Y-m-d'), date('Y-m-d'), 0, 'Private', $project['extra_flags']));
+            $new_id = sharing_positive_id($db->lastInsertId());
+            if ($new_id === null) throw new RuntimeException('Unable to identify the project copy', 500);
+            $undo['copy_id'] = $new_id;
+            sharing_query($db, "INSERT INTO {$prefix}templaterights (template_id,user_id,role,folder,notes) VALUES (?,?,?,?,?)", array($new_id, $recipient_id, 'creator', $root, ''));
+            $new_path = project_gift_path($new_id, $recipient['username'], $type['template_name'], false);
+            $copy_started = true;
+            $duplicate = 'duplicate_template_' . $type['template_framework'];
+            // Supply the usernames directly: the new row is not committed yet, so
+            // the copier cannot look it up through a different database connection.
+            if (!$duplicate($new_id, $project_id, $type['template_name'], $recipient['username'], $type['username'])) {
+                throw new RuntimeException('Unable to copy all project files', 500);
+            }
+        }
+        return $recipient;
+    }, function ($db, $database_undone) use ($prefix, $project_id, $recipient_id, &$old_path, &$new_path, &$renamed, &$copy_started, &$undo) {
+        // On tables without rollback, restore only the rows this request changed.
+        // Do this before moving files back so ownership and folder names agree.
+        if (!$database_undone) {
+            try {
+                if ($undo['owner_changed']) {
+                    $restored = sharing_query($db, "update {$prefix}templaterights set user_id=?, folder=? where template_id=? and user_id=? and role='creator'", array($undo['owner'], $undo['folder'], $project_id, $recipient_id));
+                    if ($restored->rowCount() !== 1) throw new RuntimeException('Unable to restore the owner entry', 500);
+                    sharing_query($db, "update {$prefix}templatedetails set creator_id=? where template_id=? and creator_id=?", array($undo['owner'], $project_id, $recipient_id));
+                }
+                if ($undo['recipient_removed']) {
+                    foreach ($undo['recipient_rows'] as $row) {
+                        sharing_query($db, "INSERT INTO {$prefix}templaterights (template_id,user_id,role,folder,notes) VALUES (?,?,?,?,?)", array($project_id, $recipient_id, $row['role'], $row['folder'], $row['notes']));
+                    }
+                }
+                if ($undo['copy_id'] !== null) {
+                    sharing_query($db, "delete from {$prefix}templaterights where template_id=?", array($undo['copy_id']));
+                    sharing_query($db, "delete from {$prefix}templatedetails where template_id=? and creator_id=?", array($undo['copy_id'], $recipient_id));
+                }
+            } catch (Throwable $e) {
+                throw new RuntimeException('Project changes could not be restored; manual recovery is needed', 500, $e);
+            }
+        }
+        // Restore a moved folder, or remove only the files belonging to a failed copy.
+        if ($renamed && !@rename($new_path, $old_path)) {
+            throw new RuntimeException('Transfer failed; project files need manual recovery', 500);
+        }
+        if ($copy_started) project_gift_remove_copy($new_path);
+    });
+}

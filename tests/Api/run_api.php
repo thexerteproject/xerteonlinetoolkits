@@ -6,6 +6,11 @@
  *   php run_api.php METHOD ROUTE PARAMS_B64URL SESSION_B64URL
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 if ($argc < 3) {
     fwrite(STDERR, "Usage: php run_api.php METHOD ROUTE [PARAMS_JSON] [SESSION_JSON]\n");
     exit(2);

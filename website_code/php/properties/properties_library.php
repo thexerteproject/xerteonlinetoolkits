@@ -900,6 +900,23 @@ function order_shared_folder_users($shared_users)
     return $shared_users;
 }
 
+function sharing_summary_role_label($role)
+{
+    $labels = array('creator' => SHARING_CREATOR, 'co-author' => SHARING_COAUTHOR,
+        'editor' => SHARING_EDITOR, 'read-only' => SHARING_READONLY);
+    return isset($labels[$role]) ? $labels[$role] : '';
+}
+
+/** Project ownership is separate from the role inherited through a folder. */
+function sharing_summary_project_role_label($role, $is_owner, $folder_owner = false)
+{
+    if ($is_owner) return SHARING_PROJECT_OWNER;
+    if ($role === 'creator') {
+        return $folder_owner ? SHARING_FOLDER_OWNER : SHARING_OWNERSHIP_CONFLICT;
+    }
+    return sharing_summary_role_label($role);
+}
+
 function sharing_info($template_id)
 {
     global $xerte_toolkits_site;
