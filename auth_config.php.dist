@@ -32,3 +32,12 @@ $xerte_toolkits_site->altauthentication = "";
 /*
 * Note: see moodle_restrictions.php for additional Moodle specific options
 */
+
+// Also, you can setup extra auth mechanisms by just add the machanism as the value of the altauth parameter
+
+//if (isset($_GET['altauth']) && $_GET['altauth'] == "saml2")
+//{
+//    $xerte_toolkits_site->altauthentication = "saml2";
+//    If you want to be able to manage users of another rmechanism using this mechanism use the following
+//    $xerte_toolkits_site->altauthentication_manage_users = "Db";
+//}
