@@ -8,6 +8,11 @@ require( "../../" . $xerte_toolkits_site->php_library_path . "display_library.ph
 
 require( "../../" . $xerte_toolkits_site->php_library_path . "xmlInspector.php" );
 
+// Check whether the user is logged in and has permission to access this page
+if(empty($_SESSION['toolkits_logon_id'])) {
+    die("Please login");
+}
+
 function merge_pages_to_project($source_project_id, $source_pages, $target_project, $target_page_location, $merge_glossary, $overwrite_glossary)
 {
 	global $xerte_toolkits_site;
@@ -321,5 +326,15 @@ $target_project = x_clean_input($_REQUEST["target_project"], 'numeric');
 $target_insert_page_position = x_clean_input($_REQUEST["target_page_position"], 'numeric');
 $merge_glossary= x_clean_input($_REQUEST["merge_glossary"]);
 $overwrite_glossary = x_clean_input($_REQUEST["overwrite_glossary"]);
+
+// Check whether the user is logged in and may access the source project
+if (!has_rights_to_this_template($source_project, $_SESSION['toolkits_logon_id'])) {
+    die("You do not have permission to access the source project");
+}
+// Check whether the user is logged in and may change the target project
+if (!is_user_an_editor($target_project, $_SESSION['toolkits_logon_id'])) {
+    die("You do not have permission to change the target project");
+}
+
 merge_pages_to_project($source_project, $source_pages, $target_project, $target_insert_page_position, $merge_glossary, $overwrite_glossary);
 
