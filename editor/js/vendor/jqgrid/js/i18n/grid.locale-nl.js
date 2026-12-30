@@ -13,7 +13,7 @@ a.extend(a.jgrid,{
             caption: "Zoeken...",
             Find: "Zoek",
             Reset: "Herstellen",
-            odata: ["gelijk aan", "niet gelijk aan", "kleiner dan", "kleiner dan of gelijk aan", "groter dan", "groter dan of gelijk aan", "begint met", "begint niet met", "is in", "is niet in", "eindigd met", "eindigd niet met", "bevat", "bevat niet"],
+            odata: ["gelijk aan", "niet gelijk aan", "kleiner dan", "kleiner dan of gelijk aan", "groter dan", "groter dan of gelijk aan", "begint met", "begint niet met", "is in", "is niet in", "eindigt met", "eindigt niet met", "bevat", "bevat niet"],
             groupOps: [{ op: "AND", text: "alle" }, { op: "OR", text: "een van de"}],
             matchText: " match",
             rulesText: " regels"
