@@ -1785,7 +1785,13 @@ function upgrade_55()
     return $message;
 }
 
-function upgrade_56(){
+function upgrade_56()
+{
+    // Intentinally left blank to fix a prior mistake
+    return "Upgrade 56 intentionally left blank - ok ? true<br>";
+}
+
+function upgrade_57(){
     if (! _db_field_exists('logindetails', 'preference')) {
         $error1 = _db_add_field('logindetails', 'preference', 'text', '', 'disabled');
         $error1_returned = true;
@@ -1803,7 +1809,7 @@ function upgrade_56(){
     }
 }
 
-function upgrade_57()
+function upgrade_58()
 {
     $message = "";
     $table = table_by_key('ai_settings');
@@ -1848,7 +1854,7 @@ VALUES
     return $message;
 }
 
-function upgrade_58()
+function upgrade_59()
 {
     $message = "";
     $table = table_by_key('ai_settings_options');
@@ -1889,7 +1895,7 @@ function upgrade_58()
     return $message;
 }
 
-function upgrade_59()
+function upgrade_60()
 {
     $table = table_by_key("management_helper");
 
@@ -1907,7 +1913,7 @@ function upgrade_59()
     return "Updating gpt1 label to GPT Image - ok ? true<br>";
 }
 
-function upgrade_60()
+function upgrade_61()
 {
     $table = table_by_key("management_helper");
 
@@ -1946,7 +1952,7 @@ function upgrade_60()
     return "Adding Gemini to management_helper - ok ? true<br>";
 }
 
-function upgrade_61()
+function upgrade_62()
 {
     $userGroupsRoleTable = table_by_key("user_group_role");
     $message = '';
