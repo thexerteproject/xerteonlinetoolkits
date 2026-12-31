@@ -231,7 +231,8 @@ function _do_cleanup()
         'webctlink.php',
         'setup/*',
         'modules/xerte/parent_templates/Nottingham/common_html5/',
-        'modules/xerte/parent_templates/Nottingham/models_html5/'
+        'modules/xerte/parent_templates/Nottingham/models_html5/',
+        'tests/*'
     );
 
     foreach ($filelist as $file)
@@ -1952,21 +1953,3 @@ function upgrade_61()
     return "Adding Gemini to management_helper - ok ? true<br>";
 }
 
-function upgrade_62()
-{
-    $userGroupsRoleTable = table_by_key("user_group_role");
-    $message = '';
-
-    if (!_table_exists($userGroupsRoleTable)) {
-        $ok = _upgrade_db_query("CREATE TABLE IF NOT EXISTS `$userGroupsRoleTable` (
-          `groupid` int NOT NULL,
-          `userid` bigint(20) NOT NULL,
-          PRIMARY KEY (`userid`, `groupid`)
-        )");
-        $message .= "Creating user_group_role table - ok ? " . ($ok ? 'true' : 'false') . "<br>";
-    } else {
-        $message .= "Table user_group_role already exists - ok ? true<br>";
-    }
-
-    return $message;
-}
