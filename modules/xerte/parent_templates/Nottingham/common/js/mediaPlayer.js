@@ -79,7 +79,10 @@
 				uploadedFile = false;
 				mimeType = "video/mp4";
 			}
-
+			else if (opts.source.indexOf("m3u8") != -1) {
+				uploadedFile = false;
+				mimeType = "application/x-mpegURL";
+			}
 		}
 		
 		if (thisMedia.children().length > 0) {
