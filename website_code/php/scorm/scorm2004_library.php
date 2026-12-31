@@ -60,20 +60,7 @@ function get_logo_file($LO_icon_path, $theme_path, $template_path) {
 	return;
 }
 
-function get_sidebar_logo_file($theme_path) {
-	$extensions = array('svg',  'png', 'jpg', 'gif');
-
-	// check the theme logo
-	foreach($extensions as $ext) {
-		if (file_exists('../../../' . $theme_path . '/logo_sidebar.' . $ext)) {
-			return '../../../' . $theme_path . '/logo_sidebar.'. $ext;
-		}
-	}
-
-	return;
-}
-
-function get_sidebar_logo_file($theme_path) {
+git add function get_sidebar_logo_file($theme_path) {
 	$extensions = array('svg',  'png', 'jpg', 'gif');
 
 	// check the theme logo
