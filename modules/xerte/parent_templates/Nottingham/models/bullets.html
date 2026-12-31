@@ -1,0 +1,339 @@
+<script type="text/javascript">
+/**
+ * Licensed to The Apereo Foundation under one or more contributor license
+ * agreements. See the NOTICE file distributed with this work for
+ * additional information regarding copyright ownership.
+
+ * The Apereo Foundation licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except in
+ * compliance with the License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+	
+	// pageChanged & sizeChanged functions are needed in every model file
+	// other functions for model should also be in here to avoid conflicts
+	var bullets = new function() {
+		let $pageContents;
+
+		// function called every time the page is viewed after it has initially loaded
+		this.pageChanged = function() {
+			$pageContents = $("#pageContents");
+
+			if ($pageContents.data("resumePlaying")) {
+				$("#playPauseBulletBtn").click();
+			}
+		}
+
+		this.leavePage = function() {
+			if ($pageContents.data("playing") === true) {
+				$("#playPauseBulletBtn").click();
+				$pageContents.data("resumePlaying", true);
+			} else {
+				$pageContents.data("resumePlaying", false);
+			}
+		}
+		
+		// function called every time the size of the LO is changed
+		this.sizeChanged = function() {
+			// ensure panel is correct height even if some bullets aren't shown yet
+			if ($(".bullet").length > 1 && x_currentPageXML.getAttribute("showPanel") != "0") {
+				$(".bullet").each(function () {
+					if ($(this).is(":visible")) {
+						$(this).data("hidden", false);
+					} else {
+						$(this).data("hidden", true);
+					}
+				});
+
+				const $holder = $("#holder");
+				$(".bullet").show();
+
+				// ensure panel is not too tall & therefore buttons are always visible
+				const $panel = $(".panelContent");
+				$holder.css({"min-height": "", "max-height": ""});
+				$panel.css("max-height", "");
+				$panel.css("max-height", x_getAvailableHeight([$(".panelContent")], [], true));
+				$holder.css("max-height", x_getAvailableHeight([$(".panelContent"), $holder], [$("#btnHolderInner")], true));
+				$holder.css("min-height", $holder.height());
+
+				$(".bullet").each(function () {
+					if ($(this).data("hidden")) {
+						$(this).hide();
+					}
+				});
+			}
+		}
+		
+		this.init = function() {
+			$pageContents = $("#pageContents");
+			const $holder = $("#holder")
+
+			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
+
+			// send amended data to split screen function
+			const attributes = {};
+
+			// 'remove panel style' used to be controlled with 'display panel' property - use this old property if it exists
+			if (x_currentPageXML.getAttribute("showPanel") === "0" || x_currentPageXML.getAttribute("showPanel") === "1") {
+				attributes.panelStyle = x_currentPageXML.getAttribute("showPanel") === "0" ? "true" : "false";
+			}
+			if (x_currentPageXML.getAttribute("panelWidth") == undefined) {
+				attributes.panelWidth = "Full"; // fall back to full width if not set
+			} else if (x_currentPageXML.getAttribute("panelWidth") !== "Full" && x_currentPageXML.getAttribute("align") == undefined) {
+				attributes.panelPosition = "Left"; // fall back to left if not set
+			}
+
+			// set up split screen layout
+			XENITH.SPLITSCREEN.init({"attributes": attributes});
+
+            /**
+             * Bullet pages in the Flash editor were separated with <br /> tags
+             * in the HTML editor enclosed in <p></p>
+             */
+
+			var text = x_currentPageXML.childNodes[0] == undefined ? '' : x_addLineBreaks(x_currentPageXML.childNodes[0].nodeValue),
+				bulletArray,
+				contentsStr = "",
+				startTag = '<p class="bullet">',
+				endTag = "</p>";
+
+            if (text.indexOf("</ol>") >= 0 || text.indexOf("</ul>") >= 0) { // created by new editor and containing 1 or multiple lists
+                // We are not going to mess with this too much, just add 'bullet' class to all <li> tags and to any <p> blocks that don't contain bullets
+				$holder.hide().append(text);
+
+				$holder.find("li, p").addClass("bullet");
+
+				$holder.show();
+            }
+            else {
+				if (text.indexOf("<p>") >= 0) {
+					// Assume enclosed in <p></P>
+					// First get rid of <p>
+					var textwithout = text.replace(/<p>/g, "");
+					// Then split on </p>
+					bulletArray = textwithout.split("</p>");
+				}
+				else {
+					bulletArray = text.split("<br />")
+				}
+
+				if (x_currentPageXML.getAttribute("showBullets") != "0") {
+					contentsStr += "<ul>";
+					startTag = '<li class="bullet">';
+					endTag = "</li>";
+				}
+
+				for (var i=0; i<bulletArray.length; i++) {
+					if (bulletArray[i] != "" && $.trim(bulletArray[i]) != "") {
+						contentsStr += startTag + bulletArray[i] + endTag;
+					}
+				}
+
+				if (x_currentPageXML.getAttribute("showBullets") != "0") {
+					contentsStr += "</ul>";
+				}
+
+				$holder.append(contentsStr);
+			}
+			
+			if (x_currentPageXML.getAttribute("showPanel") === "1" || (x_currentPageXML.getAttribute("showPanel") == undefined || x_currentPageXML.getAttribute("panelStyle") !== "false")) {
+				$holder.css("min-height", $holder.height()); // force height otherwise panel shrinks when bullets are hidden
+			}
+
+			// the bullets are gradually shown, one item at a time
+			if (x_currentPageXML.getAttribute("delaySecs") != "0" && x_currentPageXML.getAttribute("delaySecs") != undefined && $(".bullet").length > 1) {
+				// add buttons to allow the user to control the fade in animations
+				$(".panelContent").append('<div id="btnHolder"><div id="btnHolderInner"></div></div>');
+				const $btnHolderInner = $("#btnHolderInner");
+
+				// button hides the last shown bullet point
+				const $prevBtn = $('<button id="backBulletBtn"></button>')
+						.appendTo($btnHolderInner)
+						.button({
+							icons: { primary: "fa fa-fw fa-x-prev" },
+							label: x_currentPageXML.getAttribute("backBtn") && x_currentPageXML.getAttribute("backBtn") != "" ? x_currentPageXML.getAttribute("backBtn") : "Back",
+							text: false,
+							disabled: true
+						})
+						.click(function() {
+							// hide the previously shown bullet
+							$pageContents.data("currentBullet", $pageContents.data("currentBullet") - 1);
+							$(".bullet:eq(" + $pageContents.data("currentBullet") + ")").hide();
+
+							if ($pageContents.data("currentBullet") == 1) {
+								$(this).button("disable");
+							}
+
+							$nextBtn.button("enable");
+							$playPauseBtn.button("enable");
+
+							// if playing, reset the timer from this point
+							if ($pageContents.data("playing") === true) {
+								bullets.timer();
+							}
+						});
+
+				// button turns fade in animations of bullet points on / off
+				const $playPauseBtn = $('<button id="playPauseBulletBtn"></button>')
+						.appendTo($btnHolderInner)
+						.button({
+							icons: { primary: "fa fa-fw fa-x-pause" },
+							label: x_currentPageXML.getAttribute("pauseBtn") && x_currentPageXML.getAttribute("pauseBtn") != "" ? x_currentPageXML.getAttribute("pauseBtn") : "Pause",
+							text: false
+						})
+						.click(function() {
+							if ($pageContents.data("playing") === false) {
+								// play
+								// show the next bullet immediately
+								$(".bullet:eq(" + $pageContents.data("currentBullet") + ")").fadeIn();
+								$pageContents.data("currentBullet", $pageContents.data("currentBullet") + 1);
+								$("#backBulletBtn").button("enable");
+
+								if ($pageContents.data("currentBullet") < $(".bullet").length) {
+									// then set timer to reveal other bullets (if not all now shown)
+									$pageContents.data("playing", true);
+									bullets.timer();
+									$(this).button({
+										icons: {primary: "fa fa-fw fa-x-pause"},
+										label: x_currentPageXML.getAttribute("pauseBtn") && x_currentPageXML.getAttribute("pauseBtn") != "" ? x_currentPageXML.getAttribute("pauseBtn") : "Pause",
+									});
+								} else {
+									$("#nextBulletBtn").button("disable");
+									$(this).button("disable");
+								}
+							} else {
+								// pause
+								$pageContents.data("playing", false);
+								clearInterval(x_timer);
+								$(this).button({
+									icons: {primary: "fa fa-fw fa-x-play"},
+									label: x_currentPageXML.getAttribute("playBtn") && x_currentPageXML.getAttribute("playBtn") != "" ? x_currentPageXML.getAttribute("playBtn") : "Play",
+								});
+							}
+						});
+
+				// escape key will also pause animation
+				$(document).keyup(function(e) {
+					if (e.key === "Escape" && $pageContents.data("playing") === true) {
+						$playPauseBtn.click();
+					}
+				});
+
+				// button immediately shows the next bullet point
+				const $nextBtn = $('<button id="nextBulletBtn"></button>')
+						.appendTo($btnHolderInner)
+						.button({
+							icons: { primary: "fa fa-fw fa-x-next" },
+							label: x_currentPageXML.getAttribute("nextBtn") && x_currentPageXML.getAttribute("nextBtn") != "" ? x_currentPageXML.getAttribute("nextBtn") : "Next",
+							text: false
+						})
+						.click(function() {
+							// show the next bullet immediately
+							$(".bullet:eq(" + $pageContents.data("currentBullet") + ")").fadeIn();
+							$pageContents.data("currentBullet", $pageContents.data("currentBullet") + 1);
+
+							if ($pageContents.data("currentBullet") >= $(".bullet").length) {
+								// cancel timer as all bullets are shown
+								if ($pageContents.data("playing") === true) {
+									$("#playPauseBulletBtn").button({
+										icons: {primary: "fa fa-fw fa-x-play"},
+										label: x_currentPageXML.getAttribute("playBtn") && x_currentPageXML.getAttribute("playBtn") != "" ? x_currentPageXML.getAttribute("playBtn") : "Play",
+									});
+
+									$pageContents.data("playing", false);
+									clearInterval(x_timer);
+								}
+
+								$(this).button("disable");
+								$playPauseBtn.button("disable");
+
+							} else {
+								// if playing, reset the timer from this point
+								if ($pageContents.data("playing") === true) {
+									bullets.timer();
+								}
+							}
+
+							$prevBtn.button("enable");
+						});
+
+				$(".bullet").hide();
+
+				// start the timer that will add bullets gradually
+				if (x_currentPageXML.getAttribute("pause") !== "true") {
+					$(".bullet:eq(0)").show();
+					$pageContents.data({
+						"currentBullet": 1,
+						"playing": true
+					});
+					bullets.timer();
+				} else {
+					$playPauseBtn.button({
+						icons: {primary: "fa fa-fw fa-x-play"},
+						label: x_currentPageXML.getAttribute("playBtn") && x_currentPageXML.getAttribute("playBtn") != "" ? x_currentPageXML.getAttribute("playBtn") : "Play"
+					});
+
+					$pageContents.data("playing", false);
+					if (x_currentPageXML.getAttribute("showFirst") === "false") {
+						$pageContents.data("currentBullet", 0);
+					} else {
+						$(".bullet:eq(0)").show();
+						$pageContents.data("currentBullet", 1);
+					}
+				}
+			}
+			
+			// call this function in every model once everything's loaded
+			this.sizeChanged();
+			x_pageLoaded();
+		}
+		
+		this.timer = function() {
+			clearInterval(x_timer); // cancels timers from other bullets pages that might still be running
+			x_timer =  setInterval(function() {
+				$(".bullet:eq(" + $pageContents.data("currentBullet") + ")").fadeIn();
+				$pageContents.data("currentBullet", $pageContents.data("currentBullet") + 1);
+
+				// cancel timer as all bullets are shown
+				if ($pageContents.data("currentBullet") >= $(".bullet").length) {
+					$("#nextBulletBtn").button("disable");
+
+					if ($pageContents.data("playing") === true) {
+						$pageContents.data("playing", false);
+						$("#playPauseBulletBtn").button({
+							icons: {primary: "fa fa-fw fa-x-play"},
+							label: x_currentPageXML.getAttribute("playBtn") && x_currentPageXML.getAttribute("playBtn") != "" ? x_currentPageXML.getAttribute("playBtn") : "Play",
+							disabled: true
+						});
+						clearInterval(x_timer);
+					}
+				} else {
+					$("#backBulletBtn").button("enable");
+				}
+			}, x_currentPageXML.getAttribute("delaySecs") * 1000);
+		}
+	}
+	
+	bullets.init();
+	
+</script>
+
+<div id="pageContents">
+
+	<div id="textHolder" class="splitScreen_A"></div>
+
+	<div class="splitScreen_B">
+		<div class="panelContent panel">
+			<div id="holder"></div>
+		</div>
+	</div>
+
+</div>

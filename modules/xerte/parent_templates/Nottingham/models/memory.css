@@ -1,0 +1,85 @@
+/* memory.html */
+	
+	#pageContents .card {
+		width:		92px;
+		height:		126px;
+		float:		left;
+		margin:		10px;
+		padding:	5px;
+	}
+	
+	#cardHolder {
+		position: relative;
+	}
+	
+	#cardTopHolder, #cardBottomHolder {
+		position:	absolute;
+	}
+	
+	#cardTopHolder .card {
+		border:		1px solid transparent;
+		background-size:	100% 100%;
+	}
+
+	#cardTopHolder .card:not(.correct) {
+		cursor:		pointer;
+	}
+	
+	#cardTopHolder .card.focus {
+		border:		1px solid yellow;
+	}
+
+	#cardBottomHolder {
+		/*z-index:	-1;*/
+	}
+
+	#cardTopHolder {
+		z-index: 300;
+	}
+
+	#cardBottomHolder .card {
+		background-color:	white;
+		border:				1px solid black;
+		background-size:	100% 100%;
+		text-align:			center;
+	}
+	
+	#cardBottomHolder .card .label {
+		background-color:	white;
+		border:				1px solid black;
+		width:				82px;
+		padding:			5px;
+	}
+	
+	#cardBottomHolder .card .imgLabel {
+		border:				1px solid black;
+		background-size:	100% 100%;
+		width:				92px;
+		height:				126px;
+		padding:			5px;
+	}
+
+	#cardHolder.bgImgCover .card {
+		background-size: cover;
+		background-position: center center;
+	}
+	
+	#button {
+		position:	absolute;
+		bottom:		10px;
+		z-index: 301;
+	}
+
+	#infoHolder .panelContent.panel {
+		overflow: auto;
+	}
+
+	.x_mobile #x_footerBlock {
+		z-index: 500;
+	}
+
+@media (min-width: 768px) and (min-height: 550px) {
+	#cardBottomHolder .card {
+		font-size: 1.5vmin;
+	}
+}

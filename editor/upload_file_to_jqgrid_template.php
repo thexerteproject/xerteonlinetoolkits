@@ -16,31 +16,57 @@ if (!isset($_SESSION['toolkits_logon_username']) && !is_user_permitted("projecta
     die('{"status": "error", "message": "Session is invalid or expired"}');
 }
 
-if (isset($_FILES["file"]["error"]) && $_FILES["file"]["error"] > 0) {
-    echo "Return Code: " . $_FILES["file"]["error"] . "<br />";
-} else {
-    $merge = isset($_POST['merge']);
-    $file = file($_FILES['fileToUpload']['tmp_name']);
-    $result = '';
-    $nr_columns = x_clean_input($_POST['colNum'], 'numeric');
-
-    //determine separator
-    $separator = get_delimiter($file, $nr_columns);
-    $csv = array_map(function($data) use ($separator) { return str_getcsv($data, $separator);}, $file);
-
-    //if $merge is set then we want to keep the old grid
-    if ($merge){
-        $old_grid = json_decode(x_clean_input_json($_POST['old_data']), true);
-        //drop row indicator
-        foreach ($old_grid as $key => $row){
-            array_shift($old_grid[$key]);
-        }
-        $result = parse_data($result, $old_grid, $nr_columns);
-
-    }
-    $result = parse_data($result, $csv, $nr_columns);
-    $result = substr($result, 0 , -2);
+function reject_csv_upload($message)
+{
+    http_response_code(400);
+    header('Content-Type: application/json');
+    die(json_encode(array('status' => 'error', 'message' => $message)));
 }
+
+$upload = isset($_FILES['fileToUpload']) ? $_FILES['fileToUpload'] : null;
+if (!is_array($upload) || !isset($upload['error']) || $upload['error'] !== UPLOAD_ERR_OK
+    || !isset($upload['name'], $upload['tmp_name'])
+    || !is_string($upload['name']) || !is_string($upload['tmp_name'])
+    || !is_uploaded_file($upload['tmp_name'])) {
+    reject_csv_upload('The CSV file could not be uploaded. Please try again.');
+}
+if (strtolower(pathinfo($upload['name'], PATHINFO_EXTENSION)) !== 'csv') {
+    reject_csv_upload('Please upload a .csv file.');
+}
+
+$contents = file_get_contents($upload['tmp_name']);
+// CSV is text: reject binary control bytes, while allowing tabs and line endings.
+if ($contents === false || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $contents)) {
+    reject_csv_upload('Please upload a CSV text file. Binary files are not supported.');
+}
+$contents = preg_replace('/^\xEF\xBB\xBF/', '', $contents);
+if (trim($contents) === '') {
+    reject_csv_upload('The CSV file is empty.');
+}
+
+$merge = isset($_POST['merge']);
+$file = preg_split('/\r\n|\n|\r/', $contents);
+if (end($file) === '') {
+    array_pop($file);
+}
+$result = '';
+$nr_columns = x_clean_input($_POST['colNum'], 'numeric');
+
+//determine separator
+$separator = get_delimiter($file, $nr_columns);
+$csv = array_map(function($data) use ($separator) { return str_getcsv($data, $separator);}, $file);
+
+//if $merge is set then we want to keep the old grid
+if ($merge){
+    $old_grid = json_decode(x_clean_input_json($_POST['old_data']), true);
+    //drop row indicator
+    foreach ($old_grid as $key => $row){
+        array_shift($old_grid[$key]);
+    }
+    $result = parse_data($result, $old_grid, $nr_columns);
+}
+$result = parse_data($result, $csv, $nr_columns);
+$result = substr($result, 0 , -2);
 echo json_encode(array('type' => $_POST["type"], 'csv' => $result, 'gridId' => x_clean_input($_POST["gridId"]) ));
 
 function parse_data($csv_parsed, $input, $nr_columns)
@@ -71,28 +97,20 @@ function parse_data($csv_parsed, $input, $nr_columns)
 
 function get_delimiter($file ,$nr_columns)
 {
-    $top10 = array_slice($file, 0, 10);
-    //test for comma
-    $comma_scv = array_map(function($data){ return str_getcsv($data,",");}, $top10);
-    $comma_row_longer = $comma_row_smaller = 0;
-    foreach ($comma_scv as $row){
-        if(sizeof($row) > $nr_columns) {$comma_row_longer += 1;}
-        elseif (sizeof($row) < $nr_columns) {$comma_row_smaller += 1;}
+    $top10 = array_slice(array_filter($file, function($row) { return trim($row) !== ''; }), 0, 10);
+    $separator = ';'; // Preserve the existing fallback when candidates tie.
+    $best_matches = -1;
+    foreach (array(';', ',', "\t") as $candidate) {
+        $matches = 0;
+        foreach ($top10 as $row) {
+            if (count(str_getcsv($row, $candidate)) == $nr_columns) {
+                $matches++;
+            }
+        }
+        if ($matches > $best_matches) {
+            $best_matches = $matches;
+            $separator = $candidate;
+        }
     }
-    //test for semicolon
-    $semi_scv = array_map(function($data){ return str_getcsv($data,";");}, $top10);
-    $semi_longer = $semi_smaller = 0;
-    foreach ($semi_scv as $row){
-        if(sizeof($row) > $nr_columns) {$semi_longer += 1;}
-        elseif (sizeof($row) < $nr_columns) {$semi_smaller += 1;}
-    }
-    //one of the deliminators gives perfect results.
-    if ($comma_row_longer + $comma_row_smaller == 0 and $semi_longer + $semi_smaller != 0){return ',';}
-    elseif ($semi_longer + $semi_smaller == 0 and $comma_row_longer + $comma_row_smaller != 0) {return ';';}
-    //take the deliminator that is right most often
-    elseif ($comma_row_smaller + $comma_row_longer < $semi_smaller + $semi_longer) {return ',' ;}
-    elseif ($comma_row_smaller + $comma_row_longer > $semi_smaller + $semi_longer) {return ';' ;}
-
-    //guess
-    return ";";
+    return $separator;
 }

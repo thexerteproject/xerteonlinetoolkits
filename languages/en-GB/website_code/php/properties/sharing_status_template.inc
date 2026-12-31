@@ -1,14 +1,23 @@
-<?PHP     
+<?PHP
 
-	/**
-	 * 
-	 * sharing status template language file
-	 *
-	 * @author Patrick Lockley
-	 * @version 1.0
-	 * @copyright Pat Lockley
-	 * @package
-	 */
+/**
+ * Licensed to The Apereo Foundation under one or more contributor license
+ * agreements. See the NOTICE file distributed with this work for
+ * additional information regarding copyright ownership.
+
+ * The Apereo Foundation licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except in
+ * compliance with the License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
 	define("SHARING_INSTRUCTION","To share this project with another person/group, type their name below. Users must have an account on the site to appear in this search.");
 	
@@ -23,6 +32,18 @@
     define("SHARING_CURRENT_FOLDER","This folder is currently shared with: ");
 
     define("SHARING_CREATOR", "Creator");
+
+    define("SHARING_PROJECT_OWNER", "Project owner");
+
+    define("SHARING_FOLDER_OWNER", "Folder owner");
+
+    define("SHARING_INHERITED_FROM_FOLDER", 'access inherited from "%s"');
+
+    define("SHARING_SHARED_DIRECTLY", "shared directly");
+
+    define("SHARING_SOURCE_GROUP", 'access through group "%s"');
+
+    define("SHARING_OWNERSHIP_CONFLICT", "Conflicting ownership record");
 
     define("SHARING_COAUTHOR", "Co-author");
 

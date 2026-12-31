@@ -1,4 +1,4 @@
-/**
+    /**
  * Licensed to The Apereo Foundation under one or more contributor license
  * agreements. See the NOTICE file distributed with this work for
  * additional information regarding copyright ownership.
@@ -26,13 +26,14 @@ var EDITOR = (function ($, parent) {
 
     var my = parent.toolbox = {},
         scrollTop = 0,
-        defaultToolBar = false,
+        defaultToolBar = true,
         jqGridsLastSel = {},
         jqGridsColSel = {},
         jqGrGridData = {},
 		jqGridSetUp = false,
 		workspace,
 		currtheme,
+		quickFillExpandedState = {},
 
     // Build the "insert page" menu
     create_insert_page_menu = function (advanced_toggle) {
@@ -519,6 +520,127 @@ var EDITOR = (function ($, parent) {
         return {found : true, value: attribute_value};
     },
 
+    // used by resolveReferenceTarget function to return the first tree child matching nodeType in page|nodeType|fieldName or sibling|nodeType|fieldName
+    findReferenceChildByType = function (tree, childKeys, nodeType, excludeKey, requireAttrName) {
+        if (!childKeys) {
+            return null;
+        }
+        for (let i = 0; i < childKeys.length; i++) {
+            const childKey = childKeys[i];
+            if (excludeKey && childKey === excludeKey) {
+                continue;
+            }
+            const childNode = tree.get_node(childKey);
+            const childAttrs = lo_data[childKey]?.attributes;
+            const matchesType =
+                (childNode && childNode.type === nodeType) ||
+                (childAttrs && childAttrs.nodeName === nodeType);
+            if (matchesType) {
+                if (requireAttrName) {
+                    if (!childAttrs || childAttrs[requireAttrName] === undefined || childAttrs[requireAttrName] === null) {
+                        continue;
+                    }
+                }
+                return childKey;
+            }
+        }
+        return null;
+    },
+
+    // resolves parent| / sibling| / page| paths to { key, attrName }
+    resolveReferenceTarget = function (key, spec, options) {
+        options = options || {};
+        if (!spec) {
+            return null;
+        }
+        const tree = $.jstree.reference("#treeview");
+        if (!tree) {
+            return null;
+        }
+        const parts = String(spec).split("|").map(p => p.trim()).filter(Boolean);
+        if (parts.length === 1) {
+            return { key: key, attrName: parts[0] };
+        }
+
+        // parent|fieldName (inherit this field from the parent node)
+        if (parts[0] === "parent" && parts.length === 2) {
+            const parentKey = tree.get_parent(key);
+            if (!parentKey || parentKey === "#" || parentKey === "treeroot" || !lo_data[parentKey]) {
+                return null;
+            }
+            return { key: parentKey, attrName: parts[1] };
+        }
+
+        // sibling|nodeType|fieldName (inherit this field from another node under the same parent)
+        if (parts[0] === "sibling" && parts.length === 3) {
+            const parentKey = tree.get_parent(key);
+            if (!parentKey || parentKey === "#" || parentKey === "treeroot") {
+                return null;
+            }
+            const parentNode = tree.get_node(parentKey);
+            const requireAttr = options.requireAttrValue ? parts[2] : undefined;
+            const childKey = findReferenceChildByType(tree, parentNode?.children, parts[1], key, requireAttr);
+            if (!childKey) {
+                return null;
+            }
+            return { key: childKey, attrName: parts[2] };
+        }
+
+        // page|nodeType|fieldName (inherit this field from another node under the same page)
+        if (parts[0] === "page" && parts.length === 3) {
+            let pageKey = key;
+            let parentKey = tree.get_parent(pageKey);
+            while (parentKey && parentKey !== "#" && parentKey !== "treeroot"
+                && lo_data[parentKey]?.attributes?.nodeName !== "chapter") {
+                pageKey = parentKey;
+                parentKey = tree.get_parent(pageKey);
+            }
+            const pageNode = tree.get_node(pageKey);
+            const requireAttr = options.requireAttrValue ? parts[2] : undefined;
+            const childKey = findReferenceChildByType(tree, pageNode?.children, parts[1], null, requireAttr);
+            if (!childKey) {
+                return null;
+            }
+            return { key: childKey, attrName: parts[2] };
+        }
+        return null;
+    },
+
+    // returns the attribute value for parent| / sibling| / page| paths
+    evaluateReference = function(key, spec, attributes, lo_attributes) {
+        if (!spec) {
+            return undefined;
+        }
+        const tree = $.jstree.reference("#treeview");
+        if (!tree) {
+            return undefined;
+        }
+        const parts = String(spec).split("|").map(p => p.trim()).filter(Boolean);
+
+        // simple mode: inherit from current context of event
+        if (parts.length === 1) {
+            const inheritKey = parts[0];
+
+            if (attributes && attributes[inheritKey] !== undefined && attributes[inheritKey] !== null) {
+                return attributes[inheritKey];
+            }
+            if (lo_attributes && lo_attributes[inheritKey] !== undefined && lo_attributes[inheritKey] !== null) {
+                return lo_attributes[inheritKey];
+            }
+            return undefined;
+        }
+
+        const target = resolveReferenceTarget(key, spec, { requireAttrValue: true });
+        if (!target) {
+            return undefined;
+        }
+        const targetAttrs = lo_data[target.key]?.attributes;
+        if (targetAttrs && targetAttrs[target.attrName] !== undefined && targetAttrs[target.attrName] !== null) {
+            return targetAttrs[target.attrName];
+        }
+        return undefined;
+    },
+
     evaluateConditionExpression = function(ctree, key, formState, source = 'attribute') {
         switch (ctree.type) {
             case "Literal":
@@ -653,51 +775,61 @@ var EDITOR = (function ($, parent) {
         return false;
     },
 
-        //Required for resolving xml conditionals for AI or other API-based services, please do not remove
-    vendor_is_available = function (vendorType, vendor = "all") {
-        // Helper: is a single row active?
-        const isRowActive = function (row) {
-            // Must match the type/category
-            if (row.type !== vendorType) {
-                return false;
-            }
+        // Required for resolving xml conditionals for AI or other API-based services, please do not remove
+        vendor_is_available = function (vendorType, vendor = "all") {
+            // Helper: is a single row active?
+            const isRowActive = function (row) {
+                // If vendorType is not "all", the row must match the type/category
+                if (vendorType !== "all" && row.type !== vendorType) {
+                    return false;
+                }
 
-            // Must be enabled
-            if (row.enabled != "1") {
-                return false;
-            }
+                // Must be enabled
+                if (row.enabled != "1") {
+                    return false;
+                }
 
-            // If this vendor doesn't require a key, it's active as-is
-            if (row.needs_key == "0") {
-                return true;
-            }
+                // If this vendor doesn't require a key, it's active as-is
+                if (row.needs_key == "0") {
+                    return true;
+                }
 
-            // If it *does* require a key, check via vendor_options
-            return vendorHasApiKey(vendorType, row.vendor);
-        };
+                // If it does require a key, check via vendor_options
+                return vendorHasApiKey(row.type, row.vendor);
+            };
 
-        // If we're checking a specific vendor in this category
-        if (vendor !== "all") {
-            for (let i = 0; i < management_helper_table.length; i++) {
-                const row = management_helper_table[i];
-                if (row.type === vendorType && row.vendor === vendor) {
+            // If we're checking a specific vendor
+            if (vendor !== "all") {
+                for (let i = 0; i < management_helper_table.length; i++) {
+                    const row = management_helper_table[i];
+
+                    // Match vendor name
+                    if (row.vendor !== vendor) {
+                        continue;
+                    }
+
+                    // If vendorType is specific, row must also match that type
+                    if (vendorType !== "all" && row.type !== vendorType) {
+                        continue;
+                    }
+
                     return isRowActive(row);
                 }
+
+                return false; // no matching row
             }
-            return false; // no matching row
-        }
 
-        // vendor === "all": is there at least one active vendor in this category?
-        for (let i = 0; i < management_helper_table.length; i++) {
-            const row = management_helper_table[i];
+            // vendor === "all": is there at least one active vendor in scope?
+            for (let i = 0; i < management_helper_table.length; i++) {
+                const row = management_helper_table[i];
 
-            if (isRowActive(row)) {
-                return true; // found at least one active vendor
+                if (isRowActive(row)) {
+                    return true; // found at least one active vendor
+                }
             }
-        }
 
-        return false; // none active
-    },
+            return false; // none active
+        },
 
     vendor_has_option = function(option, vendor = "all") {
         if(vendor == "all") {
@@ -888,7 +1020,7 @@ var EDITOR = (function ($, parent) {
 			}
 
 			if (options.type.toLowerCase() === "info") {
-                tdlabel.attr("colspan", "2");
+                tdlabel.attr("colspan", "2").addClass("info");
 			    tr.append(tdlabel)
             } else {
                 tr.append(tdlabel)
@@ -1179,23 +1311,6 @@ var EDITOR = (function ($, parent) {
 		if (load != false) {
 			parent.tree.showNodeData(key, false, scrollToId);
 		}
-    },
-
-    showToolBar = function(show){
-        defaultToolBar = show;
-        /*var tree = $.jstree.reference("#treeview");
-        var ids = tree.get_selected();
-        var id;
-        if (ids.length>0)
-        {
-            id = ids[0];
-            parent.tree.showNodeData(id, true);
-        }*/
-        $(".cke_toolbox_collapser").each(function(){
-          var min = $(this).hasClass("cke_toolbox_collapser_min");
-          if (show && min || !show && !min)
-            $(this).click();
-        });
     },
 
     onclickJqGridSubmitLocal = function(id, key, name, options, postdata) {
@@ -1865,7 +1980,7 @@ var EDITOR = (function ($, parent) {
             uploadUrl : 'editor/uploadImage.php?mode=dragdrop' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
             uploadAudioUrl : 'editor/uploadAudio.php?mode=record' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1),
             mathJaxClass :  'mathjax',
-            mathJaxLib :    'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
+            mathJaxLib :    'offline/js/mathjax/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
             toolbarStartupExpanded : false,
             height : 150,
             resize_enabled: false
@@ -1926,12 +2041,12 @@ var EDITOR = (function ($, parent) {
                                 previewFile($(this).parents("tr").find(".CaptionTD").html(), $(this).parents("tr").find(".media")[0].value);
                             })
                             .append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-search').addClass('xerte-icon'));
-                        $(this).parent().append('<button id="' + 'ai_' + col_id + '" title="' + language.compai.$tooltip + '" class="xerte_button"></button>');
+                        /*$(this).parent().append('<button id="' + 'ai_' + col_id + '" title="' + language.compai.$tooltip + '" class="xerte_button"></button>');
                         $(this).parent().find("#ai_" + col_id)
                             .click(function () {
                                 previewFile($(this).parents("tr").find(".CaptionTD").html(), $(this).parents("tr").find(".media")[0].value);
                             })
-                            .append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-search').addClass('xerte-icon'));
+                            .append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-search').addClass('xerte-icon'));*/
                     }
 
                 } else {
@@ -2156,24 +2271,24 @@ var EDITOR = (function ($, parent) {
             };
             lti_session = lti_session !== "" ? "&" + lti_session : "";
             var ckoptions = {
-                filebrowserBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=media&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1),
-                filebrowserImageBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=image&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
-                filebrowserFlashBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=flash&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1),
-                uploadUrl : 'editor/uploadImage.php?mode=dragdrop' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
-                uploadAudioUrl : 'editor/uploadAudio.php?mode=record' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
+                filebrowserBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=media&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substring(0, rlourlvariable.length-1),
+                filebrowserImageBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=image&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substring(0, rlourlvariable.length-1) ,
+                filebrowserFlashBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=flash&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substring(0, rlourlvariable.length-1),
+                uploadUrl : 'editor/uploadImage.php?mode=dragdrop' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substring(0, rlourlvariable.length-1) ,
+                uploadAudioUrl : 'editor/uploadAudio.php?mode=record' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substring(0, rlourlvariable.length-1) ,
                 mathJaxClass :  'mathjax',
-                mathJaxLib :    'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
-                toolbarStartupExpanded : defaultToolBar,
+                mathJaxLib :    'offline/js/mathjax/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
+                //toolbarStartupExpanded : defaultToolBar,
                 codemirror : codemirroroptions,
                 extraAllowedContent: 'style',
-                language : language.$code.substr(0,2),
+                language : language.$code.substring(0,2),
 				editorplaceholder: options.options.placeholder
             };
 
+            let height = -1;
             if (options.options.height)
             {
-                var height = parseInt(options.options.height) + 20;
-                ckoptions['height'] = height;
+                height = parseInt(options.options.height) + 20;
             }
             if (options.options.type == 'html')
             {
@@ -2184,23 +2299,42 @@ var EDITOR = (function ($, parent) {
             {
                 var ckeditorcontents = $('#'+options.id).data('afterckeditor');
                 $('#'+options.id).ckeditor(function(){
-                		var self = this;
+                	var self = this;
 
                     if (ckeditorcontents) this.setData(ckeditorcontents);
+
+                    if (height > 0)
+                    {
+                        // Wizard DOM searches cannot enter the content iframe. The shim
+                        // exposes the native instance; resize its frame when one is used.
+                        const e = $('#' + options.id).next().find('.ck-editor__editable_inline');
+                        const editor = self._native || (e[0] && e[0].ckeditorInstance);
+                        if (editor) {
+                            const framed = editor.plugins.has('XerteIframeEditing') && editor.plugins.get('XerteIframeEditing');
+                            if (framed && framed.frame) {
+                                framed.setHeight(height);
+                            } else {
+                                $(editor.ui.getEditableElement()).css("min-height", height + "px").css("max-height", height + "px");
+                                editor.editing.view.change(writer=>{
+                                    writer.setStyle('height', height + 'px', editor.editing.view.document.getRoot());
+                                });
+                            }
+                        }
+                    }
 
                     // Editor is ready, attach change event
                     this.on('change', function(){
                         inputChanged(options.id, options.key, options.name, self.getData(), self);
                     });
-										this.on('fileUploadResponse', function(e) {
-											/*self.on('NO-EVENT-WORKS-HERE', function(e) {
-												e.removeListener();
-												inputChanged(options.id, options.key, options.name, self.getData(), self);
-											});*/
-											setTimeout(function () {
-														self.fire('change');
-													}, 1500);
-										});
+                    this.on('fileUploadResponse', function(e) {
+                        /*self.on('NO-EVENT-WORKS-HERE', function(e) {
+                            e.removeListener();
+                            inputChanged(options.id, options.key, options.name, self.getData(), self);
+                        });*/
+                        setTimeout(function () {
+                                    self.fire('change');
+                                }, 1500);
+                    });
                 }, ckoptions);
             }
             else
@@ -2214,7 +2348,7 @@ var EDITOR = (function ($, parent) {
                 });
                 if (options.options.height)
                 {
-                    var height = parseInt(options.options.height) + 20;
+                    height = parseInt(options.options.height) + 20;
                     codemirror.setSize(null,height);
                 }
                 $('.CodeMirror').resizable({
@@ -2250,23 +2384,29 @@ var EDITOR = (function ($, parent) {
         }
     },
 
+    removeTrailingLineBreak = function (value) {
+        return String(value).replace(/(?:\r\n|\r|\n)$/, '');
+    },
+
     convertTextInputs = function () {
         lti_session = lti_session !== "" ? "&" + lti_session : "";
         $.each(textinputs_options, function (i, options) {
             if (options) {
                 $('#'+options.id).ckeditor(function(){
                     // Editor is ready, attach onchange event
+                    if (options.name === 'name') {
+                        sizeInlineQFPanel($('#mainPanel .qf-inline-row'));
+                    }
                     this.on('change', function(){
-                        var thisValue = this.getData();
-                        thisValue = thisValue.substr(0, thisValue.length-1); // Remove the extra linebreak
+                        var thisValue = removeTrailingLineBreak(this.getData());
                         inputChanged(options.id, options.key, options.name, thisValue, this);
                     });
                     var lastValue = "";
                     this.on('change', function(event) {
                         if (options.name == 'name') {
-                            var thisValue = this.getData();
+                            var thisValue = removeTrailingLineBreak(this.getData());
                             var thisText = getTextFromHTML(thisValue);
-                            thisValue = stripP(thisValue.substr(0, thisValue.length-1));
+                            thisValue = stripP(thisValue);
                             if (lastValue != thisValue) {
                                 lastValue = thisValue;
 
@@ -2302,13 +2442,14 @@ var EDITOR = (function ($, parent) {
 						[ 'RemoveFormat'],
                         [ 'Sourcedialog' ]
                     ],
+                    inlineEditor: true,
                     filebrowserBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=media&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
                     filebrowserImageBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=image&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
                     filebrowserFlashBrowseUrl : 'editor/elfinder/browse.php?mode=cke' + lti_session + '&type=flash&uploadDir='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
                     uploadUrl : 'editor/uploadImage.php?mode=dragdrop' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
                     uploadAudioUrl : 'editor/uploadAudio.php?mode=record' + lti_session + '&uploadPath='+rlopathvariable+'&uploadURL='+rlourlvariable.substr(0, rlourlvariable.length-1) ,
                     mathJaxClass :  'mathjax',
-                    mathJaxLib :    'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
+                    mathJaxLib :    'offline/js/mathjax/MathJax.js?config=TeX-MML-AM_HTMLorMML-full',
                     //extraPlugins : 'sourcedialog,image3,fontawesome,rubytext,editorplaceholder',
                     extraPlugins : 'sourcedialog,image3,fontawesome,rubytext,editorplaceholder',
                     language : language.$code.substr(0,2),
@@ -2910,22 +3051,126 @@ var EDITOR = (function ($, parent) {
         var description = $("<div>" + theme.description + "</div><div class='theme_url_param'>" + language.ThemeUrlParam + " " + theme.name + "</div>");
         $('div.theme_description:first').html(description);
         setAttributeValue(key, [name], [theme.name]);
+        // Apply the selected theme to open content frames without recreating fields.
+		if (window.XerteCKEditor5Facade && typeof window.XerteCKEditor5Facade.setTheme === 'function') {
+			window.XerteCKEditor5Facade.setTheme(theme.name);
+		}
+    }
+
+    getComboboxOptionsForBaseSetting = function (setting_key){
+        let labels = [];
+        let option = [];
+        let default_value = "";
+
+        if (base_ai_options.hasOwnProperty(setting_key)){
+            for (let i = 0; i < base_ai_options[setting_key].length; i++) {
+                let value = base_ai_options[setting_key][i];
+                let label = value;
+                let section = "";
+                let option_key = value.toUpperCase();
+
+                if (setting_key === "reading_level") {
+                    section = "ReadingLevel";
+                } else if (setting_key === "education_level") {
+                    section = "EducationLevel";
+                } else if (setting_key === "tone_and_style") {
+                    section = "ToneAndStyle";
+                }
+
+                try {
+                    if (
+                        section !== "" &&
+                        language &&
+                        language.assistents &&
+                        language.assistents.AIBaseSettingOptions &&
+                        language.assistents.AIBaseSettingOptions[section] &&
+                        language.assistents.AIBaseSettingOptions[section][option_key] &&
+                        language.assistents.AIBaseSettingOptions[section][option_key].$label
+                    ) {
+                        label = language.assistents.AIBaseSettingOptions[section][option_key].$label;
+                    }
+                } catch (e) {
+                    // fall back to raw db value
+                }
+
+                option.push(value);
+                labels.push(label);
+            }
+
+            // append custom option to preserve existing behaviour
+            option.push("custom");
+
+            try {
+                if (
+                    language &&
+                    language.assistents &&
+                    language.assistents.AIBaseSettingOptions &&
+                    language.assistents.AIBaseSettingOptions.Common &&
+                    language.assistents.AIBaseSettingOptions.Common.CUSTOM &&
+                    language.assistents.AIBaseSettingOptions.Common.CUSTOM.$label
+                ) {
+                    labels.push(language.assistents.AIBaseSettingOptions.Common.CUSTOM.$label);
+                } else {
+                    labels.push("custom");
+                }
+            } catch (e) {
+                labels.push("custom");
+            }
+        } else {
+            option.push("NaN");
+
+            try {
+                if (
+                    language &&
+                    language.assistents &&
+                    language.assistents.AIBaseSettingOptions &&
+                    language.assistents.AIBaseSettingOptions.Common &&
+                    language.assistents.AIBaseSettingOptions.Common.NO_OPTIONS_AVAILABLE &&
+                    language.assistents.AIBaseSettingOptions.Common.NO_OPTIONS_AVAILABLE.$label
+                ) {
+                    labels.push(language.assistents.AIBaseSettingOptions.Common.NO_OPTIONS_AVAILABLE.$label);
+                } else {
+                    labels.push("No options available");
+                }
+            } catch (e) {
+                labels.push("No options available");
+            }
+        }
+
+        if (base_ai_defaults.hasOwnProperty(setting_key)) {
+            default_value = base_ai_defaults[setting_key];
+        }
+
+        return [labels, option, default_value];
     }
 
     getComboboxOptionsForVendor = function (type){
         let labels = [];
         let option = [];
+
         if (vendor_options.hasOwnProperty(type)){
             for (let vendor in vendor_options[type]) {
+                if (!vendorHasApiKey(type, vendor)) {
+                    continue;
+                }
+
                 option.push(vendor);
                 labels.push(vendor_options[type][vendor].label);
             }
         } else {
             //type is not in management helper table
             labels.push("No options available");
-            option.push("NaN")
+            option.push("NaN");
         }
         return [labels,option];
+    }
+
+    //Helper for determining whether a) a user has the ai user role and b) any of the assistant options are available,
+    checkAssistantFeatureStatus = function (){
+        if (vendor_is_available('all', 'all') && hasrole('aiuser')){
+            return true;
+        }
+        return false;
     }
 
     selectChanged = function (id, key, name, value, obj)
@@ -2933,18 +3178,497 @@ var EDITOR = (function ($, parent) {
         setAttributeValue(key, [name], [value]);
     },
 
-        catListChanged = function (id, key, name, $parentDiv, obj)
-        {
-            var checked = $parentDiv.data('checked');
-            if ($(obj).prop('checked') == true && $.inArray(obj.id.substring(4), checked) == -1) {
-                checked.push(obj.id.substring(4));
-            } else if ($.inArray(obj.id.substring(4), checked) > -1) {
-                checked.splice($.inArray(obj.id.substring(4), checked), 1);
-            }
-            $parentDiv.data('checked', checked);
+    catListChanged = function (id, key, name, $parentDiv, obj)
+    {
+        var checked = $parentDiv.data('checked');
+        if ($(obj).prop('checked') == true && $.inArray(obj.id.substring(4), checked) == -1) {
+            checked.push(obj.id.substring(4));
+        } else if ($.inArray(obj.id.substring(4), checked) > -1) {
+            checked.splice($.inArray(obj.id.substring(4), checked), 1);
+        }
+        $parentDiv.data('checked', checked);
 
-            setAttributeValue(key, [name], [checked.toString()]);
-        },
+        setAttributeValue(key, [name], [checked.toString()]);
+    },
+
+    quickFillCount = function (value, fallback) {
+        if (value === undefined || value === null) {
+            return fallback;
+        }
+        var text = String(value).trim();
+        if (text === "") {
+            return "0";
+        }
+        var count = parseInt(text, 10);
+        return isNaN(count) || count < 0 ? "0" : String(count);
+    },
+
+    getQuickFillParameters = function (type, attributes) {
+        switch (type) {
+            case 'quiz':
+                return {
+                    "question": quickFillCount(attributes["numberOfQuestions"], "3"),
+                    "option": quickFillCount(attributes["numberOfAnswers"], "4"),
+                };
+            case 'tabNavExtra':
+                return {
+                    "topic": quickFillCount(attributes["qfTopic"], "3"),
+                    "nestedTab": quickFillCount(attributes["qfNestedTab"], "3"),
+                    "nestedPage": quickFillCount(attributes["qfNestedPage"], "5"),
+                };
+            case 'columnPage':
+                return {
+                    "nestedColumnPage": quickFillCount(attributes["qfNestedColumnPage"], "3"),
+                };
+            case 'audioSlideshow':
+                return {
+                    "synchPoint": quickFillCount(attributes["qfSynchPoint"], "3"),
+                };
+            case 'imageSequence':
+                return {
+                    "case": quickFillCount(attributes["qfCase"], "3"),
+                    "imgSeries": quickFillCount(attributes["qfImgSeries"], "3"),
+                    "singleImg": quickFillCount(attributes["qfSingleImg"], "5"),
+                };
+            case 'thumbnailViewer':
+                return {
+                    "thumbnailImage": quickFillCount(attributes["qfThumbnailImage"], "5"),
+                };
+            case 'SictTimeline':
+                return {
+                    "timeLineText": quickFillCount(attributes["qfTimeLineText"], "1"),
+                    "timelineimage": quickFillCount(attributes["qfTimelineimage"], "1"),
+                    "timelinevideo": quickFillCount(attributes["qfTimelinevideo"], "1"),
+                    "timeLineAudio": quickFillCount(attributes["qfTimeLineAudio"], "1"),
+                };
+            case 'transcriptReader':
+                return {
+                    "nestedSynch": quickFillCount(attributes["qfNestedSynch"], "3"),
+                };
+            case 'flashCards':
+                return {
+                    "card": quickFillCount(attributes["qfCard"], "5"),
+                };
+            case 'list':
+                return {
+                    "listItem": quickFillCount(attributes["qfListItem"], "5"),
+                };
+            case 'nav':
+                return {
+                    "navPage": quickFillCount(attributes["qfNavPage"], "3"),
+                };
+            case 'perspectives':
+                return {
+                    "movie": quickFillCount(attributes["qfMovie"], "1"),
+                    "sound": quickFillCount(attributes["qfSound"], "1"),
+                    "image": quickFillCount(attributes["qfImage"], "1"),
+                    "mpText": quickFillCount(attributes["qfMpText"], "1"),
+                };
+            case 'annotatedDiagram':
+                return {
+                    "flexhotspot": quickFillCount(attributes["qfFlexhotspot"], "3"),
+                };
+            case 'hotspotGroup':
+                return {
+                    "flexhotspot": quickFillCount(attributes["qfFlexhotspot"], "3"),
+                };
+            case 'topXQ':
+                return {
+                    "optionXQ": quickFillCount(attributes["qfOptionXQ"], "5"),
+                };
+            case 'buttonSequence':
+                return {
+                    "button": quickFillCount(attributes["qfNodeButton"], "5"),
+                };
+            case 'categories':
+                return {
+                    "category": quickFillCount(attributes["qfCategory"], "3"),
+                    "item": quickFillCount(attributes["qfItem"], "5"),
+                };
+            case 'decision':
+                return {
+                    "resultStep": quickFillCount(attributes["qfResultStep"], "1"),
+                    "infoStep": quickFillCount(attributes["qfInfoStep"], "1"),
+                    "sliderStep": quickFillCount(attributes["qfSliderStep"], "1"),
+                    "sliderStepOption": quickFillCount(attributes["qfSliderStepOption"], "4"),
+                    "mcqStep": quickFillCount(attributes["qfMcqStep"], "1"),
+                    "mcqStepOption": quickFillCount(attributes["qfMcqStepOption"], "4"),
+                };
+            case 'dialog':
+                return {
+                    "dialogStep": quickFillCount(attributes["qfDialogStep"], "5"),
+                };
+            case 'dictation':
+                return {
+                    "nestedDictation": quickFillCount(attributes["qfNestedDictation"], "3"),
+                };
+            case 'documentation':
+                return {
+                    "page": quickFillCount(attributes["qfPage"], "1"),
+                };
+            case 'page':
+                return {
+                    "media": quickFillCount(attributes["qfMedia"], "1"),
+                    "selectlist": quickFillCount(attributes["qfSelectlist"], "1"),
+                    "selectitem": quickFillCount(attributes["qfSelectitem"], "5"),
+                    "description": quickFillCount(attributes["qfDescription"], "1"),
+                    "tableDoc": quickFillCount(attributes["qfTableDoc"], "1"),
+                    "checkbox": quickFillCount(attributes["qfCheckbox"], "1"),
+                    "textarea": quickFillCount(attributes["qfTextArea"], "1"),
+                    "textbox": quickFillCount(attributes["qfTextBox"], "1"),
+                };
+            case 'section':
+                return {
+                    "media": quickFillCount(attributes["qfMedia"], "1"),
+                    "selectlist": quickFillCount(attributes["qfSelectlist"], "1"),
+                    "selectitem": quickFillCount(attributes["qfSelectitem"], "5"),
+                    "description": quickFillCount(attributes["qfDescription"], "1"),
+                    "tableDoc": quickFillCount(attributes["qfTableDoc"], "1"),
+                    "checkbox": quickFillCount(attributes["qfCheckbox"], "1"),
+                    "textarea": quickFillCount(attributes["qfTextArea"], "1"),
+                    "textbox": quickFillCount(attributes["qfTextBox"], "1"),
+                };
+            case 'dragDropLabel':
+                return {
+                    "hotspot": quickFillCount(attributes["qfHotspot"], "3"),
+                };
+            case 'hotspotImage':
+                return {
+                    "flexhotspot": quickFillCount(attributes["qfFlexhotspot"], "3"),
+                };
+            case 'hotSpotQuestion':
+                return {
+                    "QHotSpot": quickFillCount(attributes["qfQHotSpot"], "3"),
+                };
+            case 'interactiveText':
+                return {
+                    "group": quickFillCount(attributes["qfGroup"], "5"),
+                };
+            case 'ivOverlayPanel':
+                return {
+                    "ivSynchTextPlus": quickFillCount(attributes["qfIvSynchTextPlus"], "3"),
+                    "ivSynchMCQ": quickFillCount(attributes["qfIvSynchMCQ"], "1"),
+                    "ivSynchMCQOption": quickFillCount(attributes["qfIvSynchMCQOption"], "4"),
+                    "ivSynchXot": quickFillCount(attributes["qfIvSynchXot"], "1"),
+                    "ivSynchXotChange": quickFillCount(attributes["qfIvSynchXotChange"], "3"),
+                };
+            case 'inventory':
+                return {
+                    "invQuestion": quickFillCount(attributes["qfInvQuestion"], "3"),
+                    "invOption": quickFillCount(attributes["qfInvOption"], "4"),
+                    "invClassFeedback": quickFillCount(attributes["qfInvClassFeedback"], "0"),
+                };
+            case 'textMatch':
+                return {
+                    "sentence": quickFillCount(attributes["qfSentence"], "3"),
+                };
+            case 'mcq':
+                return {
+                    "option": quickFillCount(attributes["qfOption"], "4"),
+                };
+            case 'opinion':
+                return {
+                    "opinionClass": quickFillCount(attributes["qfOpinionClass"], "3"),
+                    "opinionQuestion": quickFillCount(attributes["qfOpinionQuestion"], "3"),
+                    "opinionOption": quickFillCount(attributes["qfOpinionOption"], "4"),
+                    "classFeedback": quickFillCount(attributes["qfClassFeedback"], "0"),
+                };
+            case 'timeline':
+                return {
+                    "timelinedate": quickFillCount(attributes["qfTimelinedate"], "6"),
+                };
+            case 'memory':
+                return {
+                    "matchItem": quickFillCount(attributes["qfMatchItem"], "6"),
+                };
+            case 'crossword':
+                return {
+                    "wordAndHint": quickFillCount(attributes["qfWordAndHin"], "6"),
+                };
+            case 'links':
+                return {
+                    "link": quickFillCount(attributes["qfLink"], "3"),
+                };
+            case 'adaptiveContent':
+                return {
+                    "interaction": quickFillCount(attributes["qfInteraction"], "3"),
+                    "interactionBlock": quickFillCount(attributes["qfInteractionBlock"], "3"),
+                };
+            case 'mediaLesson':
+                return {
+                    "panel": quickFillCount(attributes["qfPanel"], "3"),
+                };
+            case 'mediaPanel':
+                return {
+                    "synchXot": quickFillCount(attributes["qfSynchXot"], "1"),
+                    "synchXotChange": quickFillCount(attributes["qfSynchXotChange"], "3"),
+                    "synchWebpage": quickFillCount(attributes["qfSynchWebpage"], "3"),
+                    "synchMCQ": quickFillCount(attributes["qfSynchMCQ"], "1"),
+                    "synchMCQOption": quickFillCount(attributes["qfSynchMCQOption"], "4"),
+                    "synchSlides": quickFillCount(attributes["qfSynchSlides"], "1"),
+                    "synchSlide": quickFillCount(attributes["qfSynchSlide"], "6"),
+                    "synchTextPlus": quickFillCount(attributes["qfSynchTextPlus"], "3"),
+                    "synchEmpty": quickFillCount(attributes["qfSynchEmpty"], "3"),
+                    "synchCue": quickFillCount(attributes["qfSynchCue"], "3"),
+                };
+            case 'panel':
+                return {
+                    "synchXot": quickFillCount(attributes["qfSynchXot"], "1"),
+                    "synchXotChange": quickFillCount(attributes["qfSynchXotChange"], "3"),
+                    "synchWebpage": quickFillCount(attributes["qfSynchWebpage"], "3"),
+                    "synchMCQ": quickFillCount(attributes["qfSynchMCQ"], "1"),
+                    "synchMCQOption": quickFillCount(attributes["qfSynchMCQOption"], "4"),
+                    "synchSlides": quickFillCount(attributes["qfSynchSlides"], "1"),
+                    "synchSlide": quickFillCount(attributes["qfSynchSlide"], "6"),
+                    "synchTextPlus": quickFillCount(attributes["qfSynchTextPlus"], "3"),
+                    "synchEmpty": quickFillCount(attributes["qfSynchEmpty"], "3"),
+                    "synchMediaPlus": quickFillCount(attributes["qfSynchMediaPlus"], "3"),
+                    "synchCue": quickFillCount(attributes["qfSynchCue"], "3"),
+                };
+            case 'modelAnswer':
+                return {
+                    "modelAnswerField": quickFillCount(attributes["qfModelAnswerField"], "3"),
+                };
+            case 'videoSynch':
+                return {
+                    "videoSynchPoint": quickFillCount(attributes["qfVideoSynchPoint"], "3"),
+                };
+            default:
+                return undefined;
+        }
+    },
+
+    runQuickFill = async function (key, $button, skipConfirm) {
+        var type = lo_data[key].attributes.nodeName;
+        var parameters = getQuickFillParameters(type, lo_data[key].attributes);
+        if (!parameters) {
+            return;
+        }
+        $button.prop('disabled', true);
+        var confirmMsg = (language.assistents.QuickFillInline && language.assistents.QuickFillInline.$confirm)
+            ? language.assistents.QuickFillInline.$confirm
+            : "The specified nodes will be automatically generated with their default values. Proceed?";
+        if (!skipConfirm && !confirm(confirmMsg)) {
+            $button.prop('disabled', false);
+            return;
+        }
+        try {
+            await quick_fill({data: {key: key}}, type, parameters);
+            if (skipConfirm) {
+                $.featherlight.close();
+            }
+        } catch (error) {
+            console.log('Error occurred:', error);
+            alert("Something went wrong. Please try using the quick fill feature again.");
+        } finally {
+            $button.prop('disabled', false);
+        }
+    },
+
+    syncQfLightboxAttributes = function (key, groupName) {
+        var formInputValues = $('#lightbox_' + groupName + ' :input').add($('#lightbox_' + groupName + ' .inlinewysiwyg'));
+        for (var i = 0; i < formInputValues.length; i++) {
+            var input = formInputValues[i];
+            var name = input.name || input.getAttribute('name');
+            if (!name) {
+                continue;
+            }
+            var value;
+            if (input.getAttribute('type') === 'wysiwyg') {
+                value = stripP(input.textContent);
+            } else if (input.type === 'checkbox') {
+                value = String(input.checked);
+            } else {
+                value = input.value;
+            }
+            lo_data[key].attributes[name] = value;
+            setAttributeValue(key, [name], [value]);
+        }
+    },
+
+    showInlineQFGroup = function (key, nodeName, menuOptions) {
+        var preferences = (typeof user_preferences !== 'undefined' && user_preferences) ? user_preferences : {};
+        var assistantsOnly = preferences.editor_quickfill_assistants_only !== undefined &&
+            preferences.editor_quickfill_assistants_only !== null &&
+            preferences.editor_quickfill_assistants_only !== false &&
+            preferences.editor_quickfill_assistants_only !== 'false' &&
+            preferences.editor_quickfill_assistants_only !== 0 &&
+            preferences.editor_quickfill_assistants_only !== '0';
+        if (assistantsOnly) {
+            return;
+        }
+
+        var node_options = wizard_data[nodeName] && wizard_data[nodeName].node_options;
+        if (!node_options || !node_options.all) {
+            return;
+        }
+
+        var qfGroupDef = null;
+        for (var i = 0; i < node_options.all.length; i++) {
+            var opt = node_options.all[i];
+            if (opt.name === 'QFGroup' && opt.value.type === 'group') {
+                qfGroupDef = opt;
+                break;
+            }
+        }
+        if (!qfGroupDef) {
+            return;
+        }
+
+        displayInlineQFGroup(key, qfGroupDef, menuOptions);
+    },
+
+    findQFGroupOption = function (node_options) {
+        var qfGroup = null;
+
+        for (var i = 0; i < node_options['optional'].length; i++) {
+            var option = node_options['optional'][i];
+            if (option.name === 'QFGroup' && option.value.type === 'group' && option.value.lightbox === 'form') {
+                qfGroup = option;
+                break;
+            }
+        }
+
+        if (!qfGroup) {
+            for (var k = 0; k < node_options['all'].length; k++) {
+                var allOption = node_options['all'][k];
+                if (allOption.name === 'QFGroup' && allOption.value.type === 'group' && allOption.value.lightbox === 'form') {
+                    qfGroup = allOption;
+                    break;
+                }
+            }
+        }
+
+        if (!qfGroup) {
+            return null;
+        }
+
+        if (!qfGroup.value.children || qfGroup.value.children.length === 0) {
+            qfGroup.value.children = [];
+            for (var j = 0; j < node_options['all'].length; j++) {
+                if (node_options['all'][j].value.group === 'QFGroup') {
+                    qfGroup.value.children.push(node_options['all'][j]);
+                }
+            }
+            if (qfGroup.value.children.length === 0) {
+                for (var m = 0; m < node_options['optional'].length; m++) {
+                    if (node_options['optional'][m].value.group === 'QFGroup') {
+                        qfGroup.value.children.push(node_options['optional'][m]);
+                    }
+                }
+            }
+        }
+
+        return qfGroup;
+    },
+
+    displayInlineQFGroup = function (key, qfGroupDef, menuOptions) {
+        if (!qfGroupDef) {
+            return;
+        }
+        if (qfGroupDef.value.condition && !evaluateCondition(qfGroupDef.value.condition, key)) {
+            return;
+        }
+
+        var pageName = (menuOptions.menuItem || qfGroupDef.value.label || '').toLowerCase();
+        var inlineLang = language.assistents.QuickFillInline || {};
+        var title = inlineLang.$title
+            ? inlineLang.$title.replace('{page}', pageName)
+            : qfGroupDef.value.label;
+        var description = qfGroupDef.value.tooltip || inlineLang.$description || '';
+        var btnLabel = inlineLang.$btnlabel || language.assistents.QuickFillBtn.$label;
+
+        var tree = $.jstree.reference('#treeview');
+        var node = tree && tree.get_node(key, false);
+        var hasChildren = !!(node && node.children && node.children.length);
+        var preferences = (typeof user_preferences !== 'undefined' && user_preferences) ? user_preferences : {};
+        var preferenceIsEnabled = function (value) {
+            return value !== undefined && value !== null && value !== false && value !== 'false' && value !== 0 && value !== '0';
+        };
+        var collapsedByDefault = preferenceIsEnabled(preferences.editor_collapse_quickfill);
+        var collapseWithChildren = preferenceIsEnabled(preferences.editor_collapse_quickfill_with_children);
+        var expanded = Object.prototype.hasOwnProperty.call(quickFillExpandedState, key)
+            ? quickFillExpandedState[key]
+            : !(collapsedByDefault || (collapseWithChildren && hasChildren));
+
+        var $panel = $('<div class="qf-inline-panel">');
+        var $header = $('<div class="qf-inline-header">');
+        var $content = $('<div class="qf-inline-content">');
+        $content.append($('<div class="qf-inline-title">').text(title));
+        if (description) {
+            $content.append($('<div class="qf-inline-description">').text(description));
+        }
+        $header.append($content);
+
+        var expandLabel = inlineLang.$expand || 'Expand Quick Fill';
+        var collapseLabel = inlineLang.$collapse || 'Collapse Quick Fill';
+        var $toggle = $('<button type="button" class="qf-inline-toggle">');
+        var setExpanded = function (isExpanded, remember) {
+            expanded = isExpanded;
+            if (remember) {
+                quickFillExpandedState[key] = isExpanded;
+            }
+            $panel.toggleClass('qf-inline-panel--collapsed', !isExpanded);
+            $toggle
+                .attr('aria-expanded', String(isExpanded))
+                .attr('aria-label', isExpanded ? collapseLabel : expandLabel)
+                .attr('title', isExpanded ? collapseLabel : expandLabel);
+        };
+        $toggle.on('click', function () {
+            setExpanded(!expanded, true);
+        });
+        $header.append($toggle);
+        $panel.append($header);
+
+        var $setupBtn = $('<button type="button" class="qf-inline-setup-btn">')
+            .text(btnLabel)
+            .click({key: key, nodeName: lo_data[key].attributes.nodeName}, function (event) {
+                var nodeName = event.data.nodeName;
+                var all = wizard_data[nodeName].node_options.all;
+                var children = [];
+                for (var c = 0; c < all.length; c++) {
+                    if (all[c].value.group === 'QFGroup') {
+                        children.push(all[c]);
+                    }
+                }
+                triggerRedrawForm('QFGroup', event.data.key, children, 'initialize');
+            });
+        $panel.append($setupBtn);
+        setExpanded(expanded, false);
+
+        var $row = $('<tr class="qf-inline-row wizardattribute">')
+            .append($('<td>').addClass('wizardparameter'))
+            .append($('<td colspan="2">').addClass('wizardvalue').append(
+                $('<div class="wizardvalue_inner">').append($panel)
+            ));
+        $('#mainPanel .wizard').append($row);
+        sizeInlineQFPanel($row);
+    },
+
+    sizeInlineQFPanel = function ($row) {
+        var $nameRow = $('#param_name');
+        if (!$nameRow.length) {
+            return;
+        }
+        var $label = $nameRow.find('td.wizardlabel').first();
+        // Measure the wizard-side frame: an editable inside it reports coordinates
+        // in the child document, which would misplace the Quick Fill panel.
+        var $input = $nameRow.find('.wizardvalue_inner .xerte-cke5-content-frame').first();
+        if (!$input.length) {
+            $input = $nameRow.find('.wizardvalue_inner .inlinewysiwyg p').first();
+        }
+        if (!$input.length) {
+            $input = $nameRow.find('.wizardvalue_inner .ck-editor__editable_inline').first();
+        }
+        if (!$input.length) {
+            $input = $nameRow.find('.wizardvalue_inner .inlinewysiwyg, .wizardvalue_inner input, .wizardvalue_inner textarea, .wizardvalue_inner select').first();
+        }
+        if (!$label.length || !$input.length) {
+            return;
+        }
+        var panelWidth = ($input.offset().left + $input.outerWidth()) - $label.offset().left;
+        $row.find('.qf-inline-panel').css('width', panelWidth + 'px');
+    },
 
         inputChanged = function (id, key, name, value, obj) {
             //console.log('inputChanged : ' + id + ': ' + key + ', ' +  name  + ', ' +  value);
@@ -3155,7 +3879,10 @@ var EDITOR = (function ($, parent) {
 			}
 			
 			var level = Number(thisTarget);
-			var lo_node = tree.get_node(tree.get_node(thisKey, false).parents[level], false);
+            var lo_node = tree.get_node(tree.get_node(thisKey, false).parents[level], false);
+            if (thisTarget < 0) {
+                lo_node = tree.get_node(thisKey, false);
+            }
 			
 			$.each(lo_node.children, function(i, key){
                 // list pages of specified types only if pageType set, or all page types if not specified
@@ -4617,45 +5344,126 @@ var EDITOR = (function ($, parent) {
     lightboxSetUp = function(group, attributes, node_options, key, formState="") {
 
         let groupChildren = group.value.children;
-        let title  = wizard_data[lo_data[key]['attributes'].nodeName].menu_options.menuItem;
+        let menuOptions = wizard_data[lo_data[key]['attributes'].nodeName].menu_options;
+        let pageLabel = menuOptions.menuItem || group.value.label || '';
+        let pageName = pageLabel.toLowerCase();
+        let isQfGroup = group.name === 'QFGroup';
+        let inlineLang = language.assistents.QuickFillInline || {};
+        let modalLang = language.assistents.QuickFillModal || {};
+        let title = isQfGroup
+            ? (modalLang.$title || inlineLang.$title || group.value.label || '').replace('{page}', pageName)
+            : menuOptions.menuItem;
+
         let lightboxHtml = $("<div></div>");
-        let lightboxHeader = $("<div id=\"lb_header\" class=\"header\"></div>");
-        lightboxHeader.append($("<div>").text(title));
+        if (isQfGroup) {
+            lightboxHtml.addClass('qf-lightbox');
+        }
+
         let lightboxBody = $("<form id='lightbox_" + group.name + "' class='lightbox-form'></form>");
-        let lightboxAdvancedCbChecked = "";
-        if (window.showAdvanced && window.showAdvanced[key] && window.showAdvanced[key]['enabled'])
-        {
-            lightboxAdvancedCbChecked = "checked";
-        }
-        let lightboxFooter = $("<div id=\"lb_footer\" class=\"footer\">\n" +
-            "            <div id=\"checkbox_outer\"><table><tr><td id=\"checkbox_holder\">" +
-            "            <input type=\"checkbox\" id=\"lb_advanced_cb\" title='" + language.chkShowAdvanced.$tooltip + "' " + lightboxAdvancedCbChecked + " disabled class='disabled' onchange='lbShowAdvanced(\"" + key + "\")'> <label id=\"lb_advanced_cb_span\" for=\"lb_advanced_cb\" class=\"disabled\">" + language.chkShowAdvanced.$label + "</label>" +
-            "</td></tr></table></div>\n" +
-            "        </div>");
+        let lightboxFooter;
 
-        let lightboxTable = $("<table id='lightboxPanel' class='content'></table>");
-        let lightboxId = "#lightbox_" + group.name;
-        //let name = wizard_data[lo_data[key]['attributes'].nodeName].menu_options.menuItem;
-        //lightboxHtml.append($("<div>").text(name));
+        if (isQfGroup) {
+            var description = modalLang.$description || group.value.tooltip || inlineLang.$description ||
+                'Choose the number of items you want. They will be created with their default values and ready to adjust.';
 
-        //build lightbox form content input by input
-        for (var j = 0; j < groupChildren.length; j++) {
-
-            //rebuild form
-            displayParameter(
-                lightboxId,
-                groupChildren,
-                groupChildren[j].name,
-                formState,
-                key,
-                lightboxTable,
-                group.value.lightbox
+            let lightboxHeader = $("<div class=\"qf-lightbox-header\"></div>");
+            lightboxHeader.append($("<h2 class=\"qf-lightbox-title\">").text(title));
+            lightboxHeader.append(
+                $("<button type=\"button\" class=\"qf-lightbox-close\" aria-label=\"Close\">")
+                    .html('&times;')
+                    .on('click', function () {
+                        $.featherlight.close();
+                    })
             );
+            if (description) {
+                lightboxHeader.append($('<p class="qf-lightbox-description">').text(description));
+            }
+
+            lightboxBody.addClass('qf-lightbox-form');
+            let fieldsContainer = $('<div class="qf-lightbox-fields"></div>');
+            for (var j = 0; j < groupChildren.length; j++) {
+                var child = groupChildren[j];
+                var childType = (child.value.type || '').toLowerCase();
+                if (childType === 'quickfillbutton' || childType === 'info') {
+                    continue;
+                }
+                var fieldName = child.name;
+                var fieldLabel = child.value.label || fieldName;
+                var fieldValue = (formState && formState[fieldName] !== undefined && formState[fieldName] !== null)
+                    ? formState[fieldName]
+                    : (child.value.defaultValue ?? '');
+                if (typeof fieldValue === 'string' && fieldValue.indexOf('<') >= 0) {
+                    fieldValue = stripP(fieldValue);
+                }
+                var $field = $('<div class="qf-field">');
+                $field.append($('<label>').attr('for', 'qf_' + fieldName).text(fieldLabel));
+                $field.append(
+                    $('<input type="text">')
+                        .attr('id', 'qf_' + fieldName)
+                        .attr('name', fieldName)
+                        .val(fieldValue)
+                );
+                fieldsContainer.append($field);
+            }
+            lightboxBody.append(fieldsContainer);
+
+            var cancelLabel = modalLang.$cancel || 'Cancel';
+            var createLabel = (modalLang.$create || 'Create {page}').replace('{page}', pageName);
+            lightboxFooter = $('<div class="qf-lightbox-footer"></div>');
+            lightboxFooter.append(
+                $('<button type="button" class="qf-lightbox-btn qf-lightbox-btn-cancel">')
+                    .text(cancelLabel)
+                    .on('click', function () {
+                        $.featherlight.close();
+                    })
+            );
+            lightboxFooter.append(
+                $('<button type="button" class="qf-lightbox-btn qf-lightbox-btn-create">')
+                    .text(createLabel)
+                    .on('click', {key: key, group: group.name}, async function (event) {
+                        syncQfLightboxAttributes(event.data.key, event.data.group);
+                        await runQuickFill(event.data.key, $(this), true);
+                    })
+            );
+
+            lightboxHtml.append(lightboxHeader);
+            lightboxHtml.append(lightboxBody);
+            lightboxHtml.append(lightboxFooter);
+        } else {
+            let titleDefault = menuOptions.menuItem;
+            let lightboxHeader = $("<div id=\"lb_header\" class=\"header\"></div>");
+            lightboxHeader.append($("<div>").text(titleDefault));
+
+            let lightboxAdvancedCbChecked = "";
+            if (window.showAdvanced && window.showAdvanced[key] && window.showAdvanced[key]['enabled'])
+            {
+                lightboxAdvancedCbChecked = "checked";
+            }
+            lightboxFooter = $("<div id=\"lb_footer\" class=\"footer\">\n" +
+                "            <div id=\"checkbox_outer\"><table><tr><td id=\"checkbox_holder\">" +
+                "            <input type=\"checkbox\" id=\"lb_advanced_cb\" title='" + language.chkShowAdvanced.$tooltip + "' " + lightboxAdvancedCbChecked + " disabled class='disabled' onchange='lbShowAdvanced(\"" + key + "\")'> <label id=\"lb_advanced_cb_span\" for=\"lb_advanced_cb\" class=\"disabled\">" + language.chkShowAdvanced.$label + "</label>" +
+                "</td></tr></table></div>\n" +
+                "        </div>");
+
+            let lightboxTable = $("<table id='lightboxPanel' class='content'></table>");
+            let lightboxId = "#lightbox_" + group.name;
+
+            for (var k = 0; k < groupChildren.length; k++) {
+                displayParameter(
+                    lightboxId,
+                    groupChildren,
+                    groupChildren[k].name,
+                    formState,
+                    key,
+                    lightboxTable,
+                    group.value.lightbox
+                );
+            }
+            lightboxBody.append(lightboxTable);
+            lightboxHtml.append(lightboxHeader);
+            lightboxHtml.append(lightboxBody);
+            lightboxHtml.append(lightboxFooter);
         }
-        lightboxBody.append(lightboxTable);
-        lightboxHtml.append(lightboxHeader);
-        lightboxHtml.append(lightboxBody);
-        lightboxHtml.append(lightboxFooter);
 
         // ensure global is always present
         window.lightboxCKEditorIds = window.lightboxCKEditorIds || [];
@@ -4677,11 +5485,13 @@ var EDITOR = (function ($, parent) {
         $.featherlight(lightboxHtml, {
             persist: true,
             closeOnClick: false,
-            closeOnEsc: false,
+            closeOnEsc: isQfGroup,
             afterOpen: function(event) {
                 var attributes = lo_data[key]['attributes'];
                 formState = { ...attributes };
-                convertTextInputs();
+                if (!isQfGroup) {
+                    convertTextInputs();
+                }
                 convertDataGrids();
                 convertTreeSelect();
                 convertTextAreas();
@@ -4709,11 +5519,14 @@ var EDITOR = (function ($, parent) {
         var lo_attributes = lo_data['treeroot']['attributes'];
         formState = { ...attributes };
         if (mode === 'initialize') {
-            //if not exists or empty option =>
+            // Quick Fill retains intentional blanks; missing values use the initial defaults.
             for (let input = 0; input < groupChildren.length; input++) {
                 //get data from previous ai generation
-                if (attributes[groupChildren[input].name] !== undefined && attributes[groupChildren[input].name] !== ""){
-                    formState[groupChildren[input].name] = attributes[groupChildren[input].name];
+                const savedValue = attributes[groupChildren[input].name];
+                const hasSavedValue = savedValue !== undefined &&
+                    (group === 'QFGroup' ? savedValue !== null : savedValue !== "");
+                if (hasSavedValue) {
+                    formState[groupChildren[input].name] = savedValue;
                 } else if (groupChildren[input].value.defaultValue !== undefined) {
                     //get default values for form
                     formState[groupChildren[input].name] = groupChildren[input].value.defaultValue;
@@ -4725,27 +5538,20 @@ var EDITOR = (function ($, parent) {
                 const inheritFieldRaw = groupChildren[input]?.value?.inheritField;
                 const inheritFieldClean = groupChildren[input]?.value?.inheritFieldClean;
 
-                // pick which key to inherit from, and remember whether we must clean
-                let inheritKey;
+                // pick which key/spec to inherit from, and remember whether we must clean
+                let inheritSpec;
                 let shouldClean = false;
 
                 if (inheritFieldRaw !== undefined && inheritFieldRaw !== "") {
-                    inheritKey = inheritFieldRaw;
+                    inheritSpec = inheritFieldRaw;
                 } else if (inheritFieldClean !== undefined && inheritFieldClean !== "") {
-                    inheritKey = inheritFieldClean;
+                    inheritSpec = inheritFieldClean;
                     shouldClean = true;
                 }
 
-                if (inheritKey) {
+                if (inheritSpec) {
                     const groupName = groupChildren[input]?.name;
-
-                    // determine candidate value
-                    let value;
-                    if (attributes[inheritKey] !== undefined && attributes[inheritKey] !== null) {
-                        value = attributes[inheritKey];
-                    } else if (lo_attributes[inheritKey] !== undefined && lo_attributes[inheritKey] !== null) {
-                        value = lo_attributes[inheritKey];
-                    }
+                    let value = evaluateReference(key, inheritSpec, attributes, lo_attributes);
 
                     // clean if requested by inheritFieldClean mode
                     if (shouldClean) {
@@ -5006,7 +5812,7 @@ var EDITOR = (function ($, parent) {
 					.attr('id', id)
                     .attr('name', name)
 					.attr('type',  "checkbox")
-					.prop('checked', value && (value == 'true' || value == '1' || value == 'on'))
+					.prop('checked', value && (value == 'true' || value == '1' || value == 'on' || value == 'True'))
 					.change({id:id, key:key, name:name, trigger:conditionTrigger, group:options.group}, function(event){
                             cbChanged(event.data.id, event.data.key, event.data.name, this.checked, this);
                         if (event.data.trigger)
@@ -5036,9 +5842,13 @@ var EDITOR = (function ($, parent) {
             case 'combobox_image':
             case 'combobox_imagegen':
             case 'combobox_ai':
+            case 'combobox_base_settings_rl': //ai base settings, reading level
+            case 'combobox_base_settings_el': //education level and
+            case 'combobox_base_settings_ts': //tone and style.
             case 'combobox':
-				var id = 'select_' + form_id_offset;
-				form_id_offset++;
+                var id = 'select_' + form_id_offset;
+                form_id_offset++;
+
                 if (options.type.toLowerCase() === 'combobox') {
                     var s_options = options.options.split(',');
                     for (var i = 0; i < s_options.length; i++) {
@@ -5050,6 +5860,30 @@ var EDITOR = (function ($, parent) {
                     } else {
                         s_data = s_options;
                     }
+                } else if (options.type.toLowerCase() === 'combobox_base_settings_rl') {
+                    let base_setting_options = getComboboxOptionsForBaseSetting('reading_level');
+                    s_options = base_setting_options[0];
+                    s_data = base_setting_options[1];
+
+                    if (value === '' && base_setting_options[2] !== '') {
+                        value = base_setting_options[2];
+                    }
+                } else if (options.type.toLowerCase() === 'combobox_base_settings_el') {
+                    let base_setting_options = getComboboxOptionsForBaseSetting('education_level');
+                    s_options = base_setting_options[0];
+                    s_data = base_setting_options[1];
+
+                    if (value === '' && base_setting_options[2] !== '') {
+                        value = base_setting_options[2];
+                    }
+                } else if (options.type.toLowerCase() === 'combobox_base_settings_ts') {
+                    let base_setting_options = getComboboxOptionsForBaseSetting('tone_and_style');
+                    s_options = base_setting_options[0];
+                    s_data = base_setting_options[1];
+
+                    if (value === '' && base_setting_options[2] !== '') {
+                        value = base_setting_options[2];
+                    }
                 } else {
                     let vendor = options.type.split("_");
                     let vendor_options = getComboboxOptionsForVendor(vendor.length >= 2 ? vendor[1] : "");
@@ -5057,11 +5891,11 @@ var EDITOR = (function ($, parent) {
                     s_data = vendor_options[1];
                 }
 
-				html = $('<select>')
-					.attr('id', id)
+                html = $('<select>')
+                    .attr('id', id)
                     .attr('name', name)
-					.change({id:id, key:key, name:name, group:options.group ,trigger:conditionTrigger}, function(event)
-					{
+                    .change({id:id, key:key, name:name, group:options.group ,trigger:conditionTrigger}, function(event)
+                    {
                         //store data in xml
                         selectChanged(event.data.id, event.data.key, event.data.name, this.value, this);
                         if (event.data.trigger)
@@ -5074,24 +5908,24 @@ var EDITOR = (function ($, parent) {
                                 triggerRedrawForm(event.data.group, event.data.key, "", "redraw");
                             }
                         }
-					});
+                    });
 
                 if (value == '') {
-					html.append($('<option>').attr('value', '').prop('selected', true));
-				}
-				for (var i=0; i<s_options.length; i++) {
-					var option = $('<option>')
-						.attr('value', s_data[i]);
-					if (s_data[i]==value) {
-						option.prop('selected', true);
-					}
-					option.append(s_options[i]);
-					html.append(option);
-					if (value == '' && html.find('option:selected').index() > 0) {
-						html.find(option).eq(0).remove();
-					}
-				}
-				break;
+                    html.append($('<option>').attr('value', '').prop('selected', true));
+                }
+                for (var i=0; i<s_options.length; i++) {
+                    var option = $('<option>')
+                        .attr('value', s_data[i]);
+                    if (s_data[i]==value) {
+                        option.prop('selected', true);
+                    }
+                    option.append(s_options[i]);
+                    html.append(option);
+                    if (value == '' && html.find('option:selected').index() > 0) {
+                        html.find(option).eq(0).remove();
+                    }
+                }
+                break;
 			case 'text':
 			case 'script':
 			case 'html':
@@ -5886,8 +6720,8 @@ var EDITOR = (function ($, parent) {
 						})
 						.attr('value', value));
 
-				var td2 = $('<td>');
-				var btnHolder = $('<div style="width:6.5em"></div>').appendTo(td2);
+				var td2 = $('<td style="white-space:nowrap">');
+				var btnHolder = $('<div></div>').appendTo(td2);
 				btnHolder.append($('<button>')
 					.attr('id', 'browse_' + id)
 					.attr('title', language.compMedia.$tooltip)
@@ -5910,19 +6744,20 @@ var EDITOR = (function ($, parent) {
 						previewFile(options.label, $(this).closest('tr').find('input')[0].value);
 					})
 					.append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-search').addClass('xerte-icon')));
-
-                if (vendor_is_available('image','all') || (vendor_is_available('imagegen','all') && hasrole('aiuser'))){
-                    btnHolder.append($('<button>')
-                        .attr('id', 'lightboxbutton_' + options.group)
-                        .attr('title', language.compai.$tooltip)
-                        .attr('type', 'button')
-                        .addClass("xerte_button")
-                        .click({id:id, key:key, name:name, group: options.group}, function(event)
-                        {   debugger
-                            triggerRedrawForm("imgSearchAndHelpGroup", key, "", "initialize", event.data.name);
-                        })
-                        .append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-wand-magic').addClass('xerte-icon')));
-                };
+                if(options?.enableImgSHTool!=="false") {
+                    if (vendor_is_available('image', 'all') || (vendor_is_available('imagegen', 'all') && hasrole('aiuser'))) {
+                        btnHolder.append($('<button>')
+                            .attr('id', 'lightboxbutton_' + options.group)
+                            .attr('title', language.compai.$tooltip)
+                            .attr('type', 'button')
+                            .addClass("xerte_button")
+                            .click({id: id, key: key, name: name, group: options.group}, function (event) {
+                                triggerRedrawForm("imgSearchAndHelpGroup", key, "", "initialize", event.data.name);
+                            })
+                            .append($('<i>').addClass('fa').addClass('fa-lg').addClass('fa-wand-magic').addClass('xerte-icon')));
+                    }
+                    ;
+                }
 
 				html = $('<div>')
 					.attr('id', 'container_' + id)
@@ -5954,10 +6789,35 @@ var EDITOR = (function ($, parent) {
 						.attr('id', id + '_addcolumns')
 						.addClass('jqgridAddColumnsContainer'));
 
-                // add button below grid - when clicked a lightbox opens where you can upload a CSV containing data for the grid
+                // add buttons below grid to upload / download csv files containing data for / from the grid
+                const $btnHolder = $('<div class="csvBtnHolder"></div>')
                 $('<input type="button" name="csvUpload" value="' + language.UploadCSV.UploadCSVBtn.$label + '">')
                     .click(function() { csvUploadLb(name, id); })
-                    .appendTo(html);
+                    .appendTo($btnHolder);
+
+                $('<input type="button" name="csvDownload" value="' + language.downloadCSV.downloadCSVBtn.$label + '">')
+                    .click(function() { csvDownload(name, id); })
+                    .appendTo($btnHolder);
+
+                $btnHolder.appendTo(html);
+
+                function csvDownload(name, id) {
+                    let csvContent = getAttributeValue(lo_data[key]['attributes'], name, [], key).value;
+                    // change the separators before download
+                    csvContent = csvContent.replace(/\|\|/g, '\n');
+                    csvContent = csvContent.replace(/\|/g, ',');
+                    const blob = new Blob([csvContent], {
+                        type: 'text/csv;charset=utf-8;'
+                    });
+                    const link = document.createElement('a');
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', name + '_data.csv');
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                }
 
                 function csvUploadLb(name, id) {
                     var $excel_form =
@@ -5972,6 +6832,7 @@ var EDITOR = (function ($, parent) {
                     </form></div>`);
 
                     $.featherlight($excel_form, {
+                        variant: "csvForm",
                         afterOpen: function (e) {
                             // called if user has uploaded a file to populate a grid
                             this.$content.find('#excel_upload_' + name).submit(function (e) {
@@ -6011,8 +6872,17 @@ var EDITOR = (function ($, parent) {
                                 $(gridId).trigger('reloadGrid');
                                 $.featherlight.current().close();
                             },
-                            error: () => {
-                                // error message here.
+                            error: xhr => {
+                                if (xhr.status === 400) {
+                                    try {
+                                        const response = JSON.parse(xhr.responseText);
+                                        if (response.message) {
+                                            alert(response.message);
+                                        }
+                                    } catch (e) {
+                                        // Ignore responses that are not JSON upload errors.
+                                    }
+                                }
                             }
                         });
                     }
@@ -6136,6 +7006,75 @@ var EDITOR = (function ($, parent) {
 				iconpickers.push({id: id + '_btn', iconList: options.iconList});
 				
 				break;
+            case 'synchpoint':
+                const sp_id = 'synchpoint_' + form_id_offset;
+                form_id_offset++;
+                const sp_input = $('<input>')
+                    .attr({
+                        'type': 'text',
+                        'id': sp_id,
+                        'name': name,
+                        'value': parent.syncPointPicker.formatDisplayValue(value),
+                        'aria-describedby': sp_id + '_hint'
+                    })
+                    .addClass('inputtext')
+                    .change({id: sp_id, key: key, name: name, trigger: conditionTrigger, group: options.group}, function (event) {
+                        // set the sync point manually
+                        var stored = parent.syncPointPicker.parseInputToStored(this.value);
+                        this.value = parent.syncPointPicker.formatDisplayValue(stored);
+                        inputChanged(event.data.id, event.data.key, event.data.name, stored, this);
+                        if (event.data.trigger) {
+                            if (mode === 'none') {
+                                triggerRedrawPage(event.data.key);
+                            } else {
+                                triggerRedrawForm(event.data.group, event.data.key, '', 'redraw');
+                            }
+                        }
+                    });
+
+                // set up the sync point helper which opens on button click
+                var sp_btnCell = $('<td>');
+                sp_btnCell.append($('<button>')
+                    .attr({
+                        'type': 'button',
+                        'id': sp_id + '_btn',
+                        'title': language.synchPoint.pickerTooltip
+                    })
+                    .addClass('xerte_button')
+                    .append($('<i>').addClass('fa fa-lg fa-regular fa-clock xerte-icon')));
+
+                sp_btnCell.find('button').click({
+                    id: sp_id,
+                    key: key,
+                    name: name,
+                    src: options.src
+                }, function (event) {
+                    const mediaUrl = parent.syncPointPicker.resolveMediaSrc( event.data.key, event.data.src );
+                    if (!mediaUrl) {
+                        alert(language.synchPoint.Error.selectMedia);
+                        return;
+                    }
+                    if (String(mediaUrl).toLowerCase().indexOf("<iframe") === 0) {
+                        alert(language.synchPoint.Error.invalidMedia);
+                        return;
+                    }
+                    parent.syncPointPicker.openPicker({
+                        key: event.data.key,
+                        fieldName: event.data.name,
+                        mediaUrl: mediaUrl,
+                        storedValue: lo_data[event.data.key].attributes[event.data.name],
+                        onSet: function (seconds) {
+                            var $inp = $('#' + event.data.id);
+                            $inp.val(parent.syncPointPicker.formatDisplayValue(seconds));
+                            inputChanged(event.data.id, event.data.key, event.data.name, seconds, $inp[0]);
+                        }
+                    });
+                });
+
+                html = $('<table class="synchPointField" style="width:100%">').append(
+                    $('<tr>').append($('<td width="100%">').append(sp_input)).append(sp_btnCell)
+                );
+                break;
             case 'info':
                 break;
             case 'quickfillbutton':
@@ -6147,283 +7086,7 @@ var EDITOR = (function ($, parent) {
                     .attr('type', 'button')
                     .html('<i class="fa fa-arrows-rotate"></i> ' + language.assistents.QuickFillBtn.$label)
                     .click({key: key}, async function(event) {
-                        const $btn = $(this);          // the button that was clicked
-                        $(this).prop('disabled', true);
-                        // Build the parameters object based on type. The nodes must match the actual node names of the xml in question.
-                        var parameters;
-                        var type = lo_data[key].attributes.nodeName;
-                        //todo rework same as ai button to prevent huge switch statement
-                        switch (type) {
-                            case 'quiz':
-                                parameters = {
-                                    "question": lo_data[key].attributes["numberOfQuestions"] || "3",
-                                    "option": lo_data[key].attributes["numberOfAnswers"] || "4",
-                                }
-                                break;
-                            case 'tabNavExtra':
-                                parameters = {
-                                    "topic": lo_data[key].attributes["qfTopic"] || "3",
-                                    "nestedTab": lo_data[key].attributes["qfNestedTab"] || "3",
-                                    "nestedPage": lo_data[key].attributes["qfNestedPage"] || "5",
-                                }
-                                break;
-                            case 'columnPage':
-                                parameters = {
-                                    "nestedColumnPage": lo_data[key].attributes["qfNestedColumnPage"] || "3",
-                                }
-                                break;
-                            case 'audioSlideshow':
-                                parameters = {
-                                    "synchPoint": lo_data[key].attributes["qfSynchPoint"] || "3",
-                                }
-                                break;
-                            case 'imageSequence':
-                                parameters = {
-                                    "case": lo_data[key].attributes["qfCase"] || "3",
-                                    "imgSeries": lo_data[key].attributes["qfImgSeries"] || "3",
-                                    "singleImg": lo_data[key].attributes["qfSingleImg"] || "5",
-                                }
-                                break;
-                            case 'thumbnailViewer':
-                                parameters = {
-                                    "thumbnailImage": lo_data[key].attributes["qfThumbnailImage"] || "5",
-                                }
-                                break;
-                            case 'SictTimeline':
-                                parameters = {
-                                    "timeLineText": lo_data[key].attributes["qfTimeLineText"] || "1",
-                                    "timelineimage": lo_data[key].attributes["qfTimelineimage"] || "1",
-                                    "timelinevideo ": lo_data[key].attributes["qfTimelinevideo"] || "1",
-                                    "timeLineAudio": lo_data[key].attributes["qfTimeLineAudio"] || "1",
-                                }
-                                break;
-                            case 'transcriptReader':
-                                parameters = {
-                                    "nestedSynch": lo_data[key].attributes["qfNestedSynch"] || "3",
-                                }
-                                break;
-                            case 'flashCards':
-                                parameters = {
-                                    "card": lo_data[key].attributes["qfCard"] || "5",
-                                }
-                                break;
-                            case 'list':
-                                parameters = {
-                                    "listItem": lo_data[key].attributes["qfListItem"] || "5",
-                                }
-                                break;
-                            case 'nav':
-                                parameters = {
-                                    "navPage": lo_data[key].attributes["qfNavPage"] || "3",
-                                }
-                                break;
-                            case 'perspectives':
-                                parameters = {
-                                    "movie": lo_data[key].attributes["qfMovie"] || "1",
-                                    "sound": lo_data[key].attributes["qfSound"] || "1",
-                                    "image": lo_data[key].attributes["qfImage"] || "1",
-                                    "mpText": lo_data[key].attributes["qfMpText"] || "1",
-                                }
-                                break;
-                            case 'annotatedDiagram':
-                                parameters = {
-                                    "flexhotspot": lo_data[key].attributes["qfFlexhotspot"] || "3",
-                                }
-                                break;
-                            case 'hotspotGroup':
-                                parameters = {
-                                    "flexhotspot": lo_data[key].attributes["qfFlexhotspot"] || "3",
-                                }
-                                break;
-                            case 'topXQ':
-                                parameters = {
-                                    "optionXQ": lo_data[key].attributes["qfOptionXQ"] || "5",
-                                }
-                                break;
-                            case 'buttonSequence':
-                                parameters = {
-                                    "button": lo_data[key].attributes["qfButton"] || "5",
-                                }
-                                break;
-                            case 'categories':
-                                parameters = {
-                                    "category": lo_data[key].attributes["qfCategory"] || "3",
-                                    "item": lo_data[key].attributes["qfItem"] || "5",
-                                }
-                                break;
-                            case 'decision':
-                                parameters = {
-                                    "resultStep": lo_data[key].attributes["qfResultStep"] || "1",
-                                    "infoStep": lo_data[key].attributes["qfInfoStep"] || "1",
-                                    "sliderStep": lo_data[key].attributes["qfSliderStep"] || "1",
-                                    "sliderStepOption": lo_data[key].attributes["qfSliderStepOption"] || "4",
-                                    "mcqStep": lo_data[key].attributes["qfMcqStep"] || "1",
-                                    "mcqStepOption": lo_data[key].attributes["qfMcqStepOption"] || "4",
-                                }
-                                break;
-                            case 'dialog':
-                                parameters = {
-                                    "dialogStep": lo_data[key].attributes["qfDialogStep"] || "5",
-                                }
-                                break;
-                            case 'dictation':
-                                parameters = {
-                                    "nestedDictation": lo_data[key].attributes["qfNestedDictation"] || "3",
-                                }
-                                break;
-                            case 'documentation':
-                                parameters = {
-                                    "page": lo_data[key].attributes["qfPage"] || "1",
-                                }
-                                break;
-                            case 'page': //of documentation
-                                parameters = {
-                                    "media": lo_data[key].attributes["qfMedia"] || "1",
-                                    "selectlist": lo_data[key].attributes["qfSelectlist"] || "1",
-                                    "selectitem": lo_data[key].attributes["qfSelectitem"] || "5",
-                                    "description": lo_data[key].attributes["qfDescription"] || "1",
-                                    "tableDoc": lo_data[key].attributes["qfTableDoc"] || "1",
-                                    "checkbox": lo_data[key].attributes["qfCheckbox"] || "1",
-                                    "textArea": lo_data[key].attributes["qfTextArea"] || "1",
-                                    "textBox": lo_data[key].attributes["qfTextBox"] || "1",
-                                }
-                                break;
-                            case 'section': //of documentation
-                                parameters = {
-                                    "media": lo_data[key].attributes["qfMedia"] || "1",
-                                    "selectlist": lo_data[key].attributes["qfSelectlist"] || "1",
-                                    "selectitem": lo_data[key].attributes["qfSelectitem"] || "5",
-                                    "description": lo_data[key].attributes["qfDescription"] || "1",
-                                    "tableDoc": lo_data[key].attributes["qfTableDoc"] || "1",
-                                    "checkbox": lo_data[key].attributes["qfCheckbox"] || "1",
-                                    "textArea": lo_data[key].attributes["qfTextArea"] || "1",
-                                    "textBox": lo_data[key].attributes["qfTextBox"] || "1",
-                                }
-                                break;
-                            case 'dragDropLabel':
-                                parameters = {
-                                    "hotspot": lo_data[key].attributes["qfHotspot"] || "3",
-                                }
-                                break;
-                            case 'hotspotImage':
-                                parameters = {
-                                    "flexhotspot": lo_data[key].attributes["qfFlexhotspot"] || "3",
-                                }
-                                break;
-                            case 'hotSpotQuestion':
-                                parameters = {
-                                    "QHotSpot": lo_data[key].attributes["qfQHotSpot"] || "3",
-                                }
-                                break;
-                            case 'interactiveText':
-                                parameters = {
-                                    "group": lo_data[key].attributes["qfGroup"] || "5",
-                                }
-                                break;
-                            case 'ivOverlayPanel': //of interactiveVideo
-                                parameters = {
-                                    "ivSynchTextPlus": lo_data[key].attributes["qfIvSynchTextPlus"] || "3",
-                                    "ivSynchMCQ": lo_data[key].attributes["qfIvSynchMCQ"] || "1",
-                                    "ivSynchMCQOption": lo_data[key].attributes["qfIvSynchMCQOption"] || "4",
-                                    "ivSynchXot": lo_data[key].attributes["qfIvSynchXot"] || "1",
-                                    "ivSynchXotChange": lo_data[key].attributes["qfIvSynchXotChange"] || "3",
-                                }
-                                break;
-                            case 'inventory':
-                                parameters = {
-                                    "invQuestion": lo_data[key].attributes["qfInvQuestion"] || "3",
-                                    "invOption": lo_data[key].attributes["qfInvOption"] || "4",
-                                }
-                                break;
-                            case 'textMatch':
-                                parameters = {
-                                    "sentence": lo_data[key].attributes["qfSentence"] || "3",
-                                }
-                                break;
-                            case 'mcq':
-                                parameters = {
-                                    "option": lo_data[key].attributes["qfOption"] || "4",
-                                }
-                                break;
-                            case 'opinion':
-                                parameters = {
-                                    "opinionClass": lo_data[key].attributes["qfOpinionClass"] || "3",
-                                    "opinionQuestion": lo_data[key].attributes["qfOpinionQuestion"] || "3",
-                                    "opinionOption": lo_data[key].attributes["qfOpinionOption"] || "4",
-                                }
-                                break;
-                            case 'timeline':
-                                parameters = {
-                                    "timelinedate": lo_data[key].attributes["qfTimelinedate"] || "6",
-                                }
-                                break;
-                            case 'memory':
-                                parameters = {
-                                    "matchItem": lo_data[key].attributes["qfMatchItem"] || "6",
-                                }
-                                break;
-                            case 'crossword':
-                                parameters = {
-                                    "wordAndHint": lo_data[key].attributes["qfWordAndHint"] || "6",
-                                }
-                                break;
-                            case 'links':
-                                parameters = {
-                                    "link": lo_data[key].attributes["qfLink"] || "3",
-                                }
-                                break;
-                            case 'adaptiveContent':
-                                parameters = {
-                                    "interaction": lo_data[key].attributes["qfInteraction"] || "3",
-                                    "interactionBlock": lo_data[key].attributes["qfInteractionBlock"] || "3",
-                                }
-                                break;
-                            case 'mediaLesson':
-                                parameters = {
-                                    "panel": lo_data[key].attributes["qfPanel"] || "3",
-                                }
-                                break;
-                            case 'mediaPanel': //of mediaLesson
-                                parameters = {
-                                    "synchXot": lo_data[key].attributes["qfSynchXot"] || "1",
-                                    "synchXotChange": lo_data[key].attributes["qfSynchXotChange"] || "3",
-                                    "synchWebpage": lo_data[key].attributes["qfSynchWebpage"] || "3",
-                                    "synchMCQ": lo_data[key].attributes["qfSynchMCQ"] || "1",
-                                    "synchMCQOption": lo_data[key].attributes["qfSynchMCQOption"] || "4",
-                                    "synchSlides": lo_data[key].attributes["qfSynchSlides"] || "1",
-                                    "synchSlide": lo_data[key].attributes["qfSynchSlide"] || "6",
-                                    "synchTextPlus": lo_data[key].attributes["qfSynchTextPlus"] || "3",
-                                    "synchEmpty": lo_data[key].attributes["qfSynchEmpty"] || "3",
-                                    "synchCue": lo_data[key].attributes["qfSynchCue"] || "3",
-                                };
-                                break;
-                            case 'panel': //of mediaLesson
-                                parameters = {
-                                    "synchXot": lo_data[key].attributes["qfSynchXot"] || "1",
-                                    "synchXotChange": lo_data[key].attributes["qfSynchXotChange"] || "3",
-                                    "synchWebpage": lo_data[key].attributes["qfSynchWebpage"] || "3",
-                                    "synchMCQ": lo_data[key].attributes["qfSynchMCQ"] || "1",
-                                    "synchMCQOption": lo_data[key].attributes["qfSynchMCQOption"] || "4",
-                                    "synchSlides": lo_data[key].attributes["qfSynchSlides"] || "1",
-                                    "synchSlide": lo_data[key].attributes["qfSynchSlide"] || "6",
-                                    "synchTextPlus": lo_data[key].attributes["qfSynchTextPlus"] || "3",
-                                    "synchEmpty": lo_data[key].attributes["qfSynchEmpty"] || "3",
-                                    "synchMediaPlus": lo_data[key].attributes["qfSynchMediaPlus"] || "3",
-                                    "synchCue": lo_data[key].attributes["qfSynchCue"] || "3",
-                                };
-                                break;
-                        }
-                        // Show a confirm dialog with a custom message
-                        if (confirm(language.assistents.quickfill.QFConfirmRequest)) {
-                            // User clicked "OK"
-                            try {
-                                await quick_fill(event, type, parameters);
-                            } catch (error) {
-                                console.log('Error occurred:', error);
-                                alert(language.assistents.quickfill.QFError);
-                            }
-                        }
-                        $btn.prop('disabled', false);
+                        await runQuickFill(event.data.key, $(this));
                     });
                 break;
             case 'autotranslatebutton':
@@ -6731,7 +7394,7 @@ var EDITOR = (function ($, parent) {
                         //additional file/snippet stuff here
                         aiSettings['baseUrl'] = rlopathvariable.substr(rlopathvariable.indexOf("USER-FILES"));
 
-                        aiSettings['fileUrl'] = constructorObject['file'] ? constructorObject['file'] : null;
+                        aiSettings['fileUrl'] = constructorObject['file'] != null ? constructorObject['file'].trim() : null;
                         delete constructorObject.fileUrl;
 
                         aiSettings['updateLoOnRequest'] = constructorObject['updateLoOnRequest'] !== undefined ? constructorObject['updateLoOnRequest'] : null;
@@ -6750,6 +7413,10 @@ var EDITOR = (function ($, parent) {
                         delete constructorObject.textSnippet;
                         if (aiSettings['textSnippet'] === "Paste or write your snippet here..." || !aiSettings['textSnippet'] || aiSettings['textSnippet'].trim() === "") {
                             aiSettings['textSnippet'] = null;
+                        }
+
+                        if (uploadPrompt==='select'){
+                            aiSettings['fileUrl'] =constructorObject['fileSelection'] ? constructorObject['fileSelection'] : null;
                         }
 
                         // Update bar helpers
@@ -7275,6 +7942,204 @@ var EDITOR = (function ($, parent) {
                     .text('Open AI Settings');
 
                 break;
+            case 'aicontextselector':
+                var id = 'select_' + form_id_offset;
+                form_id_offset++;
+
+                html = $('<select>')
+                    .attr('id', id)
+                    .attr('name', name)
+                    .change({id:id, key:key, name:name, group:options.group, trigger:conditionTrigger}, function(event)
+                    {
+                        // store data in xml
+                        selectChanged(event.data.id, event.data.key, event.data.name, this.value, this);
+
+                        if (event.data.trigger)
+                        {
+                            // no lightbox so redraw entire page
+                            if (mode === "none") {
+                                triggerRedrawPage(event.data.key);
+                            } else {
+                                // lightbox so redraw only the lightbox form
+                                triggerRedrawForm(event.data.group, event.data.key, "", "redraw");
+                            }
+                        }
+                    });
+
+                html.append(
+                    $('<option>')
+                        .attr('value', '')
+                        .prop('selected', value === '')
+                        .text('Loading available files...')
+                );
+
+                (function(selectEl, currentValue) {
+
+                    function fetchAiCorpusForField() {
+                        const baseURL = rlopathvariable.substr(rlopathvariable.indexOf("USER-FILES"));
+                        $('body, .featherlight, .featherlight-content').css("cursor", "wait");
+
+                        return new Promise((resolve, reject) => {
+                            $.ajax({
+                                url: 'editor/ai/rag/getCorpus.php',
+                                method: 'POST',
+                                contentType: 'application/json',
+                                dataType: 'json',
+                                data: JSON.stringify({
+                                    name: "",
+                                    baseURL: baseURL,
+                                    type: "",
+                                    gridId: "",
+                                    format: "json"
+                                }),
+                                success: function(resp) {
+                                    if (!resp || !resp.corpus || !resp.corpus.hashes) {
+                                        reject(new Error('No corpus hashes returned'));
+                                        return;
+                                    }
+                                    resolve(resp.corpus.hashes);
+                                },
+                                error: function(xhr, status, err) {
+                                    console.error('Failed to fetch corpus:', err);
+                                    reject(err);
+                                },
+                                complete: function() {
+                                    $('body, .featherlight, .featherlight-content').css("cursor", "default");
+                                }
+                            });
+                        });
+                    }
+
+                    function normaliseToFileLocation(val) {
+                        if (!val) return '';
+
+                        val = String(val).trim();
+
+                        // already in FileLocation form
+                        if (val.indexOf("FileLocation + '") === 0) {
+                            return val;
+                        }
+
+                        // absolute/local URL -> FileLocation form
+                        if (typeof rlourlvariable !== 'undefined' && val.indexOf(rlourlvariable) === 0) {
+                            var relativePath = val.substring(rlourlvariable.length);
+
+                            // remove leading slash only if present
+                            if (relativePath.charAt(0) === '/') {
+                                relativePath = relativePath.substring(1);
+                            }
+
+                            return "FileLocation + '" + relativePath + "'";
+                        }
+
+                        // fallback if the value already contains the corpus path somewhere
+                        var ragMatch = val.match(/RAG\/corpus\/.+$/);
+                        if (ragMatch && ragMatch[0]) {
+                            return "FileLocation + '" + ragMatch[0] + "'";
+                        }
+
+                        return val;
+                    }
+
+                    function getOptionLabel(hash) {
+                        var metaName = (hash && hash.metaData && hash.metaData.name) ? hash.metaData.name.trim() : '';
+                        var fileName = (hash && hash.files && hash.files.length > 0 && hash.files[0]) ? hash.files[0].trim() : '';
+                        var source = (hash && hash.metaData && hash.metaData.source) ? hash.metaData.source : '';
+
+                        if (metaName !== '') return metaName;
+                        if (fileName !== '') return fileName;
+                        return source;
+                    }
+
+                    function getFallbackLabel(val) {
+                        var normalised = normaliseToFileLocation(val);
+                        var match = normalised.match(/RAG\/corpus\/([^']+)$/);
+
+                        if (match && match[1]) {
+                            return match[1].split('/').pop();
+                        }
+
+                        return normalised;
+                    }
+
+                    fetchAiCorpusForField()
+                        .then(function(hashes) {
+                            selectEl.empty();
+
+                            var seen = {};
+                            var foundCurrentValue = false;
+                            var firstValidValue = '';
+                            var currentValueNormalised = normaliseToFileLocation(currentValue);
+
+                            for (var i = 0; i < hashes.length; i++) {
+                                var hash = hashes[i];
+                                var source = (hash && hash.metaData && hash.metaData.source) ? hash.metaData.source : '';
+
+                                if (!source) {
+                                    continue;
+                                }
+
+                                source = normaliseToFileLocation(source);
+
+                                if (seen[source]) {
+                                    continue;
+                                }
+                                seen[source] = true;
+
+                                var label = getOptionLabel(hash);
+
+                                if (firstValidValue === '') {
+                                    firstValidValue = source;
+                                }
+
+                                var option = $('<option>')
+                                    .attr('value', source)
+                                    .text(label);
+
+                                if (source === currentValueNormalised) {
+                                    option.prop('selected', true);
+                                    foundCurrentValue = true;
+                                }
+
+                                selectEl.append(option);
+                            }
+
+                            if (currentValueNormalised !== '' && !foundCurrentValue) {
+                                selectEl.append(
+                                    $('<option>')
+                                        .attr('value', currentValueNormalised)
+                                        .prop('selected', true)
+                                        .text(getFallbackLabel(currentValueNormalised))
+                                );
+                            } else if (currentValueNormalised === '' && firstValidValue !== '') {
+                                selectEl.val(firstValidValue);
+
+                                // persist the default immediately
+                                selectChanged(id, key, name, firstValidValue, selectEl[0]);
+                            }
+
+                            if (selectEl.children().length === 0) {
+                                selectEl.append(
+                                    $('<option>')
+                                        .attr('value', '')
+                                        .prop('selected', true)
+                                        .text('No files could be returned')
+                                );
+                            }
+                        })
+                        .catch(function(err) {
+                            console.error('Failed to populate aiContextSelector:', err);
+                            selectEl.empty().append(
+                                $('<option>')
+                                    .attr('value', '')
+                                    .prop('selected', true)
+                                    .text('No files could be returned')
+                            );
+                        });
+
+                })(html, value);
+
+                break;
             case 'webpage':  //Not used??
             case 'xerteurl':
 			case 'xertelo':
@@ -7291,7 +8156,7 @@ var EDITOR = (function ($, parent) {
 						.attr('contenteditable', 'true');
 
                     // Do not always add a paragraph tag if the value already starts with a <p tag (with for example a class attribute)
-                    if (value.indexOf('<p') === 0) {
+                    if (value && value.indexOf('<p') === 0) {
                         html = html.append(value);
                     } else {
                         html = html.append('<p>' + value + '</p>');
@@ -7367,17 +8232,19 @@ var EDITOR = (function ($, parent) {
 	};
 
 
-	CKEDITOR.on('dialogDefinition', function(event) {
-		try {
-			var dialogName = event.data.name;
-			var dialogDefinition = event.data.definition;
-			if (dialogName == 'link') {
-				var informationTab = dialogDefinition.getContents('target');
-				var targetField = informationTab.get('linkTargetType');
-				targetField['default'] = '_blank';
-			}
-		} catch(e) {};
-	});
+	if (typeof CKEDITOR !== 'undefined' && CKEDITOR && typeof CKEDITOR.on === 'function') {
+		CKEDITOR.on('dialogDefinition', function(event) {
+			try {
+				var dialogName = event.data.name;
+				var dialogDefinition = event.data.definition;
+				if (dialogName == 'link') {
+					var informationTab = dialogDefinition.getContents('target');
+					var targetField = informationTab.get('linkTargetType');
+					targetField['default'] = '_blank';
+				}
+			} catch(e) {};
+		});
+	}
 
     // Add the functions that need to be public
     my.getExtraTreeIcon = getExtraTreeIcon;
@@ -7389,6 +8256,10 @@ var EDITOR = (function ($, parent) {
     my.evaluateCondition = evaluateCondition;
     my.displayParameter = displayParameter;
 	my.displayGroup = displayGroup;
+    my.displayInlineQFGroup = displayInlineQFGroup;
+    my.showInlineQFGroup = showInlineQFGroup;
+    my.sizeInlineQFPanel = sizeInlineQFPanel;
+    my.findQFGroupOption = findQFGroupOption;
     my.convertTextAreas = convertTextAreas;
     my.convertTextInputs = convertTextInputs;
     my.convertColorPickers = convertColorPickers;
@@ -7396,14 +8267,15 @@ var EDITOR = (function ($, parent) {
     my.convertDataGrids = convertDataGrids;
     my.convertTreeSelect = convertTreeSelect;
     my.resizeDataGrids = resizeDataGrids;
-    my.showToolBar = showToolBar;
     my.getIcon = getIcon;
     my.insertOptionalProperty = insertOptionalProperty;
     my.getPageList = getPageList;
     my.hideInlineEditor = hideInlineEditor;
     my.triggerRedrawForm = triggerRedrawForm;
     my.triggerRedrawPage = triggerRedrawPage;
-
+    my.makeAbsolute = makeAbsolute;
+    my.evaluateReference = evaluateReference;
+    my.resolveReferenceTarget = resolveReferenceTarget;
 
     return parent;
 

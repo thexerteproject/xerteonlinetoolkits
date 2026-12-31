@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Variables in titles, links and editable text</title>
+<pre id="results">Running...</pre><div id="fixture"></div>
+<script src="test-page.js"></script>
+<script src="../../../modules/common/js/jquery-1.9.1.min.js"></script>
+<script>
+(async () => {
+    const output = document.querySelector('#results');
+    output.textContent = '';
+    let failures = 0;
+    function check(name, run) {
+        try { run(); output.textContent += 'PASS: ' + name + '\n'; }
+        catch (error) { failures++; output.textContent += 'FAIL: ' + name + ': ' + error.message + '\n'; }
+    }
+    function equal(actual, expected) {
+        if (actual !== expected) throw new Error(JSON.stringify(actual) + ' !== ' + JSON.stringify(expected));
+    }
+    function evaluatePart(source, start, end) {
+        const first = source.indexOf(start), last = source.indexOf(end, first);
+        if (first < 0 || last < 0) throw new Error('Missing source boundary: ' + start);
+        (0, eval)(source.slice(first, last));
+    }
+    const root = '../../../modules/';
+    const [nottingham, site] = await Promise.all([
+        fetch(root + 'xerte/parent_templates/Nottingham/common/js/xenith.js').then(response => response.text()),
+        fetch(root + 'site/parent_templates/site/common/js/application.js').then(response => response.text())
+    ]);
+    window.x_params = {};
+    window.x_languageData = $('');
+    window.XENITH = { GLOSSARY: { insertText: text => text } };
+    evaluatePart(nottingham, 'function x_getLangInfo(', '// function maximises LO size');
+    evaluatePart(nottingham, 'function x_checkDecimalSeparator(', '// ___ FUNCTIONS CALLED FROM PAGE MODELS');
+    evaluatePart(nottingham, '// ***** VARIABLES *****', '// ***** GLOSSARY *****');
+    window.data = $.parseXML('<root><learningObject/></root>');
+    window.languageData = $('');
+    window.authorSupport = false;
+    evaluatePart(site, 'function checkDecimalSeparator(', '// _____ VARIABLES _____');
+    evaluatePart(site, '// _____ VARIABLES _____', '// _____ GLOBAL VARIABLES _____');
+    const values = [['a', '5'], ['b', '[a]*2']]
+        .map(fields => fields.concat(Array(11 - fields.length).fill(' ')).join('|')).join('||');
+    for (const [name, variables, replace] of [
+        ['Nottingham', XENITH.VARIABLES, text => x_insertVariables(text)],
+        ['Site', XBOOTSTRAP.VARIABLES, text => XBOOTSTRAP.VARIABLES.replaceVariables(text)]
+    ]) {
+        variables.init(values);
+        check(name + ' retains a variable after a formatted title', () => {
+            equal($('<div>').html(replace('<strong>Chapter</strong> [a]')).text(), 'Chapter 5');
+        });
+        check(name + ' retains plain text after a formatted variable', () => {
+            equal($('<div>').html(replace('<em>[a]</em> units')).text(), '5 units');
+        });
+        check(name + ' retains descriptive text after an italic variable', () => {
+            equal($('<div>').html(replace('<i>[a]</i> units measured')).text(), '5 units measured');
+        });
+        check(name + ' retains text nodes and escaped characters between title elements', () => {
+            equal($('<div>').html(replace('<em>Chapter</em> &amp; [a] <strong>end</strong>')).text(), 'Chapter & 5 end');
+        });
+        check(name + ' substitutes a root link URL without inserting HTML into attributes', () => {
+            const link = $('<div>').html(replace('<a href="lesson/[a]">Open [a]</a>')).find('a');
+            equal(link.attr('href'), 'lesson/5');
+            equal(link.text(), 'Open 5');
+        });
+        check(name + ' substitutes root image attributes without inserting spans', () => {
+            const image = $('<div>').html(replace('<img alt="Item [a]">')).find('img');
+            equal(image.attr('alt'), 'Item 5');
+        });
+        check(name + ' substitutes root MathJax content without inserting spans', () => {
+            const math = $('<div>').html(replace('<span class="mathjax">[a]+1</span>')).find('.mathjax');
+            equal(math.html(), '5+1');
+        });
+        check(name + ' keeps ordinary text, input and submit markup', () => {
+            const text = $('<div>').html(replace('<p>[a] [=a:Value] [+submit:Apply]</p>'));
+            equal(text.find('.x_var_a').text(), '5');
+            equal(text.find('.x_varInput').attr('placeholder'), 'Value');
+            equal(text.find('.x_varSubmit').val(), 'Apply');
+        });
+    }
+    check('Nottingham input submission updates visible variables, dependants and inline expressions', () => {
+        window.x_openDialog = () => {};
+        window.x_currentPageXML = $.parseXML('<text/>').documentElement;
+        x_currentPageXML.setAttribute('text', '<p>[a] [b] [{[a]*2}] [=a] [+submit]</p>');
+        x_findText(x_currentPageXML);
+        $('#fixture').html(x_currentPageXML.getAttribute('text'));
+        XENITH.VARIABLES.handleSubmitButton();
+        $('#fixture .x_varInput').val('7');
+        $('#fixture .x_varSubmit').trigger('click');
+        equal($('#fixture .x_var_a').text(), '7');
+        equal($('#fixture .x_var_b').text(), '14');
+        equal($('#fixture .x_var[class*="x_dyn_"]').text(), '14');
+    });
+    document.documentElement.dataset.testStatus = failures ? 'failed' : 'passed';
+})();
+</script>

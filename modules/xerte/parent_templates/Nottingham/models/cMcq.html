@@ -1,0 +1,169 @@
+<script type="text/javascript">
+/**
+ * Licensed to The Apereo Foundation under one or more contributor license
+ * agreements. See the NOTICE file distributed with this work for
+ * additional information regarding copyright ownership.
+
+ * The Apereo Foundation licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except in
+ * compliance with the License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+ 
+	// These optional properties are currently ignored:	reportTitle, pageLabel, titleLabel, idLabel
+	
+	// pageChanged & sizeChanged functions are needed in every model file
+	// other functions for model should also be in here to avoid conflicts
+	var cMcq = new function() {
+		// function called every time the page is viewed after it has initially loaded
+		this.pageChanged = function() {
+			$("#optionHolder input:checked").prop("checked", false);
+			$("#confirmBtn").attr("disabled", "disabled");
+			$("#feedback").html("");
+		}
+		
+		// function called every time the size of the LO is changed
+		this.sizeChanged = function() {
+			// panel will be fixed height (100% of available height) if panel style is on, unless there is text above &/or below the panel
+			XENITH.SPLITSCREEN.resizePanel();
+		}
+		
+		this.init = function() {
+			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("instruction")));
+
+			// panel position data is reversed as the property used to be called 'Align text' rather than 'Panel position'
+			// send amended data to split screen function as otherwise layout will be reversed
+			const attributes = {
+				panelPosition: x_currentPageXML.getAttribute("align") !== "Right" ? "Right" : "Left",
+				pageTxt: x_currentPageXML.getAttribute("instruction"),  // xml property is instruction not text that is used in most page models
+			}
+			// set up split screen layout
+			XENITH.SPLITSCREEN.init({"attributes": attributes});
+			
+			// set up question and answer options
+			$("#question").html(x_addLineBreaks(x_currentPageXML.getAttribute("prompt")));
+			
+			var	$optionHolder = $("#optionHolder"),
+				$optionGroup = $optionHolder.find(".optionGroup");
+			
+			if ($(x_currentPageXML).children().length == 0) {
+				$optionHolder.html('<span class="alert">' + x_getLangInfo(x_languageData.find("errorQuestions")[0], "noA", "No answer options have been added") + '</span>');
+				$("#confirmBtn").hide();
+			} else {
+				$(x_currentPageXML).children().each(function(i) {
+					var $thisOptionGroup, $thisOption, $thisOptionTxt;
+					if (i != 0) {
+						$thisOptionGroup = $optionGroup.clone().appendTo($optionHolder);
+					} else {
+						$thisOptionGroup = $optionGroup;
+					}
+					$thisOption = $thisOptionGroup.find("input");
+					$thisOptionTxt = $thisOptionGroup.find(".optionTxt");
+					
+					var optTxt = this.getAttribute("text");
+					if (x_params.authorSupport == "true") {
+						optTxt += ' <span class="alert">[' + this.getAttribute("destination") + ']</span>';
+					}
+					
+					$thisOption
+						.data("id", this.getAttribute("destination"))
+						.attr({
+							"value"	:optTxt,
+							"id"	:"option" + i
+							})
+						.change(function() {
+							$("#confirmBtn").removeAttr("disabled", "disabled");
+							$("#feedback").html("");
+						});
+					
+					$thisOptionTxt
+						.attr("for", "option" + i)
+						.html(x_addLineBreaks(optTxt));
+				});
+				
+				
+				// text to display in developer mode if destination page not found / set
+				var devTxt = [];
+				if (x_params.authorSupport == "true") {
+					devTxt.notFound = x_currentPageXML.getAttribute("notFoundMessage");
+					if (devTxt.notFound == undefined) {
+						devTxt.notFound = "could not be found in this project.";
+					}
+					devTxt.notSet = x_currentPageXML.getAttribute("notSetMessage");
+					if (devTxt.notSet == undefined) {
+						devTxt.notSet = "A destination page has not been set for this connection";
+					}
+				}
+				
+				var confirmBtnTxt = x_currentPageXML.getAttribute("confirmBtnTxt");
+				if (confirmBtnTxt == undefined) {
+					confirmBtnTxt = "Check";
+				}
+				
+				$("#confirmBtn")
+					.button({ label: confirmBtnTxt })
+					.attr("disabled", "disabled")
+					.click(function() {
+						var destinationID = $("#optionHolder input:checked").data("id");
+						if (destinationID == "") { // destination not set
+							if (x_params.authorSupport == "true") {
+								$("#feedback").html(devTxt.notSet);
+							}
+							
+						} else if (x_lookupPage("linkID", destinationID) === false && !(destinationID.indexOf('[') > -1 && destinationID.indexOf(']') > -1)) { // destination not found
+							if (x_params.authorSupport == "true") {
+								$("#feedback").html(destinationID + " " + devTxt.notFound);
+							}
+							
+						} else { // go to destination page
+							x_navigateToPage(false, {type:"linkID", ID:destinationID});
+						}
+						
+						$(this).hide().show(); // hack to take care of IEs inconsistent handling of clicks
+					});
+			}
+			
+			this.sizeChanged();
+			
+			if (x_params.authorSupport != "true") {
+				$("#feedback").remove();
+			}
+			
+			x_pageLoaded();
+		}
+	}
+	
+	cMcq.init();
+	
+</script>
+
+
+<div id="pageContents">
+
+	<div id="textHolder" class="splitScreen_A"></div>
+
+	<div id="infoHolder" class="splitScreen_B">
+		<div class="panelContent panel" tabindex="0">
+			<fieldset class="noStyle">
+				<legend id="question"></legend>
+				<div id="optionHolder">
+					<div class="optionGroup">
+						<input type="radio" name="option" />
+						<label class="optionTxt"></label>
+					</div>
+				</div>
+				<button id="confirmBtn"></button>
+				<div id="feedback" aria-live="polite" class="alert"></div>
+			</fieldset>
+		</div>
+	</div>
+
+</div>

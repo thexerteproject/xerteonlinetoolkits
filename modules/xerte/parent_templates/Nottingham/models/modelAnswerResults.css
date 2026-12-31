@@ -1,0 +1,72 @@
+/* modelAnswerResults.html */
+	
+	#pageContents .panelContent.panel {
+		overflow:	auto;
+	}
+
+	#btnHolder {
+		text-align: right;
+	}
+	
+	#copyTxt {
+		color:		red;
+		font-size:	0.8em;
+	}
+	
+	#textHolder hr {
+		margin-top:		20px;
+		margin-bottom:	20px;
+	}
+	
+	.pageBlock:not(:first-of-type) {
+		margin-top: 1em;
+		padding-top: 1em;
+		border-top: 1px solid #ccc;
+	}
+
+	.pageBlock h4, .pageBlock h5 {
+		padding: 0.3em;
+		margin: 0;
+	}
+
+	.pageBlock > div,
+	.questionBlock > div:not(:first-of-type),
+	.questionBlock > h4 {
+		margin-top: 0.5em;
+	}
+
+	#btnHolder {
+		margin-top: 1em;
+	}
+
+	.pageBlock:not(:first-of-type) h3 {
+		padding-top: 0.3em;
+	}
+
+	.convertTextArea textarea,
+	.convertTextArea [contenteditable] {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		resize: vertical;
+		margin: 0.5em auto;
+	}
+
+	.convertTextArea [contenteditable] {
+		min-height: 5em;
+		border: 1px solid #ccc;
+		padding: 0.2em;
+	}
+
+	.convertTextArea [contenteditable]:empty:before {
+		content: attr(data-placeholder);
+		color: #777;
+		pointer-events: none;
+	}
+
+	#fbTxt.border {
+		border-top: 1px solid #ccc;
+		padding-top: 1em;
+		margin-top: 1em;
+	}
+

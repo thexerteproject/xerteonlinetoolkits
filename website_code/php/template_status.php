@@ -223,7 +223,7 @@ function get_user_access_rights($template_id){
     $groupresult = get_user_group_access_rights($user_id, $template_id);
     $implicit = get_implicit_role($template_id, $user_id);
     $implicit_group = get_implicit_group_role($template_id, $user_id);
-    $roles = array($row['role'], $groupresult, $implicit, $implicit_group);
+    $roles = array(isset($row['role']) ? $row['role'] : '', $groupresult, $implicit, $implicit_group);
     usort($roles, "compare_roles");
     return $roles[0];
 }
@@ -289,7 +289,7 @@ function is_user_an_editor($template_id, $user_id){
     $row = db_query_one($query, $params);
     //check for group rights and use highest role
     $groupright = get_user_group_access_rights($user_id, $template_id);
-    $roles = array($row['role'], $groupright);
+    $roles = array(isset($row['role']) ? $row['role'] : '', $groupright);
     usort($roles, "compare_roles");
 
     if(($roles[0]=="creator")||($roles[0]=="co-author")||($roles[0]=="editor")){
@@ -378,7 +378,7 @@ function is_user_creator($template_id){
 
     $row = db_query_one("select role from {$xerte_toolkits_site->database_table_prefix}templaterights where template_id=? AND user_id=?", array($template_id, $_SESSION['toolkits_logon_id']));
 
-    if($row['role']=="creator"){
+    if(isset($row['role']) && $row['role']=="creator"){
         return true;
     }else{
         return false;
@@ -393,7 +393,7 @@ function is_user_creator_or_coauthor($template_id){
     $row = db_query_one("select role from {$xerte_toolkits_site->database_table_prefix}templaterights where template_id=? AND user_id=?", array($template_id, $user_id));
     //check for group rights and use highest role
     $groupright = get_user_group_access_rights($user_id, $template_id);
-    $roles = array($row['role'], $groupright);
+    $roles = array(isset($row['role']) ? $row['role'] : '', $groupright);
     usort($roles, "compare_roles");
 
     if($roles[0]=="creator" || $roles[0]=="co-author"){
@@ -415,18 +415,24 @@ function is_user_creator_or_coauthor($template_id){
 
 function get_implicit_role($template_id, $login_id){
     global $xerte_toolkits_site;
-    //find out in what folder this template is:
-    $query = "SELECT folder FROM {$xerte_toolkits_site->database_table_prefix}templaterights where template_id =?";
+    // A project may appear in several users' folders. Each placement can only
+    // pass on the project permissions held by the user who placed it there.
+    $query = "SELECT folder, role FROM {$xerte_toolkits_site->database_table_prefix}templaterights where template_id =?";
     $rows = db_query($query, array($template_id));
 
     $current_known_roles = array();
 
     foreach($rows as $row) {
-        if (!is_null($row['folder'])) {
+        if (!is_null($row['folder']) && compare_roles_helper($row['role']) >= 0) {
             require_once("folder_status.php");
 
             $folder_id = $row['folder'];
             $role =  get_implicit_folder_role($login_id, $folder_id);
+            // Owning a personal filing folder must not promote a shared
+            // read-only/editor/co-author project to creator permissions.
+            if (compare_roles($role, $row['role']) < 0) {
+                $role = $row['role'];
+            }
             array_push($current_known_roles, $role);
         }
     }
@@ -443,7 +449,7 @@ function get_implicit_group_role($template_id, $login_id)
     //find out in what folder this template is:
     $query = "SELECT folder FROM {$xerte_toolkits_site->database_table_prefix}templaterights where template_id =? and role='creator'";
     $row = db_query_one($query, array($template_id));
-    if (!is_null($row['folder'])) {
+    if (isset($row['folder'])) {
         return get_implicit_folder_group_role($login_id, $row['folder']);
     }
     return "";

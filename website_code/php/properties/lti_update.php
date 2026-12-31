@@ -1,12 +1,13 @@
 <?php
 
-require_once("../../../config.php");
-require_once "properties_library.php";
-require_once("../template_status.php");
-require_once "../user_library.php";
+require_once(__DIR__ . "/../../../config.php");
+require_once __DIR__ . "/properties_library.php";
+require_once(__DIR__ . "/../template_status.php");
+require_once __DIR__ . "/../user_library.php";
 
 
-global $xerte_toolkits_site;
+global $xerte_toolkits_site, $CFG;
+$xp = $xerte_toolkits_site->database_table_prefix;
 
 if (!isset($_SESSION['toolkits_logon_id']))
 {
@@ -19,9 +20,14 @@ if (file_exists($xerte_toolkits_site->tsugi_dir)) {
     if ($xerte_toolkits_site->authentication_method == "Moodle") {
         define('XERTE_MOODLE_AUTHENTICATION', true);
     }
-    define('COOKIE_SESSION', true);
+    if (!defined('COOKIE_SESSION')) {
+        define('COOKIE_SESSION', true);
+    }
     require_once($xerte_toolkits_site->tsugi_dir . "config.php");
-    require_once($xerte_toolkits_site->tsugi_dir . "admin/admin_util.php");
+    // Current Tsugi autoloads its admin helpers; older versions use this file.
+    if (!class_exists(\Tsugi\Services\Admin\AdminService::class)) {
+        require_once($xerte_toolkits_site->tsugi_dir . "admin/admin_util.php");
+    }
     $tsugi_installed = true;
 
     ini_set('display_errors', 0);
@@ -41,6 +47,7 @@ if(is_user_creator_or_coauthor($template_id)||is_user_permitted("projectadmin"))
     }
     $lti_def = new stdClass();
     $lti_def->tsugi_installed = $tsugi_installed;
+    $lti_def->tsugi_key_id = -1;
     $lti_def->secret = (isset($_POST["tsugi_secret"]) ? x_clean_input($_POST["tsugi_secret"]) : "");
     $lti_def->key = (isset($_POST["tsugi_key"]) ? x_clean_input($_POST["tsugi_key"]) : "");
     $lti_def->xapi_enabled = isset($_POST["tsugi_xapi"]) && x_clean_input($_POST["tsugi_xapi"]) == "true";
@@ -72,7 +79,7 @@ if(is_user_creator_or_coauthor($template_id)||is_user_permitted("projectadmin"))
     }
 
     // Get current templatedetails record
-    $row = db_query_one('select * from templatedetails where template_id=?', array($template_id));
+    $row = db_query_one("select * from {$xp}templatedetails where template_id=?", array($template_id));
     if ($tsugi_installed) {
         $PDOX = LTIX::getConnection();
         $p = $CFG->dbprefix;

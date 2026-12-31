@@ -1,0 +1,78 @@
+/* hangman.html */
+
+	#infoHolder .panelContent.panel {
+		overflow:	auto;
+	}
+
+	#textHolder input {
+		position:	absolute;
+		top:		0;
+		left:		0;
+	}
+
+	#clue .subWord {
+		display:	inline-block;
+		vertical-align:	top;
+	}
+
+	#clue .space, #clue .dash {
+		width:		1em;
+		height:		1em;
+		padding:	5px;
+		margin:		5px;
+		display:	inline-block;
+		vertical-align:	top;
+		font-weight:	bold;
+		font-size:		1.25em;
+	}
+
+	#clue .dash {
+		border-bottom:	1px solid gray;
+	}
+
+	#img {
+		max-width:			245px;
+		display:		block;
+		margin-left:	auto;
+		margin-right:	auto;
+		margin-top:		1em;
+		margin-bottom:	1em;
+	}
+
+	#letters {
+		font-weight:	bold;
+		font-size:		1.25em;
+		min-height:		1.25em;
+		margin:			20px;
+	}
+
+	#qCount {
+		display:		inline-block;
+		margin-top:		10px;
+		margin-left:	10px;
+	}
+
+	.alphabet{
+		background-color: Transparent;
+		background-repeat:no-repeat;
+		border: none;
+		cursor:pointer;
+		overflow: hidden;
+		outline:none;
+		font-size: 20px;
+	}
+@media screen and (min-width: 767px) {
+
+	.panelContent.panel button {
+		font-size: 4vmin;
+	}
+
+}
+
+@media (max-width: 480px) {
+	#game {
+		min-height: unset !important;
+	}
+}
+
+

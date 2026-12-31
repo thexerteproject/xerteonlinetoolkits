@@ -413,3 +413,118 @@ function is_user_permitted(... $neededRoles){
 
 	return false;
 }
+
+/** Reject incomplete IDs such as "12abc" instead of treating them as ID 12. */
+function sharing_positive_id($value)
+{
+    if ((!is_int($value) && !is_string($value)) || !ctype_digit((string) $value)) {
+        return null;
+    }
+    $id = filter_var(ltrim((string) $value, '0'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+    return $id === false ? null : $id;
+}
+
+/**
+ * Save a project or folder share after checking the IDs, role and permission.
+ * Project forms have separate add/update actions; the folder form uses one for both.
+ */
+function sharing_change($kind, array $params, $mode)
+{
+    require_once __DIR__ . '/template_status.php';
+    require_once __DIR__ . '/folder_status.php';
+    global $xerte_toolkits_site;
+    $folder = $kind === 'folder';
+    $resource_key = $folder ? 'folder_id' : 'template_id';
+    $raw_id = isset($params[$resource_key]) ? $params[$resource_key] : null;
+    // The folder popup uses a name such as "12_folder"; project requests send just "12".
+    if ($folder && is_string($raw_id) && preg_match('/^([0-9]+)_folder$/D', $raw_id, $matches)) {
+        $raw_id = $matches[1];
+    }
+    $resource_id = sharing_positive_id($raw_id);
+    $id = sharing_positive_id(isset($params['id']) ? $params['id'] : null);
+    $group_value = array_key_exists('group', $params) ? $params['group'] : false;
+    $group = in_array($group_value, array(true, 'true', 1, '1'), true);
+    $role = array_key_exists('role', $params) ? $params['role'] : ($mode === 'add' ? 'editor' : null);
+    // Validate before writing anything. "creator" is reserved for ownership changes.
+    if ($resource_id === null || $id === null
+        || !in_array($group_value, array(true, 'true', 1, '1', false, 'false', 0, '0'), true)) {
+        throw new InvalidArgumentException('Positive resource and recipient IDs and a valid group flag required', 400);
+    }
+    if (!in_array($role, array('co-author', 'editor', 'read-only'), true)) {
+        throw new InvalidArgumentException('Unsupported sharing role', 400);
+    }
+    if (empty($_SESSION['toolkits_logon_id']) || (!is_user_permitted('projectadmin')
+        && !($folder ? is_user_creator_or_coauthor_folder($resource_id) : is_user_creator_or_coauthor($resource_id)))) {
+        throw new InvalidArgumentException('No access', 403);
+    }
+
+    $prefix = $xerte_toolkits_site->database_table_prefix;
+    $resource_table = $prefix . ($folder ? 'folderdetails' : 'templatedetails');
+    $owner_column = $folder ? 'login_id' : 'creator_id';
+    return sharing_transaction($kind, $resource_id, function ($db, $resource) use ($folder, $resource_key, $resource_id, $id, $group, $role, $mode, $prefix, $resource_table, $owner_column) {
+        // Check again after waiting: another request may have changed this user's access.
+        if (!is_user_permitted('projectadmin') && !($folder ? is_user_creator_or_coauthor_folder($resource_id) : is_user_creator_or_coauthor($resource_id))) {
+            throw new InvalidArgumentException('No access', 403);
+        }
+        if (sharing_positive_id($resource[$owner_column]) === null) {
+            throw new InvalidArgumentException('Resource ownership needs repair before sharing can change', 409);
+        }
+        $table = $prefix . ($folder ? ($group ? 'folder_group_rights' : 'folderrights') : ($group ? 'template_group_rights' : 'templaterights'));
+        $recipient_column = $group ? 'group_id' : ($folder ? 'login_id' : 'user_id');
+        $where = "$resource_key = ? and $recipient_column = ?";
+        $rights = sharing_query($db, "select role from $table where $where", array($resource_id, $id))->fetchAll(PDO::FETCH_ASSOC);
+
+        // Sharing must not replace or downgrade the owner. Check both the saved
+        // owner ID and creator entries, since permission checks use both forms.
+        if ((!$group && (string) $resource[$owner_column] === (string) $id)
+            || in_array('creator', array_column($rights, 'role'), true)) {
+            throw new InvalidArgumentException('Ownership cannot be changed through sharing', 403);
+        }
+        if (count($rights) > 1) {
+            throw new InvalidArgumentException('Duplicate sharing records need review before this share can change', 409);
+        }
+        if ($mode === 'update' && empty($rights)) {
+            throw new InvalidArgumentException('Direct share not found', 404);
+        }
+        // Repeating the same add is already complete. A different role must use the
+        // update action, so retrying an old add cannot undo a later role change.
+        if ($mode === 'add' && !empty($rights) && $rights[0]['role'] !== $role) {
+            throw new InvalidArgumentException('Recipient already has a direct share', 409);
+        }
+        $recipient = $group
+            ? sharing_query($db, "select group_name from {$prefix}user_groups where group_id = ?", array($id))->fetch(PDO::FETCH_ASSOC)
+            : sharing_query($db, "select firstname, surname, username, disabled from {$prefix}logindetails where login_id = ?", array($id))->fetch(PDO::FETCH_ASSOC);
+        // New shares require an active account. Existing shares remain manageable
+        // after an account is disabled, including reducing that person's access.
+        if (!$recipient || (!$group && empty($rights) && (string) $recipient['disabled'] !== '0')) {
+            throw new InvalidArgumentException('Recipient does not exist or cannot receive a new share', 400);
+        }
+
+        if (!empty($rights) && $rights[0]['role'] !== $role) {
+            // Change the role without moving the item or replacing the user's notes.
+            $guard = " and role != 'creator'";
+            $values = array($role, $resource_id, $id);
+            if (!$group) {
+                $guard .= " and $recipient_column NOT IN (select $owner_column from $resource_table where $resource_key = ?)";
+                $values[] = $resource_id;
+            }
+            $result = sharing_query($db, "update $table set role = ? where $where$guard", $values);
+            if ($result->rowCount() !== 1) {
+                throw new InvalidArgumentException('Sharing changed during the request; reload and retry', 409);
+            }
+        } elseif (empty($rights) && $group) {
+            // A group has no personal workspace, so its share needs no folder placement.
+            sharing_query($db, "INSERT INTO $table ($resource_key, group_id, role) VALUES (?,?,?)", array($resource_id, $id, $role));
+        } elseif (empty($rights)) {
+            // Place a newly shared item in the recipient's own workspace root.
+            $root = sharing_query($db, "select folder_id from {$prefix}folderdetails where login_id = ? and folder_parent = 0 and folder_name != ?", array($id, 'recyclebin'))->fetch(PDO::FETCH_ASSOC);
+            $root_id = $root ? sharing_positive_id($root['folder_id']) : null;
+            if ($root_id === null) {
+                throw new InvalidArgumentException('Recipient has no workspace root', 409);
+            }
+            $placement_column = $folder ? 'folder_parent' : 'folder';
+            sharing_query($db, "INSERT INTO $table ($resource_key, $recipient_column, role, $placement_column) VALUES (?,?,?,?)", array($resource_id, $id, $role, $root_id));
+        }
+        return array('group' => $group, 'recipient' => $recipient);
+    });
+}

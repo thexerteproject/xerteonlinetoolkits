@@ -1,0 +1,652 @@
+<script type="text/javascript">
+/**
+ * Licensed to The Apereo Foundation under one or more contributor license
+ * agreements. See the NOTICE file distributed with this work for
+ * additional information regarding copyright ownership.
+
+ * The Apereo Foundation licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except in
+ * compliance with the License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+	// pageChanged & sizeChanged functions are needed in every model file
+	// other functions for model should also be in here to avoid conflicts
+	var modelAnswer = new function() {
+
+		// function called every time the page is viewed after it has initially loaded
+		this.pageChanged = function() {
+			// if data has been updated on a model answer results page - make sure that the text displayed here stays in sync
+			// this can happen if the model answer results page is set up for responses to be edited, a user edits the data displayed there for this page and then clicks submit
+
+			// if this page is a standalone page opening in a lightbox, ensure it gets data from the parent project
+			const isStandalone = x_isStandAloneLightbox(x_currentPage);
+			const thisPageInfo = isStandalone && parent.window.x_pageInfo !== undefined ? parent.window.x_pageInfo : x_pageInfo;
+
+			if (thisPageInfo[x_currentPage].savedDataEdited !== undefined && thisPageInfo[x_currentPage].savedDataEdited.changed === true && thisPageInfo[x_currentPage].savedDataEdited.byPage !== x_currentPage) {
+				let numWithText = 0;
+				const $savedData = $("<div>").html(thisPageInfo[x_currentPage].savedData);
+				$savedData.find("div.dataQuestionAnswer.convertTextArea").each(function(i) {
+					if ($(this).hasClass("noResponse")) {
+						$(".panelContent .answerTxt").eq(i).val("");
+					} else {
+						// ensure line breaks are kept
+						const temp = $(this)
+								.find("br").replaceWith("\n").end()
+								.find("p").each(function () { $(this).prepend("\n").append("\n"); }).end()
+								.text();
+
+						$(".panelContent .answerTxt").eq(i).val(temp);
+
+						numWithText++;
+					}
+				});
+
+				// only show feedback if some (or all if answers are required) fields are completed
+				if (numWithText === $(".answerTxt").length || (x_currentPageXML.getAttribute("required") !== 'true' && numWithText > 0)) {
+					this.setFeedback();
+				} else {
+					if ($("#pageContents").data("slideIn")) {
+						$("#fbTxt, .fbTxt").hide();
+					} else {
+						$("#fbTxt,.fbTxt").html("");
+					}
+					$("#fbTxt").removeClass("border");
+				}
+
+				$("#button").button("disable");
+				this.finishTracking();
+				thisPageInfo[x_currentPage].savedDataEdited.changed = false;
+			}
+		};
+
+		this.leavePage = function() {
+			// show a warning on leaving the page if the current response hasn't been downloaded
+			if ($("#pageContents").data("warn")) {
+				// only warn if there is something typed into the text inputs, and it has changed since the last download
+				$(".answerTxt").each(function () {
+					if ($(this).data("change")) {
+						if ($("#downloadBtn").is(":enabled") || (x_currentPageXML.getAttribute("showDownload") === "submit" && $("#button").is(":enabled"))) {
+							// prompt if they want to submit / download immediately
+							let warningTxt = x_currentPageXML.getAttribute("downloadWarningTxt1");
+							if (warningTxt == undefined || warningTxt == "") {
+								warningTxt = "You have not downloaded your responses. Do you want to download them now?";
+							}
+
+							if (confirm(warningTxt)) {
+								if ($("#downloadBtn").is(":enabled")) {
+									$("#downloadBtn").click();
+								} else {
+									$("#button").click();
+								}
+							}
+
+						} else {
+							// can't ask if they want to download now as the activity is not in a state to download yet - just warn that it's not complete
+							let warningTxt = x_currentPageXML.getAttribute("downloadWarningTxt2");
+							if (warningTxt == undefined || warningTxt == "") {
+								warningTxt = "You have not submitted and downloaded your current responses. Make sure you return and complete this activity or you will lose your work.";
+							}
+
+							alert(warningTxt);
+						}
+
+						// only warn once per page, so it doesn't get too annoying when moving back to the page
+						$("#pageContents").data("warn", false);
+						return false;
+					}
+				});
+			}
+		}
+		
+		// function called every time the size of the LO is changed
+		this.sizeChanged = function() {
+			// panel will be fixed height (100% of available height) if panel style is on, unless there is text above &/or below the panel
+			const panelH = XENITH.SPLITSCREEN.resizePanel();
+            const $panel = $("#pageContents .panel");
+
+			// this will be used later when showing feedback - it is done differently depending on whether content is centred vertically on the page & whether panel is full height
+			$("#pageContents").data("slideIn", x_checkVerticalCentre() && panelH === false);
+
+			if (x_browserInfo.mobile == false && $(".panelImg img").length > 0) {
+				// makes sure image doesn't take up too much vertical space & will try to fit text, image, answer box on screen without scrolling if possible
+				let totalHeight = 0;
+                $panel.children().each(function() {
+					totalHeight = totalHeight + $(this).outerHeight(true);
+				});
+				totalHeight -= $(".panelImg img").height();
+				$(".panelImg img").css("max-height", Math.max($panel.innerHeight() - totalHeight, 100));
+			}
+		};
+
+		this.init = function() {
+			// these strings will be used by model answer results pages when showing answers entered on this page
+			const langStrings = {};
+			if (x_currentPageXML.getAttribute("prompt") != undefined && $(x_currentPageXML).children().length == 0) {
+				// this is an old style model answer page with just one prompt added at page level - use the now deprecated language strings
+				langStrings.instructA = x_currentPageXML.getAttribute("instructHeaderATxt") != undefined ? x_currentPageXML.getAttribute("instructHeaderATxt") : "The instruction and question on page";
+				langStrings.instructB = x_currentPageXML.getAttribute("instructHeaderBTxt") != undefined ? x_currentPageXML.getAttribute("instructHeaderBTxt") : "was:";
+
+				let page;
+				if (x_pageInfo[x_currentPage].standalone == true) {
+					// if the page is a standalone page then use the page name instead of page number
+					page = "'" + x_currentPageXML.getAttribute("name") + "'";
+				} else {
+					page = x_normalPages.indexOf(x_currentPage)
+					if (x_pageInfo[0].type != "menu") {
+						page++;
+					}
+				}
+				langStrings.page = page;
+
+			} else {
+				// this is a newer version of the model answer page with multiple prompts added - use newer language strings
+				langStrings.pageTxt = x_currentPageXML.getAttribute("name");
+				langStrings.questionTxt = x_currentPageXML.getAttribute("questionTxt") != undefined ? x_currentPageXML.getAttribute("questionTxt") : "Question";
+
+				if (langStrings.pageTxt.trim() === "" && x_pageInfo[x_currentPage].standalone !== true) {
+					// use the page no. if no name
+					let page = x_currentPage;
+					if (x_pageInfo[0].type != "menu") {
+						page++;
+					}
+					langStrings.pageTxt = (x_currentPageXML.getAttribute("pageTxt") != undefined ? x_currentPageXML.getAttribute("pageTxt") : "Page") + ": " + page;
+				}
+			}
+			langStrings.responseTxt = x_currentPageXML.getAttribute("responseHeaderTxt") != undefined ? x_currentPageXML.getAttribute("responseHeaderTxt") : "Your response:";
+			langStrings.noAnswerTxt = x_currentPageXML.getAttribute("noAnswerHeaderTxt") != undefined ? x_currentPageXML.getAttribute("noAnswerHeaderTxt") : "No response submitted";
+			langStrings.feedbackTxt = x_currentPageXML.getAttribute("exampleHeaderTxt") != undefined ? x_currentPageXML.getAttribute("exampleHeaderTxt") : "Feedback:";
+			langStrings.pageFeedbackTxt = x_currentPageXML.getAttribute("feedbackTxt") != undefined ? x_currentPageXML.getAttribute("feedbackTxt") : "Page feedback";
+
+			$("#pageContents").data("langStrings", langStrings);
+
+			// should a warning be shown on leaving the page if responses haven't been downloaded?
+			if (x_currentPageXML.getAttribute("downloadWarning") === "true" && (x_currentPageXML.getAttribute("showDownload") === "true" || x_currentPageXML.getAttribute("showDownload") === "submit")) {
+				$("#pageContents").data("warn", true);
+				$(".answerTxt").data("change", false);
+			}
+
+			$("#textHolder").html(x_addLineBreaks(x_currentPageXML.getAttribute("text")));
+
+			// panel position data is reversed as the property used to be called 'Align text' rather than 'Panel position'
+			// send amended data to split screen function as otherwise layout will be reversed
+			const attributes = {
+				panelPosition: x_currentPageXML.getAttribute("align") !== "Right" ? "Right" : "Left"
+			}
+			// set up split screen layout
+			XENITH.SPLITSCREEN.init({"attributes": attributes});
+
+			// original version had a single prompt & feedback at page level
+			// newer version allows you to add multiple text areas
+			// need to ensure both these still work
+			const names = [];
+			const prompts = [];
+			const rows = [];
+			const feedback = [];
+			const images = [];
+
+			let label = $('<div>').html(x_currentPageXML.getAttribute("name")).text();
+			if (x_currentPageXML.getAttribute("trackinglabel") != null && x_currentPageXML.getAttribute("trackinglabel") != "") {
+				label = x_currentPageXML.getAttribute("trackinglabel");
+			}
+
+			// get info from the old format prompts that are on the page itself
+			if (x_currentPageXML.getAttribute("prompt") != undefined && (x_currentPageXML.getAttribute("prompt").trim() !== "" || $(x_currentPageXML).children().length == 0)) {
+				// The old version uses the page label as the interaction label
+				names.push(label);
+				prompts.push(x_currentPageXML.getAttribute("prompt"));
+				rows.push(5);
+				feedback.push(x_currentPageXML.getAttribute("feedback"));
+				if (x_currentPageXML.getAttribute("image") != undefined && x_currentPageXML.getAttribute("image").trim() !== "") {
+					images.push({
+						url: x_currentPageXML.getAttribute("image"),
+						tooltip: x_currentPageXML.getAttribute("tooltip"),
+						caption: x_currentPageXML.getAttribute("caption")
+					});
+				} else {
+					images.push(null);
+				}
+			}
+
+			// get info from any child textArea nodes
+			$(x_currentPageXML).children().each(function() {
+				if (this.getAttribute("prompt") != undefined) {
+					if (this.getAttribute("name") != undefined && this.getAttribute("name").trim() !== "") {
+						names.push(this.getAttribute("name"));
+					} else {
+						// NB: names MUST be a string
+						names.push(String(names.length + 1));
+					}
+					prompts.push(this.getAttribute("prompt"));
+					rows.push(Number(this.getAttribute("rows")));
+					feedback.push(this.getAttribute("feedback"));
+					if (this.getAttribute("image") != undefined && this.getAttribute("image").trim() !== "") {
+						images.push({
+							url: this.getAttribute("image"),
+							tooltip: this.getAttribute("tooltip"),
+							caption: this.getAttribute("caption")
+						});
+					} else {
+						images.push(null);
+					}
+				}
+			});
+
+			const $prompt = $("#prompt");
+			if (names.length > 0) {
+
+				let weighting = 1.0;
+				if (x_currentPageXML.getAttribute("judge") != undefined && x_currentPageXML.getAttribute("judge") == 'false') {
+					weighting = 0.0;
+				} else if (x_currentPageXML.getAttribute("trackingWeight") != undefined) {
+					weighting = x_currentPageXML.getAttribute("trackingWeight");
+				}
+				XTSetPageType(x_currentPage, 'numeric', names.length, weighting);
+
+				// add all the prompts & text areas to the page
+				const answerFieldLabel = x_currentPageXML.getAttribute("answerFieldLabel") != undefined ? x_currentPageXML.getAttribute("answerFieldLabel") : "Answer";
+				for (let i=0; i<names.length; i++) {
+					// create a string for this prompt & text area
+
+					// add prompt
+					let string = '<div class="prompt">';
+					let prompt = false;
+
+					if (prompts[i] != undefined && x_addLineBreaks(prompts[i]) !== "") {
+						prompt = true;
+						string += '<label class="promptTxt" for="response' + i + '">' + x_addLineBreaks(prompts[i]) + '</label>';
+					} else {
+						string += '<div class="promptTxt"/>';
+					}
+
+					// add image
+					const thisImage = images[i];
+					if (thisImage !== null) {
+						if (thisImage.caption != undefined && thisImage.caption !== "") {
+							string += '<figure class="panelImg">';
+						} else {
+							string += '<div class="panelImg">';
+						}
+						string += '<img src="' + x_evalURL(thisImage.url) + '"';
+						if (thisImage.tooltip != undefined && thisImage.tooltip !== "") {
+							string += 'alt="' + thisImage.tooltip + '" ';
+						}
+						string += '/>';
+						if (thisImage.caption != undefined && thisImage.caption !== "") {
+							string += '<figcaption>' + thisImage.caption + '</figcaption></figure>';
+						} else {
+							string += '</div>';
+						}
+					}
+
+					// add text area
+					string += '<textarea id="response' + i + '" name="response' + i + '" class="answerTxt" ' + (prompt === false ? 'aria-label="' + answerFieldLabel + ' ' + (i+1) + '" ' : '') + 'rows="' + rows[i] + '"></textarea>';
+
+					// add feedback
+					if (feedback[i] != undefined && feedback[i] !== "") {
+						string += '<div class="answer"><div class="fbTxt" aria-live="polite"/></div>';
+					}
+
+					string += '</div>';
+
+					// keep track of the feedback associated with this text area
+					const $item = $(string);
+					$item.find(".fbTxt").data("feedback", feedback[i]);
+
+					$prompt.append($item);
+
+					XTEnterInteraction(x_currentPage, i, 'text', names[i], [], '-', [feedback[i]], x_currentPageXML.getAttribute("grouping"));
+				}
+
+				// set up copy to clipboard button
+				// <3.15 this was turned on by adding the 'copy & paste info' optional property (there are two versions of this - pre & post Flash)
+				// 3.15 onwards this is turned on with 'copy button' check box
+				if (x_currentPageXML.getAttribute("copyPaste") === 'true' || (x_currentPageXML.getAttribute("copyPaste") !== 'false' && (x_currentPageXML.getAttribute("copypasteinfo2") != undefined && x_currentPageXML.getAttribute("copypasteinfo2") != "") || (x_currentPageXML.getAttribute("copypasteinfo") != undefined && x_currentPageXML.getAttribute("copypasteinfo") != ""))) {
+					$("#copyBtn")
+							.button({
+								label: x_currentPageXML.getAttribute("copyBtn2Label") != undefined ? x_currentPageXML.getAttribute("copyBtn2Label") : "Copy"
+							})
+							.click(async function() {
+								// remove elements which are in the saved data because they may be used on the model answer results page but which are not needed here
+								const $tempDiv = $('<div class="sr-only">' + x_pageInfo[x_currentPage].savedData + '</div>').appendTo("body");
+								$tempDiv.find(".dataPageTxt").remove();
+
+								// copy to clipboard using function in xenith.js
+								const copied = await x_copyText($tempDiv);
+								if (copied == false) {
+									// copy has failed - open text in lightbox, select it & show instructions to Ctrl+C to copy
+									$.featherlight('<p class="alert">' + x_getLangInfo(x_languageData.find("copy")[0], "fail", "Copying text to clipboard failed. Use Ctrl+C to manually copy the text to the clipboard.") + '</p><hr/><div id="toSelect">' + $tempDiv.find(".pageBlock").html() + '</div>');
+									x_selectText("toSelect", x_getLangInfo(x_languageData.find("copy")[0], "selected", "Text selected"));
+								}
+
+								$tempDiv.remove();
+							})
+							.hide();
+
+				} else {
+					$("#copyBtn").remove();
+				}
+
+				// set up download button
+				if (x_currentPageXML.getAttribute("showDownload") === 'true' || (x_currentPageXML.getAttribute("showDownload") === null && x_currentPageXML.getAttribute("filename") !== null && x_currentPageXML.getAttribute("filename").trim() !== "")) {
+					$("#downloadBtn")
+							.button({
+								label: x_currentPageXML.getAttribute("downloadTxt") != undefined ? x_currentPageXML.getAttribute("downloadTxt") : "Download"
+							})
+							.click(function() {
+								modelAnswer.download();
+							})
+							.hide().button("disable");
+				} else {
+					$("#downloadBtn").remove();
+				}
+
+				// set up submit button
+				$("#button")
+						.button({ // button label will be different if it just submits or submits & automatically downloads
+							label: x_currentPageXML.getAttribute("showDownload") === 'submit' ? x_currentPageXML.getAttribute("downloadSubmitTxt") == undefined || x_currentPageXML.getAttribute("downloadSubmitTxt") == "" ? "Submit & Download" : x_currentPageXML.getAttribute("downloadSubmitTxt") :
+									x_currentPageXML.getAttribute("feedbackBtnTxt") == undefined || x_currentPageXML.getAttribute("feedbackBtnTxt") == "" ? "Submit" : x_currentPageXML.getAttribute("feedbackBtnTxt")
+						})
+						.click(function() {
+							modelAnswer.setFeedback();
+
+                            $("#button").button("disable");
+							$("#copyBtn, #downloadBtn").show().button("enable");
+
+							x_pageContentsUpdated();
+							modelAnswer.saveData();
+
+							modelAnswer.finishTracking();
+
+							// download on submit
+							if (x_currentPageXML.getAttribute("showDownload") === 'submit') {
+								modelAnswer.download();
+							}
+						});
+
+				// detect when answer fields have changed - this may affect what is enabled / disabled
+				$(".answerTxt").on('input', function() {
+					if ($("#pageContents").data("warn")) {
+						$(this).data("change", $(this).val().trim() !== '');
+					}
+
+					$("#downloadBtn").hide().button("disable");
+
+					// if answer is required, only show submit button when something has been typed in every text area
+					if (x_currentPageXML.getAttribute("required") == 'true') {
+						let complete = true;
+						$(".answerTxt").each(function () {
+							if ($(this).val().trim() === '') {
+								complete = false;
+								// at least 1 answer field is empty - don't allow submission
+								return false;
+							}
+						});
+
+						if (complete) {
+							$("#button").button("enable");
+						} else {
+							$("#button").button("disable");
+						}
+
+						// hide feedback - this should only be shown if response has been submitted
+						// to avoid a sudden jump in layout, feedback should slide back up gradually if content is centred vertically & panel is full height
+						if ($("#pageContents").data("slideIn")) {
+							$("#fbTxt, .fbTxt").slideUp();
+						} else {
+							$("#fbTxt,.fbTxt").html("");
+						}
+						$("#fbTxt").removeClass("border");
+					}
+				});
+
+				if (x_currentPageXML.getAttribute("required") == 'true') {
+					$("#button").button("disable");
+
+				// button will be disabled after submit, re-enable it if text changes again
+				} else {
+					$(".answerTxt").on('input', function() {
+						$("#button").button("enable");
+
+						// to avoid a sudden jump in layout, feedback should slide back up gradually if content is centred vertically & panel is full height
+						if ($("#pageContents").data("slideIn")) {
+							$("#fbTxt, .fbTxt").slideUp();
+						} else {
+							$("#fbTxt,.fbTxt").html("");
+						}
+						$("#fbTxt").removeClass("border");
+					});
+				}
+
+			} else {
+				// there are no answer prompts - remove panel
+				$(".splitScreen").children().unwrap();
+				$("#infoHolder").addClass("full").removeClass("left right");
+				$("#panel").remove();
+				$("#textHolder").removeClass("left right");
+			}
+
+			this.sizeChanged();
+
+			if ($("#pageContents").data("slideIn")) {
+				$("#fbTxt,.fbTxt").hide();
+			}
+
+			this.saveData();
+			x_pageLoaded();
+		};
+
+		this.setFeedback = function() {
+			$("#fbTxt").empty();
+
+			if (x_currentPageXML.getAttribute("pageFeedback") != undefined && x_addLineBreaks(x_currentPageXML.getAttribute("pageFeedback")) !== "") {
+				$("#fbTxt")
+						.html(x_addLineBreaks(x_currentPageXML.getAttribute("pageFeedback")))
+						.addClass("border");
+			}
+
+			$(".fbTxt").each(function() {
+				$(this).html($(this).data("feedback"));
+			});
+
+			if ($("#pageContents").data("slideIn")) {
+				$("#fbTxt, .fbTxt").slideDown(function() {
+					// refresh feedback so it is picked up by screen readers now not hidden
+					$("#fbTxt, .fbTxt").each(function() {
+						$(this).html($(this).html());
+					});
+				});
+			}
+		}
+
+		this.download = function() {
+			// download a Word doc containing the text shown in the #panelTxt div
+
+			// styles used in downloaded word doc
+			let styles = 'body, .ui-widget { font-family: Arial, sans-serif; -webkit-font-smoothing: antialiased; color: black; font-size: 12pt; } ';
+			styles += 'table.tableDoc { font-size: 1em; margin: 0.2em; padding: 0.2em; width: 100%; border-collapse: collapse; } ';
+
+			// remove page text & links from the text data
+			let $downloadTxt = $(x_pageInfo[x_currentPage].savedData);
+			$downloadTxt.find(".dataPageTxt").remove();
+			$downloadTxt.find("a.dataPageLink").contents().unwrap();
+
+			const docData = {
+				"filename": x_currentPageXML.getAttribute("filename") != undefined && x_currentPageXML.getAttribute("filename").trim() !== "" ? x_currentPageXML.getAttribute("filename") : "model_answer_results",
+				"orientation": x_currentPageXML.getAttribute("fileOrientation") != undefined ? x_currentPageXML.getAttribute("fileOrientation") : "portrait",
+				"documentName": '<h1>' + x_params.name + '</h1><h2>' + x_currentPageXML.getAttribute('name') + '</h2>',
+				"pages": [{ pageName: "", pageText: $downloadTxt.html() }], // add all data into one 'page' (download.php was written for documentation page so expects info in specific format)
+
+				// these styles are the same as those used in documentation page model
+				"styles": styles,
+				"size": x_currentPageXML.getAttribute('fileOrientation') == 'landscape' ? '841.7pt 595.45pt' : '595.45pt 841.7pt',
+				"h1": "20px",
+				"h2": "18px",
+				"h3": "16px",
+				"p": "15px"
+			}
+
+			let form = document.createElement("form");
+			form.method = 'post';
+			form.target = 'displayjson';
+			form.action = (typeof x_downloadURL != 'undefined') ? x_downloadURL : 'download.php';
+
+			$('<input type="hidden">') // IE compatibility
+					.attr({
+						name: 'data',
+						value: JSON.stringify(docData)
+					})
+					.appendTo(form);
+			document.body.appendChild(form);
+			form.submit();
+			document.body.removeChild(form);
+
+			$(".answerTxt").data("change", false);
+		};
+
+		// function saves data to savedData in xenith.js so it can be used later by modelAnswerResults page
+		this.saveData = function() {
+			// create the text string that will be shown on the model answer results page for this page
+			// the 'data' & 'standalone' classes are used in model answer results page - do not remove them
+			const langStrings = $("#pageContents").data("langStrings");
+			const isStandalone = x_isStandAloneLightbox(x_currentPage);
+			let stringToSave = '<div class="pageBlock' + (isStandalone ? ' standalone' : '') + '" data-pageid="' + x_currentPage + '">';
+			let hLevel;
+
+			// this is an old style model answer page with just one prompt added at page level - use the now deprecated language strings
+			const thisLink = '<a href="#" class="dataPageLink" onclick="x_navigateToPage(false,{type:\'linkID\',ID:\'' + x_currentPageXML.getAttribute("linkID") + '\'}); return false;">';
+			if (langStrings.instructA != undefined) {
+				stringToSave += '<h3 class="dataPageH">' + langStrings.instructA + ' ' + thisLink + langStrings.page + '</a> ' + langStrings.instructB + '</h3>';
+			} else {
+				stringToSave += '<h3 class="dataPageH">' + thisLink + langStrings.pageTxt + '</a></h3>';
+			}
+
+			// add the text above the panels (optional)
+			if ($(".textTopHolder").length > 0) {
+				stringToSave += '<div class="dataPageTopTxt">' + $(".textTopHolder").html() + '</div>';
+			}
+
+			// add the main page text
+			if ($("#textHolder:not(.right)").length > 0) {
+				stringToSave += '<div class="dataPageTxt">' + $("#textHolder").html() + '</div>';
+			}
+
+			$(".prompt").each(function(i) {
+				let thisString = "";
+				const $this = $(this);
+				hLevel = 3;
+				thisString += '<div class="questionBlock">';
+
+				// this is a newer version of the model answer page with multiple possible prompts added
+				if (langStrings.instructA == undefined && $(".prompt").length > 1) {
+					thisString += '<h4 class="dataQuestionH">' + langStrings.questionTxt + ' ' + (i + 1) + ':</h4>';
+					hLevel = 4;
+				}
+				hLevel++;
+
+				thisString += '<div class="dataQuestionTxt">' + $this.find(".promptTxt").html() + '</div><div class="answerTxt">';
+				// include the no. of rows in the textarea as a data attribute as this may be used if the response is turned back into a textarea on the model answer results page
+				if ($this.find(".answerTxt").val().trim() !== "") {
+					thisString += '<h' + hLevel + ' class="dataQuestionH dataQuestionAnswer">' + x_addLineBreaks(langStrings.responseTxt) + '</h' + hLevel + '><div class="dataQuestionAnswer convertTextArea" data-rows="' + $this.find(".answerTxt").attr("rows") + '"><p>' +  x_addLineBreaks($this.find(".answerTxt").val(), true) + '</p></div>';
+				} else {
+					// not answered
+					thisString += '<div class="dataQuestionAnswer noResponse convertTextArea" data-rows="' + $this.find(".answerTxt").attr("rows") + '">' + x_addLineBreaks('<p><em>' + langStrings.noAnswerTxt + '</em></p>') + '</div>';
+				}
+				thisString += '</div>';
+
+				if ($this.find(".fbTxt").length > 0 && $this.find(".fbTxt").html().trim() !== "") {
+					thisString += '<div class="dataQuestionFb"><h' + hLevel + ' class="dataQuestionH">' + langStrings.feedbackTxt + '</h' + hLevel + '>' + $this.find(".fbTxt").html() + '</div>';
+				}
+
+				thisString += '</div>';
+				stringToSave += thisString;
+			});
+
+			// add page level feedback
+			if ($("#fbTxt").length > 0 && $("#fbTxt").html().trim() !== "") {
+				hLevel--;
+				stringToSave += '<div class="dataPageFb"><h' + hLevel + ' class="dataQuestionH">' + langStrings.pageFeedbackTxt + ':</h' + hLevel + '>' + $("#fbTxt").html() + '</div>';
+			}
+
+			// add the main page text
+			if ($("#textHolder.right").length > 0) {
+				stringToSave += '<div class="dataPageTxt">' + $("#textHolder").html() + '</div>';
+			}
+
+			// add the text below the panels (optional)
+			if ($(".textBottomHolder").length > 0) {
+				stringToSave += '<div class="dataPageBottomTxt">' + $(".textBottomHolder").html() + '</div>';
+			}
+
+			stringToSave += "</div>";
+
+			// save the data to x_pageInfo.savedData
+			x_pageInfo[x_currentPage].savedData = stringToSave;
+			x_pageInfo[x_currentPage].savedDataEdited = { changed: true, byPage: x_currentPage, timestamp: Date.now() };
+
+			// if this is a standalone page showing in a lightbox, also ensure we save in a way that data can later be retrieved by model answer results pages
+			if (x_isStandAloneLightbox(x_currentPage) && parent.window.x_pageInfo != undefined && parent.window.x_pageInfo[x_currentPage] != undefined) {
+				parent.window.x_pageInfo[x_currentPage].savedData = stringToSave;
+				parent.window.x_pageInfo[x_currentPage].savedDataEdited = { changed: true, byPage: x_currentPage, timestamp: Date.now() };
+			}
+		};
+
+        this.finishTracking = function() {
+			if ($(".answerTxt").length > 0) {
+				let score = 0;
+
+				$(".answerTxt").each(function(i) {
+					const answerTxt = $(this).val();
+					const correct = answerTxt.trim() != "" || x_currentPageXML.getAttribute("judge") === "false";
+
+					if (correct) {
+						score++;
+					}
+
+					const result = {
+						success: correct,
+						score: (correct ? 100.0 : 0.0),
+						judge: x_currentPageXML.getAttribute("judge") != "false"
+					};
+
+					XTExitInteraction(x_currentPage, i, result, [], answerTxt, []);
+				});
+
+				XTSetPageScore(x_currentPage, score / $(".answerTxt").length * 100);
+			}
+        };
+
+    };
+	
+	modelAnswer.init();
+
+</script>
+
+
+<div id="pageContents">
+		
+	<div id="textHolder" class="splitScreen_A"></div>
+
+	<div id="infoHolder" class="splitScreen_B">
+		<div id="panel" class="panelContent panel">
+			<div id="prompt"></div>
+			<div id="answer">
+				<div id="fbTxt" aria-live="polite"/>
+				<div id="btnHolder">
+					<button id="button"></button>
+					<button id="copyBtn"/>
+					<button id="downloadBtn"/>
+				</div>
+			</div>
+		</div>
+	</div>
+	
+</div>

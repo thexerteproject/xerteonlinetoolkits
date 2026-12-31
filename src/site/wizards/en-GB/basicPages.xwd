@@ -2,7 +2,7 @@
 	
 	<notes label="Notes" type="TextArea" height="150" defaultValue="" optional="true" tooltip="Your notes for the page. These are not shown in the live project."/>
 
-	<headerGroup type="group" label="Header" optional="true">
+	<headerGroup type="group" label="Header" optional="true" tooltip="Customise the appearance of the header bar on this page">
 		<headerTitleAlign type="ComboBox" optional="true" label="Title Position" data="left,center,right" options="Left,Center,Right" defaultValue="center" tooltip="The horizontal alignment of the title" />
 		<headerImg type="group" label="Image" optional="true">
 			<header type="Media" optional="true" label="File" placeholder="Select an image"/>
@@ -51,7 +51,7 @@
         <expandMain label="Expand Main Contents" type="CheckBox" defaultValue="false" optional="true" condition="sectionMenu=='true'" tooltip="If the table of contents is set to hidden then also expand the main contents to the width of the page"/>
     </sectionGroup>
 	
-	<customLinkGroup type="group" label="Page ID" optional="true" tooltip="Create a customised URL to this page" info="Create a link directly to this page by adding a unique ID and then appending #yourPageID to the end of the project URL.&lt;br/&gt;Avoid using spaces, special characters and the words 'page' and 'section' in IDs and ensure that each ID is unique throughout the whole project.&lt;br/&gt;Please also note that IDs are case sensitive.">
+	<customLinkGroup type="group" label="Page ID" optional="true" tooltip="Create a customised URL to this page" info="Create a link directly to this page by adding #yourPageID to the end of the project URL.&lt;br/&gt;Avoid using spaces, special characters and the words 'page', 'section' and 'content' in IDs and ensure that each ID is unique throughout the whole project.&lt;br/&gt; IDs are case sensitive.">
 		<customLinkID label="Page ID" type="TextInput" optional="true"/>
 	</customLinkGroup>
 	

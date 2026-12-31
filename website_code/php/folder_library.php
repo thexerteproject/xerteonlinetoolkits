@@ -261,7 +261,7 @@ function get_all_templates_of_user_in_folder($folder_id, $user_id){
     $creator = get_folder_creator($folder_id);
 
     $checkParams = array($user_id);
-    $foldersToCheck = get_all_subfolders_of_folder_for_user($folder_id, $creator);
+    $foldersToCheck = array_merge(array($folder_id), get_all_subfolders_of_folder_for_user($folder_id, $creator));
 
     $query_to_check_folder = "SELECT template_id from {$prefix}templaterights where user_id = ? and role = 'creator' and folder in (";
     $first = true;
@@ -293,7 +293,7 @@ function get_all_templates_of_users_in_folder($folder_id, $user_ids){
     $creator = get_folder_creator($folder_id);
 
     $checkParams = array($user_ids);
-    $foldersToCheck = get_all_subfolders_of_folder_for_user($folder_id, $creator);
+    $foldersToCheck = array_merge(array($folder_id), get_all_subfolders_of_folder_for_user($folder_id, $creator));
 
     $questionmarks = str_repeat("?,", count($user_ids) - 1) . "?";
 

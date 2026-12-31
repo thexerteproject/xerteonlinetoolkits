@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sync point picker uploaded-video regression</title>
+<link rel="stylesheet" href="../../../editor/css/complex.css">
+<link rel="stylesheet" href="../../../modules/common/mediaelement/mediaelementplayer.min.css">
+<link rel="stylesheet" href="../../../modules/common/mediaelement/mediaelementplayer-legacy.min.css">
+<link rel="stylesheet" href="../../../modules/common/mediaelement/xerte-player.css">
+<link rel="stylesheet" href="../../../modules/common/js/featherlight/featherlight.min.css">
+<link rel="stylesheet" href="../../../modules/common/fontawesome-6.6.0/css/all.min.css">
+<style>body{overflow:auto}#results{white-space:pre-wrap}button#preview{margin:20px}</style>
+<pre id="results">Running...</pre><button id="preview">Open video picker</button>
+<script src="test-page.js"></script>
+<script src="../../../modules/common/js/jquery-1.9.1.min.js"></script>
+<script src="../../../modules/common/js/featherlight/featherlight.min.js"></script>
+<script src="../../../editor/js/syncPointPicker.js"></script>
+<script>
+// Real picker, lazy-loaded player, Popcorn and local MP4; only editor project data is stubbed.
+var site_url=new URL('../../../',location.href).href;
+var lo_data={point:{attributes:{synch:'0'}}};
+var language={Alert:{cancellabel:'Cancel',oklabel:'OK'},synchPoint:{
+ currentTime:'Current time',Error:{loadFailed:'Unable to load player'},
+ Instructions:{header:'Instructions:',play:'Play or scrub to the required position.',set:'Click OK to set the sync point.',cancel:'Click Cancel to close without saving.'}
+}};
+const src=new URL('../../../src/popcorn-js/test/trailer.mp4',location.href).href;
+let saved;
+function openPicker(){EDITOR.syncPointPicker.openPicker({key:'point',mediaUrl:src,storedValue:lo_data.point.attributes.synch,onSet(value){saved=value;lo_data.point.attributes.synch=value}})}
+document.querySelector('#preview').onclick=openPicker;
+(async()=>{
+ const passed=[],assert=(value,message)=>{if(!value)throw new Error(message)};
+ async function waitFor(check){for(let i=0;i<150;i++){if(check())return;await new Promise(r=>setTimeout(r,100))}throw new Error('Timed out waiting for picker/video')}
+ const root=()=>document.querySelector('.featherlight .synchPointPicker');
+ const bounds=element=>element.getBoundingClientRect();
+ function checkLayout(){
+  const dialog=root(),holder=dialog.querySelector('.synchPointPicker__mediaHolder'),player=dialog.querySelector('.mejs-container');
+  const controls=dialog.querySelector('.mejs-controls'),time=dialog.querySelector('.synchPointPicker__timeRow');
+  assert(getComputedStyle(controls).display==='flex','Player controls are unstyled (wrong MediaElement CSS prefix)');
+  assert(getComputedStyle(dialog.querySelector('.mejs-offscreen')).position==='absolute','Screen-reader labels leak into the layout');
+  assert(bounds(controls).bottom<=bounds(holder).bottom+1,'Controls extend below the media holder');
+  assert(bounds(time).top>=bounds(controls).bottom,'Current time overlaps the controls');
+  assert(Math.abs(bounds(player).height-bounds(holder).height)<2,'Player does not fill the media holder');
+  assert(bounds(dialog.querySelector('video')).right<=bounds(holder).right+1,'Video extends outside the holder');
+ }
+ try{
+  openPicker();await waitFor(()=>root()?.querySelector('video')?.readyState>=1);checkLayout();
+  passed.push('PASS: uploaded video controls are styled, hidden labels stay hidden, and video/controls/time do not overlap');
+  let video=root().querySelector('video');video.muted=true;await video.play();await waitFor(()=>video.currentTime>.2);video.pause();
+  video.currentTime=2;await waitFor(()=>root().querySelector('.synchPointPicker__time').textContent==='00:02');
+  root().querySelector('[name=ok]').click();await waitFor(()=>!root());assert(Math.abs(Number(saved)-2)<.1,'OK did not save the selected time');
+  passed.push('PASS: playback, scrubbing, current-time display and OK save the selected sync point');
+  openPicker();await waitFor(()=>root()?.querySelector('video')?.readyState>=1);await waitFor(()=>Math.abs(root().querySelector('video').currentTime-2)<.1);checkLayout();
+  video=root().querySelector('video');video.currentTime=3;await waitFor(()=>root().querySelector('.synchPointPicker__time').textContent==='00:03');
+  root().querySelector('[name=cancel]').click();await waitFor(()=>!root());assert(Math.abs(Number(saved)-2)<.1,'Cancel changed the saved sync point');
+  passed.push('PASS: reopening seeks to the saved time and Cancel leaves it unchanged');
+  openPicker();await waitFor(()=>root()?.querySelector('video')?.readyState>=1);checkLayout();
+  document.querySelector('#results').textContent=passed.join('\n');document.documentElement.dataset.testStatus='passed';
+ }catch(error){document.querySelector('#results').textContent=passed.join('\n')+'\nFAIL: '+error.stack;document.documentElement.dataset.testStatus='failed';if(root())$.featherlight.current().close()}
+})();
+</script>

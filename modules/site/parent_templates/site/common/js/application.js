@@ -42,6 +42,775 @@ var collapseHeight = -1;
 var hideBannerBtn = false;
 var fullscreenBannerTitleMargin=10;
 var m_volume=1;
+var siteVideoSequence = 0;
+
+/* ---------------------------------------------------------------------------
+ * Print-fallback utilities (audio / video / pdf)
+ *
+ * Used by renderAudioNode / renderVideoNode / renderPdfNode to build the
+ * `display: none` sibling elements that replace the live media when the page
+ * is printed (gated by `html.printing-bootstrap` in print.css).
+ * --------------------------------------------------------------------------- */
+
+// Pending async work to resolve before the toolbar Print button fires
+// window.print(). Populated by buildVideoPrintFallback (Vimeo oEmbed + mp4
+// frame capture); drained by prepareMediaForPrint.
+var __mediaPrintTasks = [];
+
+// In-progress warm-ups of XOT embeds in hidden panes; the Print button awaits these.
+var __xotWarmupPromises = [];
+
+// Resolve every queued media-print task with a 2.5s overall cap so the print
+// dialog is never blocked indefinitely (Vimeo down, mp4 metadata stuck, etc.).
+// Always resolves; never rejects. Tasks left unresolved at the deadline are
+// abandoned for this print attempt but will run to completion in the
+// background, so a subsequent print attempt will see them ready.
+function prepareMediaForPrint() {
+	buildAutocolumnsForPrint();
+	// Order matters: applyPrintColors early-returns once the stamp registry
+	// is non-empty, so it must run before the other stampers add records.
+	applyPrintColors();
+	applyPrintIconImages();
+	applyPrintBreakAvoidance();
+	const tasks = __mediaPrintTasks.splice(0, __mediaPrintTasks.length);
+	const wrapped = tasks.map(function (t) {
+		try { return Promise.resolve(t()); } catch (e) { return Promise.resolve(); }
+	});
+	const all = Promise.all(wrapped).then(function () {}, function () {});
+	const timeout = new Promise(function (resolve) { setTimeout(resolve, 2500); });
+	return Promise.race([all, timeout]);
+}
+
+// --- Auto-columns print replica --------------------------------------------
+// CSS multi-column (.autocolumns2..5) doesn't fragment into columns in print,
+// so build a static float-based replica; print.css swaps live block for replica.
+
+// Split a <p> on "blank line" separators (<br> run, optional space, <br> run)
+// so a single authored paragraph can spread across columns.
+function splitParagraphSegments(p) {
+	const segs = p.innerHTML.split(/(?:<br\s*\/?>\s*)+(?:&nbsp;| |\s)*(?:<br\s*\/?>\s*)+/i)
+		.map(function (s) { return s.trim(); })
+		.filter(function (s) { return s.length && s !== '&nbsp;'; });
+	if (segs.length < 2) {
+		return [p.outerHTML];
+	}
+	const cls = p.getAttribute('class');
+	const open = cls ? '<p class="' + cls + '">' : '<p>';
+	return segs.map(function (s) { return open + s + '</p>'; });
+}
+
+// Flatten a container's children into ordered atom HTML strings; paragraphs
+// may split (see splitParagraphSegments), other blocks are kept whole.
+function collectAutocolAtoms(container) {
+	const atoms = [];
+	$(container).children().each(function () {
+		const tag = this.tagName ? this.tagName.toUpperCase() : '';
+		if (tag === 'P') {
+			splitParagraphSegments(this).forEach(function (h) { atoms.push(h); });
+		} else if (tag) {
+			atoms.push(this.outerHTML);
+		}
+	});
+	return atoms;
+}
+
+// Fill columns in order up to a cumulative share of total text weight, so
+// reading order matches multicol (top-to-bottom, then next column).
+function distributeAtoms(atoms, n) {
+	const weights = atoms.map(function (h) {
+		return $('<div></div>').html(h).text().length || 1;
+	});
+	const total = weights.reduce(function (a, b) { return a + b; }, 0);
+	const target = total / n;
+	const cols = [];
+	for (let i = 0; i < n; i += 1) { cols.push([]); }
+	let ci = 0;
+	let acc = 0;
+	for (let i = 0; i < atoms.length; i += 1) {
+		cols[ci].push(atoms[i]);
+		acc += weights[i];
+		if (ci < n - 1 && acc >= target * (ci + 1)) { ci += 1; }
+	}
+	return cols;
+}
+
+// Bootstrap's print reset (* { background:transparent!important; color:#000
+// !important } in bootstrap.css) strips author background colours and forces
+// black text in print. We copy each element's on-screen colours (read via
+// getComputedStyle, which doesn't see the print reset) onto it as inline
+// !important so panels/wells/alerts/highlights keep their look on paper. The
+// stamps mutate the live DOM, so we record each element's original style and
+// revert after printing — otherwise the inline !important colours would break
+// screen states like link :hover. Only elements with a background or non-black
+// text are touched (plain black-on-transparent content is unaffected anyway).
+var __printColorStamped = [];
+
+function applyPrintColors() {
+	if (__printColorStamped.length) {
+		return;
+	}
+	// Read pass first (all getComputedStyle), then write pass, so we don't
+	// thrash layout by interleaving reads and inline-style writes.
+	const plans = [];
+	$('#mainContent *').each(function () {
+		const cs = window.getComputedStyle(this);
+		const bg = cs.backgroundColor;
+		const hasBg = bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)';
+		if (!hasBg && cs.color === 'rgb(0, 0, 0)') {
+			return;
+		}
+		plans.push({ el: this, color: cs.color, bg: hasBg ? bg : null, style: this.getAttribute('style') });
+	});
+	plans.forEach(function (p) {
+		__printColorStamped.push({ el: p.el, style: p.style });
+		p.el.style.setProperty('color', p.color, 'important');
+		if (p.bg !== null) {
+			p.el.style.setProperty('background-color', p.bg, 'important');
+			p.el.style.setProperty('-webkit-print-color-adjust', 'exact', 'important');
+			p.el.style.setProperty('print-color-adjust', 'exact', 'important');
+		}
+	});
+}
+
+function revertPrintColors() {
+	__printColorStamped.forEach(function (rec) {
+		if (rec.style === null) {
+			rec.el.removeAttribute('style');
+		} else {
+			rec.el.setAttribute('style', rec.style);
+		}
+	});
+	__printColorStamped = [];
+	// Scoped to the live page: replicas inside #printAllContent keep theirs.
+	$('#mainContent .x_print-icon-img').remove();
+}
+
+// Bootstrap 2 glyphicons are background-image sprites; the bootstrap.css
+// print reset blanks background images and Safari refuses to print them even
+// when stamped inline with print-color-adjust. Swap each icon for a real
+// cropped <img> of the sprite — every browser prints real images. The live
+// icon is hidden inline (recorded for revert) and revertPrintColors removes
+// the injected replicas again.
+function applyPrintIconImages() {
+	$('#mainContent').find('[class^="icon-"], [class*=" icon-"]').each(function () {
+		const cs = window.getComputedStyle(this);
+		const match = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage);
+		if (!match || $(this).next('.x_print-icon-img').length) {
+			return;
+		}
+		const pos = cs.backgroundPosition.split(' ');
+		const img = $('<img/>', { src: match[1], alt: '' })[0];
+		// !important needed: print.css forces max-width 100% on content
+		// images, which would shrink the whole sprite into the 14px window.
+		img.style.setProperty('max-width', 'none', 'important');
+		img.style.setProperty('height', 'auto', 'important');
+		img.style.setProperty('margin-left', pos[0] || '0px');
+		img.style.setProperty('margin-top', pos[1] || '0px');
+		const $replica = $('<span class="x_print-icon-img" aria-hidden="true"></span>')
+			.css({
+				display: 'inline-block',
+				width: cs.width,
+				height: cs.height,
+				overflow: 'hidden',
+				'vertical-align': 'text-top',
+			})
+			.append(img);
+		// applyPrintColors may already hold this element's original style —
+		// a second record would re-apply its stamps during revert.
+		const el = this;
+		const recorded = __printColorStamped.some(function (rec) { return rec.el === el; });
+		if (!recorded) {
+			__printColorStamped.push({ el: el, style: el.getAttribute('style') });
+		}
+		el.style.setProperty('display', 'none', 'important');
+		$(el).after($replica);
+	});
+}
+
+// Chart libraries (e.g. Google Charts) paint into absolutely-positioned divs
+// inside a position:relative wrapper they generate themselves, so there is no
+// stable class to target from print.css. When such a wrapper fragments across
+// a page break, browsers paint the absolute content at the wrong offset and
+// neighbouring widgets overlap — keep each widget whole on one page instead.
+// Same applies to aspect-ratio embed wrappers (.embed-container et al), where
+// the absolutely-positioned child is an iframe rather than a div.
+// Stamps are recorded in __printColorStamped so revertPrintColors undoes them.
+function applyPrintBreakAvoidance() {
+	// No svg here: SVGElement has no offsetParent, so the wrapper lookup below
+	// can never resolve for it (chart svgs sit inside absolute divs anyway).
+	$('#mainContent').find('div, iframe, object, embed, video, canvas, img').each(function () {
+		if (window.getComputedStyle(this).position !== 'absolute') {
+			return;
+		}
+		const wrapper = this.offsetParent;
+		if (!wrapper || $(wrapper).closest('#mainContent').length === 0) {
+			return;
+		}
+		// Already stamped this print run (wrappers usually hold several
+		// absolute children) or authored as avoid — nothing to do.
+		if (wrapper.style.getPropertyValue('break-inside') === 'avoid') {
+			return;
+		}
+		const recorded = __printColorStamped.some(function (rec) { return rec.el === wrapper; });
+		if (!recorded) {
+			__printColorStamped.push({ el: wrapper, style: wrapper.getAttribute('style') });
+		}
+		wrapper.style.setProperty('page-break-inside', 'avoid', 'important');
+		wrapper.style.setProperty('break-inside', 'avoid', 'important');
+	});
+}
+
+function buildAutocolumnsForPrint() {
+	$('#mainContent .autocolumns2, #mainContent .autocolumns3, #mainContent .autocolumns4, #mainContent .autocolumns5').each(function () {
+		const $live = $(this);
+		if ($live.data('autocolPrintBuilt')) {
+			return;
+		}
+		$live.data('autocolPrintBuilt', true);
+		// Cap at 3 columns for print readability on A4.
+		const n = $live.is('.autocolumns3, .autocolumns4, .autocolumns5') ? 3 : 2;
+		const atoms = collectAutocolAtoms(this);
+		if (atoms.length < 2) {
+			return;
+		}
+		const filled = distributeAtoms(atoms, n).filter(function (c) { return c.length; });
+		const $replica = $('<div class="x_autocol-print" aria-hidden="true"></div>');
+		filled.forEach(function (colAtoms) {
+			const $col = $('<div class="x_autocol-col"></div>').css('width', (100 / filled.length) + '%');
+			// Duplicated from trusted, already-rendered content (no scripts).
+			colAtoms.forEach(function (h) { $col.append(h); });
+			$replica.append($col);
+		});
+		$live.after($replica).addClass('x_autocol-replaced');
+	});
+}
+
+// Renders XOT embeds in inactive navigator panes by briefly laying each pane out
+// off-screen at full width, so they don't print blank when their tab was never opened.
+function warmUpHiddenXotEmbeds($root, width) {
+	$root.find('.tab-pane:not(.active)').each(function () {
+		const $pane = $(this);
+		if ($pane.data('xotWarmed') || $pane.find('iframe.xot-frame').length === 0) {
+			return;
+		}
+		$pane.data('xotWarmed', true);
+		const w = width || $pane.parent().width();
+		$pane.css({
+			display: 'block',
+			position: 'absolute',
+			left: '-99999px',
+			top: '0',
+			width: w + 'px',
+			visibility: 'hidden',
+		});
+
+		const $frames = $pane.find('iframe.xot-frame');
+		const promise = new Promise(function (resolve) {
+			let settled = false;
+			const done = function () {
+				if (settled) {
+					return;
+				}
+				settled = true;
+				$pane.css({ display: '', position: '', left: '', top: '', width: '', visibility: '' });
+				resolve();
+			};
+			let pending = $frames.length;
+			$frames.each(function () {
+				this.addEventListener('load', function () {
+					pending -= 1;
+					// Let the player lay out before hiding the pane again.
+					if (pending <= 0) { setTimeout(done, 1500); }
+				}, { once: true });
+			});
+			// Hard cap so a stalled embed can't hold things open.
+			setTimeout(done, 6000);
+		});
+		__xotWarmupPromises.push(promise);
+	});
+}
+
+// Resolves once all hidden-pane warm-ups have settled (never rejects).
+function whenXotWarmupSettled() {
+	if (__xotWarmupPromises.length === 0) {
+		return Promise.resolve();
+	}
+	return Promise.all(__xotWarmupPromises).then(function () {}, function () {});
+}
+
+// --- Print all pages --------------------------------------------------------
+// The toolbar print button prints the whole project, not just the current
+// page: every page in validPages is rendered in turn through the normal
+// navigation path, given its print stamps, and cloned into the off-screen
+// #printAllContent accumulator, which print.css swaps in for #mainContent
+// under html.x_print-all. Native Ctrl+P stays single-page — pages can't be
+// rendered asynchronously from inside beforeprint.
+
+// Clone the freshly rendered + stamped current page into a print replica.
+function buildPrintPageReplica() {
+	const $wrap = $('<div class="x_printpage"></div>');
+	// Reuse the rendered title/subtitle rather than rebuilding from XML.
+	const $header = $('<div class="x_printpage-header"></div>')
+		.append($('#pageTitle').clone().removeAttr('id aria-live'))
+		.append($('#pageSubTitle').clone().removeAttr('id aria-live'));
+	const $content = $('#mainContent').children().clone();
+	$wrap.append($header).append($content);
+	// jQuery re-executes script elements on append — authored page scripts
+	// must not run a second time against the live document.
+	$wrap.find('script').remove();
+	// Live players and video/pdf embeds don't survive cloning — jQuery .data()
+	// (e.g. vidHolder's iframeRatio) is lost, so global helpers like
+	// updateContent and the resizeEnd handler would throw when they sweep
+	// `$('.vidHolder iframe')` and hit a clone. print.css hides these live
+	// trees in print anyway in favour of their *-print-fallback siblings.
+	$wrap.find('.mejs-container, audio, video, .vidHolder, .x_videoContainer, object[type="application/pdf"]').remove();
+	// Google Maps embeds gate their tile rendering on occlusion-aware
+	// visibility detection, so a reloaded clone in the hidden accumulator
+	// never draws and prints as a blank box — print a link box instead
+	// (anchors stay clickable in PDFs saved from the print dialog).
+	$wrap.find('iframe[src*="google.com/maps"]').each(function () {
+		const url = validateUrl(this.src);
+		const $box = $('<div/>', { 'class': 'map-print-fallback', 'aria-hidden': 'true' });
+		$box.append(document.createTextNode('Interactive map — '));
+		if (url !== null) {
+			$box.append($('<a/>', { href: url.toString(), rel: 'noopener noreferrer' }).text('open this map in Google Maps'));
+		} else {
+			$box.append(document.createTextNode('view online'));
+		}
+		const $container = $(this).closest('.embed-container');
+		($container.length ? $container : $(this)).replaceWith($box);
+	});
+	// clone() doesn't copy canvas bitmaps — repaint them from the originals
+	// (clone strips no canvases, so live and cloned lists line up by index).
+	const liveCanvases = $('#mainContent').find('canvas');
+	$wrap.find('canvas').each(function (i) {
+		const src = liveCanvases[i];
+		if (src && src.width > 0 && src.height > 0) {
+			try { this.getContext('2d').drawImage(src, 0, 0); } catch (e) {}
+		}
+	});
+	return $wrap;
+}
+
+// Cloned iframes always reload their src once appended. Listeners attach in
+// the same tick as the append — before any load event can fire — and every
+// frame carries its own cap, so frames that finished early never force a
+// full-length wait at print time. Never rejects.
+var __printReplicaFramePromises = [];
+
+function trackPrintReplicaFrames($replica) {
+	$replica.find('iframe').each(function () {
+		const frame = this;
+		__printReplicaFramePromises.push(new Promise(function (resolve) {
+			frame.addEventListener('load', function () {
+				// Let the embedded document lay out and finish its fade-in
+				// (XOT players fade content in after load) before printing.
+				setTimeout(resolve, 2000);
+			}, { once: true });
+			// Hard cap so a dead embed can't hold the print dialog hostage.
+			setTimeout(resolve, 8000);
+		}));
+	});
+}
+
+function whenPrintReplicaFramesLoaded() {
+	return Promise.all(__printReplicaFramePromises).then(function () {}, function () {});
+}
+
+
+function captureAllPagesForPrint() {
+	const originalPage = currentPage;
+	const originalScroll = $(window).scrollTop();
+	$('#printAllContent').remove();
+	__printReplicaFramePromises = [];
+	const $accumulator = $('<div id="printAllContent" aria-hidden="true"></div>').appendTo('#aboveFooter');
+	// Force panes open on the live page while capturing (see custom.css) so
+	// stamping reads real computed styles and embeds in inactive panes render
+	// before they're cloned.
+	document.documentElement.classList.add('x_print-capture');
+
+	const capturePage = function (pageIndex) {
+		return new Promise(function (resolve) {
+			parseContent({ type: 'index', id: pageIndex }, undefined, undefined, false);
+			// Order matters: authored async (Google Charts callbacks, MathJax)
+			// must finish BEFORE prepareMediaForPrint stamps the page — chart
+			// widgets that draw after the break-avoidance scan would be cloned
+			// unstamped and overlap again in print. So: wait for warm-ups and
+			// a settle first, stamp right before cloning.
+			setTimeout(function () {
+				whenXotWarmupSettled().then(function () {
+					setTimeout(function () {
+						// The user can still navigate while the capture runs;
+						// skip the clone rather than capture the wrong page.
+						if (currentPage !== pageIndex) {
+							resolve();
+							return;
+						}
+						prepareMediaForPrint().then(function () {
+							if (currentPage !== pageIndex) {
+								resolve();
+								return;
+							}
+							// Append immediately so cloned iframes start
+							// reloading while later pages are still captured.
+							const $replica = buildPrintPageReplica();
+							$accumulator.append($replica);
+							trackPrintReplicaFrames($replica);
+							// The clone keeps its stamped inline styles;
+							// reverting only the live page clears the registry
+							// so the next page's applyPrintColors doesn't
+							// early-return.
+							revertPrintColors();
+							resolve();
+						});
+					}, 800);
+				});
+			}, 0);
+		});
+	};
+
+	let chain = Promise.resolve();
+	validPages.forEach(function (pageIndex) {
+		const page = $(data).find('page').eq(pageIndex);
+		// Pages behind an access code that hasn't been entered would only
+		// capture the password prompt — leave them out entirely.
+		const locked = $.trim(page.attr('password') || '').length > 0 && page.attr('passwordPass') != 'true';
+		if (locked) {
+			return;
+		}
+		chain = chain.then(function () { return capturePage(pageIndex); }).catch(function (e) {
+			// One bad page must not hang the whole print — log and move on,
+			// it just won't appear in the printout.
+			console.log('print: failed to capture page ' + (pageIndex + 1), e);
+		});
+	});
+
+	return chain.then(function () {
+		// Drop the forced-open panes before the original page re-renders so
+		// the user gets their normal view back.
+		document.documentElement.classList.remove('x_print-capture');
+		if (currentPage !== originalPage) {
+			parseContent({ type: 'index', id: originalPage }, undefined, undefined, false);
+		}
+		$(window).scrollTop(originalScroll);
+		return whenPrintReplicaFramesLoaded();
+	});
+}
+
+// Validate a URL and return its absolute form, or null if it fails the scheme
+// allowlist or is malformed. Author-controlled XML attributes can carry
+// `javascript:` / `data:` payloads — reject everything except http/https.
+function validateUrl(raw) {
+	if (raw === undefined || raw === null || raw === '') return null;
+	try {
+		const u = new URL(String(raw), window.location.href);
+		if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+		return u;
+	} catch (e) {
+		return null;
+	}
+}
+
+// Strip control / bidi-format characters that could be used to misrepresent
+// a printed URL (e.g. U+202E reversing the apparent domain).
+function stripUrlDisplayChars(s) {
+	return String(s).replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u00AD\u0000-\u001F\u007F]/g, '');
+}
+
+// Return a printable URL string with userinfo stripped and bidi/control
+// chars removed. Returns '' if the raw URL fails validation.
+function displayUrl(raw) {
+	const u = validateUrl(raw);
+	if (u === null) return '';
+	u.username = '';
+	u.password = '';
+	return stripUrlDisplayChars(u.toString());
+}
+
+// Best-effort basename of a URL's path, percent-decoded. Returns '' if the
+// URL is invalid or has no path component.
+function extractFilename(raw) {
+	const u = validateUrl(raw);
+	if (u === null) return '';
+	const last = u.pathname.split('/').pop() || '';
+	let decoded;
+	try {
+		decoded = decodeURIComponent(last);
+	} catch (e) {
+		decoded = last;
+	}
+	return stripUrlDisplayChars(decoded);
+}
+
+// Pull the `src` attribute out of an iframe HTML blob without instantiating
+// the iframe in the DOM (which would trigger network requests for hostile
+// `<iframe src=...>` content). Returns '' on no match.
+function extractIframeSrc(blob) {
+	if (typeof blob !== 'string') return '';
+	const m = /<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(blob);
+	return m ? m[1] : '';
+}
+
+// Resolve the canonical URL of a video XML node's `url` attribute. If it's
+// an iframe embed blob, extract the src; otherwise use as-is. Returns ''
+// when the result fails scheme validation.
+function resolveVideoUrl(rawUrl) {
+	if (typeof rawUrl === 'string' && /^\s*<iframe/i.test(rawUrl)) {
+		return displayUrl(extractIframeSrc(rawUrl));
+	}
+	return displayUrl(rawUrl);
+}
+
+// --- Video thumbnail resolution (used by buildVideoPrintFallback) -----------
+
+function parseYouTubeId(rawUrl) {
+	const u = validateUrl(rawUrl);
+	if (u === null) return '';
+	const host = u.hostname.toLowerCase().replace(/^www\./, '');
+	const ytHosts = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'];
+	if (ytHosts.indexOf(host) === -1) return '';
+	const idRegex = /^[A-Za-z0-9_-]{6,20}$/;
+	if (host === 'youtu.be') {
+		const id = u.pathname.replace(/^\//, '').split('/')[0];
+		return idRegex.test(id) ? id : '';
+	}
+	if (u.pathname.indexOf('/embed/') === 0) {
+		const id = u.pathname.substring('/embed/'.length).split('/')[0];
+		return idRegex.test(id) ? id : '';
+	}
+	const v = u.searchParams.get('v');
+	return v && idRegex.test(v) ? v : '';
+}
+
+function parseVimeoId(rawUrl) {
+	const u = validateUrl(rawUrl);
+	if (u === null) return '';
+	const host = u.hostname.toLowerCase().replace(/^www\./, '');
+	if (host !== 'vimeo.com' && host !== 'player.vimeo.com') return '';
+	const m = u.pathname.match(/\/(?:video\/)?(\d+)/);
+	return m ? m[1] : '';
+}
+
+function fetchVimeoThumb(id) {
+	const oembedUrl = 'https://vimeo.com/api/oembed.json?url=' + encodeURIComponent('https://vimeo.com/' + id);
+	return fetch(oembedUrl, { referrerPolicy: 'no-referrer' })
+		.then(function (r) { return r.ok ? r.json() : null; })
+		.then(function (data) {
+			if (!data || !data.thumbnail_url) return '';
+			const tu = validateUrl(data.thumbnail_url);
+			if (tu === null) return '';
+			if (!/(^|\.)vimeocdn\.com$/.test(tu.hostname.toLowerCase())) return '';
+			return tu.toString();
+		})
+		.catch(function () { return ''; });
+}
+
+// Draw the current frame of a <video> to canvas and return a JPEG data URL.
+// Returns '' on CORS taint, decode failure, or timeout. Same-origin mp4 only.
+function captureVideoFrame(videoEl) {
+	return new Promise(function (resolve) {
+		const draw = function () {
+			try {
+				const canvas = document.createElement('canvas');
+				canvas.width = videoEl.videoWidth || 640;
+				canvas.height = videoEl.videoHeight || 360;
+				canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+				resolve(canvas.toDataURL('image/jpeg', 0.85));
+			} catch (e) {
+				resolve('');
+			}
+		};
+		if (videoEl.readyState >= 2) {
+			draw();
+		} else {
+			let settled = false;
+			const onReady = function () { if (!settled) { settled = true; draw(); } };
+			videoEl.addEventListener('loadeddata', onReady, { once: true });
+			try { videoEl.load(); } catch (e) { /* no-op */ }
+			setTimeout(function () { if (!settled) { settled = true; resolve(''); } }, 2000);
+		}
+	});
+}
+
+// Resolve a thumbnail URL/data-URL for a video node. Deferred until first
+// print intent so unprinted pages incur no oEmbed fetch / frame capture cost.
+function resolveVideoThumbnail(rawUrl, $playerEl) {
+	let candidate = rawUrl;
+	if (typeof rawUrl === 'string' && /^\s*<iframe/i.test(rawUrl)) {
+		candidate = extractIframeSrc(rawUrl);
+	}
+	const ytId = parseYouTubeId(candidate);
+	if (ytId !== '') {
+		return Promise.resolve('https://img.youtube.com/vi/' + ytId + '/hqdefault.jpg');
+	}
+	const vimeoId = parseVimeoId(candidate);
+	if (vimeoId !== '') {
+		return fetchVimeoThumb(vimeoId);
+	}
+	if ($playerEl && $playerEl.length && $playerEl[0].tagName === 'VIDEO') {
+		const poster = $playerEl.attr('poster');
+		const validPoster = validateUrl(poster);
+		if (validPoster !== null) return Promise.resolve(validPoster.toString());
+		return captureVideoFrame($playerEl[0]);
+	}
+	return Promise.resolve('');
+}
+
+// --- Print-fallback builders (called by renderAudioNode etc.) ---------------
+
+function buildAudioPrintFallback($parent, $xmlNode) {
+	const rawUrl = $xmlNode.attr('url');
+	const rawTranscript = $xmlNode.attr('transcript');
+	const filename = extractFilename(rawUrl);
+	const printUrl = displayUrl(rawUrl);
+	const transcriptUrl = displayUrl(rawTranscript);
+
+	const $fallback = $('<div/>', {
+		'class': 'audio-print-fallback',
+		'aria-hidden': 'true',
+	});
+
+	const $bar = $('<div/>', { 'class': 'audio-print-fallback__bar' });
+	$bar.append($('<i/>', { 'class': 'fa fa-play', 'aria-hidden': 'true' }));
+	$bar.append($('<span/>', { 'class': 'audio-print-fallback__time' }).text('00:00'));
+	$bar.append($('<div/>', { 'class': 'audio-print-fallback__progress' }));
+	$bar.append($('<span/>', { 'class': 'audio-print-fallback__time' }).text('00:00'));
+	$bar.append($('<i/>', { 'class': 'fa fa-volume-up', 'aria-hidden': 'true' }));
+	$fallback.append($bar);
+
+	if (filename !== '') {
+		$fallback.append($('<div/>', { 'class': 'audio-print-fallback__filename' }).text(filename));
+	}
+	if (transcriptUrl !== '') {
+		$fallback.append($('<a/>', {
+			'class': 'audio-print-fallback__transcript',
+			href: transcriptUrl,
+			rel: 'noopener noreferrer',
+			target: '_blank',
+		}).text('Transcript: ' + transcriptUrl));
+	}
+	if (printUrl !== '') {
+		$fallback.append($('<div/>', { 'class': 'media-print-url' }).text(printUrl));
+	}
+
+	$parent.append($fallback);
+}
+
+function buildVideoPrintFallback($parent, $xmlNode) {
+	const rawUrl = $xmlNode.attr('url');
+	const printUrl = resolveVideoUrl(rawUrl);
+
+	const $fallback = $('<div/>', {
+		'class': 'video-print-fallback',
+		'aria-hidden': 'true',
+	});
+	const $img = $('<img/>', {
+		'class': 'video-print-fallback__thumb x_noLightBox',
+		alt: '',
+	});
+	const $play = $('<i/>', {
+		'class': 'fa fa-play-circle video-print-fallback__play',
+		'aria-hidden': 'true',
+	});
+	$fallback.append($img);
+	$fallback.append($play);
+	if (printUrl !== '') {
+		$fallback.append($('<div/>', { 'class': 'media-print-url' }).text(printUrl));
+	}
+	$parent.append($fallback);
+
+	__mediaPrintTasks.push(function () {
+		const $player = $parent.find('video, iframe').last();
+		return resolveVideoThumbnail(rawUrl, $player).then(function (thumbUrl) {
+			if (thumbUrl) {
+				$img.attr('src', thumbUrl);
+			} else {
+				// No thumbnail (Kaltura, MediaSpace, cross-origin mp4, etc.) —
+				// drop the empty <img> and play icon so the fallback collapses
+				// to just the printed URL rather than rendering a stray play
+				// icon over the URL text.
+				$img.remove();
+				$play.remove();
+			}
+		}, function () {
+			$img.remove();
+			$play.remove();
+		});
+	});
+}
+
+function buildPdfPrintFallback($parent, $xmlNode) {
+	const printUrl = displayUrl($xmlNode.attr('url'));
+	if (printUrl === '') return;
+	const $fallback = $('<div/>', {
+		'class': 'pdf-print-fallback',
+		'aria-hidden': 'true',
+	});
+	$fallback.append(document.createTextNode('PDF document: '));
+	$fallback.append($('<span/>', { 'class': 'media-print-url' }).text(printUrl));
+	$parent.append($fallback);
+}
+
+// Source-link caption beneath the printed XOT embed (also the fallback if it prints blank).
+function buildXotPrintFallback($parent, $xmlNode) {
+	const printUrl = displayUrl($xmlNode.attr('link'));
+	if (printUrl === '') return;
+	const $fallback = $('<div/>', {
+		'class': 'xot-print-fallback',
+		'aria-hidden': 'true',
+	});
+	$fallback.append(document.createTextNode('Interactive content — view online: '));
+	$fallback.append($('<span/>', { 'class': 'media-print-url' }).text(printUrl));
+	$parent.append($fallback);
+}
+
+// --- Render helpers (replace the inline audio/video/pdf branches) -----------
+
+// Preserves the existing screen rendering verbatim and appends the print-only
+// fallback as a sibling. Returns the inserted vidHolder / object so callers
+// that need to push into video[]/pdf[] arrays can do so without re-querying.
+
+function renderAudioNode($container, $xmlNode) {
+	const $audio = $('<audio src="' + $xmlNode.attr('url') + '" type="audio/mp3" controls="controls" preload="none" width="100%"></audio>');
+	$container.append($audio);
+	$audio.wrap('<p></p>');
+	if ($xmlNode.attr('transcript') != undefined && $xmlNode.attr('transcript') != '') {
+		$audio.data('transcript', $xmlNode.attr('transcript'));
+	}
+	// Append fallback as sibling of the wrapping <p> so CSS sibling rules and
+	// print isolation work uniformly across all four render sites.
+	buildAudioPrintFallback($container, $xmlNode);
+	return $audio;
+}
+
+function renderVideoNode($container, $xmlNode, idSuffix) {
+	const videoInfo = setUpVideo($xmlNode.attr('url'), $xmlNode.attr('iframeRatio'), idSuffix);
+	$container.append('<p>' + videoInfo[0] + '</p>');
+	const $vidHolder = $container.find('.vidHolder').last();
+	if (videoInfo[1] != undefined) {
+		$vidHolder.data('iframeRatio', videoInfo[1]);
+	}
+	buildVideoPrintFallback($container, $xmlNode);
+	return $vidHolder;
+}
+
+function renderPdfNode($container, $xmlNode, urlSuffix) {
+	const suffix = urlSuffix || '';
+	const url = $xmlNode.attr('url');
+	const dataUrl = url + suffix;
+	const timestamp = new Date().getTime();
+	const openPdf = $xmlNode.attr('openPDF');
+	const openPdfLabel = (openPdf == '' || openPdf == undefined) ? 'Open PDF in new tab' : openPdf;
+	$container.append('<object id="pdfDoc' + timestamp + '" data="' + dataUrl + '" type="application/pdf" width="100%" height="600"><param name="src" value="' + dataUrl + '"></object>');
+	$container.append('<a class="pdfLink" href="' + url + '" target="_blank">' + openPdfLabel + '</a>');
+	buildPdfPrintFallback($container, $xmlNode);
+	return $container.find('object').last();
+}
+
+function renderXotNode($container, $xmlNode) {
+	$container.append(loadXotContent($xmlNode));
+	buildXotPrintFallback($container, $xmlNode);
+}
 
 function init(){
 
@@ -107,13 +876,32 @@ function initMedia($media) {
 }
 
 function initVideo(element) {
-	const id = $(element).attr('id');
-	const url = $(element).attr('src');
-	const iframeRatioAttr = $(element).attr('iframeRatio');
-	let div = $("<div>")
+	const $video = $(element);
+	if ($video.data('mediaelementplayer')) {
+		resizeSiteVideo($video.closest('.x_videoContainer'));
+		return; // updateContent can visit an already-initialized section again.
+	}
+	const url = $video.attr('src') || $video.find('source').first().attr('src');
+	if (!url) {
+		return;
+	}
+	const originalId = $video.attr('id');
+	let id = originalId;
+	// Rich-text videos need not have an ID. Popcorn's holder selectors require
+	// a unique, selector-safe one; keep existing framework IDs where possible.
+	if (!id || !/^[a-z_][a-z\d_-]*$/i.test(id) || document.getElementById(id) !== element) {
+		do { id = 'x_site_video_' + (++siteVideoSequence); } while (document.getElementById(id));
+	}
+	const iframeRatioAttr = $video.attr('iframeRatio');
+	const authoredHeight = element.style.height || $video.attr('height');
+	const fixedHeight = !$video.closest('.vidHolder').length && authoredHeight && authoredHeight !== 'auto' ? $video.outerHeight() : 0;
+	const div = $("<div>")
 		.attr('id', id)
 		.attr('class', 'x_videoContainer');
-	element = $(element).replaceWith(div);
+	if (id === originalId || originalId && document.getElementById(originalId) !== element) {
+		$video.removeAttr('id'); // The existing page-link target moves to the holder.
+	}
+	$video.before(div).detach();
 	let iframeRatioStr = iframeRatioAttr != "" && iframeRatioAttr != undefined ? iframeRatioAttr : '16:9';
 	let iframeRatio = iframeRatioStr.split(':');
 	// iframe ratio can be one entered in editor or fallback to 16:9
@@ -125,15 +913,16 @@ function initVideo(element) {
 	if (div.parents('.navigator').length > 0) {
 		width = div.parents('.navigator').width();
 	}
-	let height = width / aspectRatio;
+	let height = fixedHeight > 0 ? fixedHeight : width / aspectRatio;
 
-	this.popcornInstance = loadMedia($('#' + id), "video",
+	this.popcornInstance = loadMedia(div, "video",
 		{
-			// tip: $(data).find.attr("tip"),
+			tip: $video.attr('aria-label') || $video.attr('title') || '',
+			element: element,
 			width: width,
 			height: height,
 			media: url,
-			// autoplay: "false",
+			autoplay: element.autoplay ? 'true' : 'false',
 			aspect: aspectRatio,
 			// transcript: x_currentPageXML.getAttribute("transcript"),
 			// transcriptBtnTxt: x_currentPageXML.getAttribute("transcriptTabTxt"),
@@ -144,37 +933,41 @@ function initVideo(element) {
 		}, false);
 
 
-		$('#' + id)
-			.width(width)
-			.height(height);
-		resizeEmbededMedia($('#' + id + ' .popcornMedia'), {ratio: 16/9});
+	div.data({ popcornInstance: this.popcornInstance, videoAspect: aspectRatio, videoFixedHeight: fixedHeight });
+	resizeSiteVideo(div);
 
 
-        $(window).resize(function() {
-                if (!sessionStorage.getItem('hasReloaded')) {
-                sessionStorage.setItem('hasReloaded', 'true');
-                location.reload();
-            }
-        });
+	// Keep one set of handlers for all videos, preserving their players and position.
+	$(window).off('resize.siteVideos').on('resize.siteVideos', resizeSiteVideos);
+	$(document).off('.siteVideos').on('fullscreenchange.siteVideos webkitfullscreenchange.siteVideos ' +
+		'mozfullscreenchange.siteVideos MSFullscreenChange.siteVideos', function() {
+		requestAnimationFrame(resizeSiteVideos);
+	});
 
-		// var heightCalc = $('.popcornMedia').width();
-		// var heightCalc2 = heightCalc * 9 / 16;
+}
 
-		// $('.x_videoContainer').css('width', '100%');
-		// $('.popcornMedia').css('width', '100%');
-		// $('.x_videoContainer').css('height', height);
-		// $('.popcornMedia').css('height', height);
-		// $(window).resize(function() {
-		// 	setTimeout(function() {
-		// 		$('.x_videoContainer').css('width', width);
-		// 		$('.popcornMedia').css('width', width);
-		// 		$('.x_videoContainer').css('height',  height);
-		// 		$('.popcornMedia').css('height',  height);
+function resizeSiteVideo($container) {
+	if (!$container.length || !$container.is(':visible')) return;
+	const $frame = $container.find('.mejs-container');
+	const video = $container.find('video')[0];
+	const active = document.fullscreenElement || document.webkitFullscreenElement ||
+		document.mozFullScreenElement || document.msFullscreenElement;
+	// Keep the temporary fullscreen viewport out of normal panel calculations.
+	if ($frame.hasClass('mejs-container-fullscreen') || video && video.webkitDisplayingFullscreen === true ||
+		active && $container[0].contains(active)) return;
+	const ratio = $container.closest('.vidHolder').data('iframeRatio');
+	const aspect = ratio && Number(ratio[0]) > 0 && Number(ratio[1]) > 0 ? Number(ratio[0]) / Number(ratio[1]) : $container.data('videoAspect');
+	const width = $container.parent().width();
+	const height = $container.data('videoFixedHeight') || Math.ceil(width / aspect);
+	if (!(width > 0 && height > 0 && isFinite(height))) return;
+	$container.css({ width: '100%', height: height });
+	resizeEmbededMedia($container.find('.popcornMedia'), { ratio: aspect, width: '100%', height: height });
+	$container.height(height); // The shared constructor also serves holders that use 100% height.
+}
 
-		// 	}, 200);
-		// });
-
-	}
+function resizeSiteVideos() {
+	$('.x_videoContainer').each(function() { resizeSiteVideo($(this)); });
+}
 
 // called after all content loaded to set up mediaelement.js players
 function initAudio(element){
@@ -227,6 +1020,11 @@ function iframeResize($iframe) {
 
 // resize iframe height to keep aspect ratio
 function videoResize($popcorn) {
+	const $container = $popcorn.closest('.x_videoContainer');
+	if ($container.length) {
+		resizeSiteVideo($container);
+		return;
+	}
 	const videoRatio = $popcorn.parents('.vidHolder').data('iframeRatio');
 	const aspect = videoRatio[0] / videoRatio[1];
 	if ($popcorn.parents('.navigator.carousel').length > 0) {
@@ -239,6 +1037,7 @@ function videoResize($popcorn) {
 		$popcorn.parent().height($popcorn.height());
 		//$popcorn.parents('.mejs-container').height('auto');
 	}
+	$popcorn.mediaPlayerSize($popcorn.width(), $popcorn.height());
 }
 
 function initSidebar(){
@@ -248,18 +1047,18 @@ function initSidebar(){
 	var navbarheight2 = $('.navbar-fixed-top');
 	//TOC
 
-    // Check computed style for 'position'
-    if (navbarheight2.css('position') === 'sticky') {
-        var heightnavbar = navbarheight2.outerHeight();
-    }
+	// Check computed style for 'position'
+	if (navbarheight2.css('position') === 'sticky') {
+		var heightnavbar = navbarheight2.outerHeight();
+	}
 	$('.bs-docs-sidenav').affix
 	(
 		{
 			offset:
-			{
-				top: top ,
-				bottom: bottom - heightnavbar
-			}
+				{
+					top: top ,
+					bottom: bottom - heightnavbar
+				}
 		}
 	)
 
@@ -288,10 +1087,10 @@ function loadContent(){
 	});
 
 	// sort any parameters in url - these will override those in xml
-    var tempUrlParams = window.location.search.substr(1, window.location.search.length).split("&");
-    for (i = 0; i < tempUrlParams.length; i++) {
-        urlParams[tempUrlParams[i].split("=")[0]] = tempUrlParams[i].split("=")[1];
-    }
+	var tempUrlParams = window.location.search.substr(1, window.location.search.length).split("&");
+	for (i = 0; i < tempUrlParams.length; i++) {
+		urlParams[tempUrlParams[i].split("=")[0]] = tempUrlParams[i].split("=")[1];
+	}
 
 	// does URL specify which page & section to start on?
 	// there are several different ways that a page/section/content can be referenced in URLS...
@@ -373,25 +1172,25 @@ function fixSideBar() {
 
 // Make absolute urls from urls with FileLocation + ' in their strings
 function makeAbsolute(html) {
-    var temp = html.replace(/FileLocation \+ \'([^\']*)\'/g, FileLocation + '$1');
-    return temp;
+	var temp = html.replace(/FileLocation \+ \'([^\']*)\'/g, FileLocation + '$1');
+	return temp;
 }
 
 function cssSetUp(param) {
 	param = (typeof param !== 'undefined') ?  param : "theme";
 
 	switch(param) {
-        case 'theme':
-            if ($(data).find('learningObject').attr('theme') != undefined)
-            {
-                theme = $(data).find('learningObject').attr('theme');
-            }
+		case 'theme':
+			if ($(data).find('learningObject').attr('theme') != undefined)
+			{
+				theme = $(data).find('learningObject').attr('theme');
+			}
 
-            // See if we have a theme definition in the url
-            if (urlParams.theme != undefined && ($(data).find('learningObject').attr('themeurl') == undefined || $(data).find('learningObject').attr('themeurl') != 'true'))
-            {
-                theme = urlParams.theme;
-            }
+			// See if we have a theme definition in the url
+			if (urlParams.theme != undefined && ($(data).find('learningObject').attr('themeurl') == undefined || $(data).find('learningObject').attr('themeurl') != 'true'))
+			{
+				theme = urlParams.theme;
+			}
 
 			if ( theme != undefined && theme != "default") {
 				$('head').append('<script src="'+ themePath + theme + '/'+ theme+ '.js"' + '</script>');
@@ -399,14 +1198,14 @@ function cssSetUp(param) {
 			} else {
 				insertCSS(themePath + 'default/default.css', function() {cssSetUp('stylesheet')});
 			}
-            break;
-        case 'stylesheet':
+			break;
+		case 'stylesheet':
 			if ( $(data).find('learningObject').attr('stylesheet') != undefined && $(data).find('learningObject').attr('stylesheet').trim() != '' ) {
 				insertCSS($(data).find('learningObject').attr('stylesheet'), function() { loadLibraries(); });
 			} else {
 				loadLibraries();
 			}
-            break;
+			break;
 	}
 
 }
@@ -535,10 +1334,7 @@ function setup() {
 		}
 	}
 
-	if ($(data).find('learningObject').attr('globalVars') == 'true') {
-		// check xml text for global variables - if found replace with variable value
-		x_checkForText($(data).find('page'), 'globalVars');
-	}
+	x_checkForText($(data).find('page'), 'globalVars');
 
 	if ($(data).find('learningObject').attr('glossary') != undefined) {
 
@@ -548,7 +1344,7 @@ function setup() {
 
 		for (i=0, len=items.length; i<len; i++) {
 			item = items[i].split("|"),
-			word = {word:item[0], definition:item[1]};
+				word = {word:item[0], definition:item[1]};
 
 			if (word.word.replace(/^\s+|\s+$/g, "") != "" && word.definition.replace(/^\s+|\s+$/g, "") != "") {
 				glossary.push(word);
@@ -650,30 +1446,30 @@ function setup() {
 				// setAttributeNS is used because it doesn't convert the attribute name to lowercase
 				if($(data).find('learningObject').attr("glossaryPageID") != undefined){
 
-						$glossaryPage[0]
-								.setAttributeNS('', 'customLinkID', $(data).find('learningObject').attr("glossaryPageID"));
+					$glossaryPage[0]
+						.setAttributeNS('', 'customLinkID', $(data).find('learningObject').attr("glossaryPageID"));
 				}
 
 				let learningObject = $(data).find('learningObject');
 				let headerImage = learningObject.attr('glossaryHeaderImage');
 
 				if(headerImage != undefined){
-						let element = $glossaryPage[0];
-	// header="FileLocation + 'media/header.jpg'" headerPos="left" headerRepeat="repeat" headerSize="not-set" headerTitleAlign="center" headerColour="" headerTextColour="" headerBanner="fullscreen" headerTopMargin="20" bannerCollapse="true" bannerFixedHeight="false" bannerHeight="20" bannerFullScrolldownInfo="true" bannerFullScrolldownText=""
-						element.setAttributeNS('', 'header', headerImage !== ""? headerImage: "");
-						element.setAttributeNS('', 'headerPos', learningObject.attr('glossaryHeaderPos')?? 'left');
-						element.setAttributeNS('', 'headerRepeat', learningObject.attr('glossaryHeaderRepeat')?? 'no-repeat');
-						element.setAttributeNS('', 'headerSize', learningObject.attr('glossaryHeaderSize')?? 'cover');
-						element.setAttributeNS('', 'headerTitleAlign', learningObject.attr('glossaryHeaderTitleAlign')?? 'center');
-						element.setAttributeNS('', 'headerColour', learningObject.attr('glossaryHeaderColour')?? '');
-						element.setAttributeNS('', 'headerTextColour', learningObject.attr('glossaryHeaderTextColour')?? '');
-						element.setAttributeNS('', 'headerBanner', learningObject.attr('glossaryHeaderBanner')?? 'fixedheight');
-						element.setAttributeNS('', 'headerTopMargin', learningObject.attr('glossaryHeaderTopMargin')?? '20');
-						element.setAttributeNS('', 'bannerCollapse', learningObject.attr('glossaryBannerCollapse')?? 'true');
-						element.setAttributeNS('', 'bannerFixedHeight', learningObject.attr('glossaryBannerFixedHeight')?? 'false');
-						element.setAttributeNS('', 'bannnerHeight', learningObject.attr('glossaryBannerHeight')?? '20');
-						element.setAttributeNS('', 'bannerFullScrolldownInfo', learningObject.attr('glossaryBannerFullScrolldownInfo')?? 'true');
-						element.setAttributeNS('', 'bannerFullScrolldownText', learningObject.attr('glossaryBannerFullScrolldownText')?? '');
+					let element = $glossaryPage[0];
+					// header="FileLocation + 'media/header.jpg'" headerPos="left" headerRepeat="repeat" headerSize="not-set" headerTitleAlign="center" headerColour="" headerTextColour="" headerBanner="fullscreen" headerTopMargin="20" bannerCollapse="true" bannerFixedHeight="false" bannerHeight="20" bannerFullScrolldownInfo="true" bannerFullScrolldownText=""
+					element.setAttributeNS('', 'header', headerImage !== ""? headerImage: "");
+					element.setAttributeNS('', 'headerPos', learningObject.attr('glossaryHeaderPos')?? 'left');
+					element.setAttributeNS('', 'headerRepeat', learningObject.attr('glossaryHeaderRepeat')?? 'no-repeat');
+					element.setAttributeNS('', 'headerSize', learningObject.attr('glossaryHeaderSize')?? 'cover');
+					element.setAttributeNS('', 'headerTitleAlign', learningObject.attr('glossaryHeaderTitleAlign')?? 'center');
+					element.setAttributeNS('', 'headerColour', learningObject.attr('glossaryHeaderColour')?? '');
+					element.setAttributeNS('', 'headerTextColour', learningObject.attr('glossaryHeaderTextColour')?? '');
+					element.setAttributeNS('', 'headerBanner', learningObject.attr('glossaryHeaderBanner')?? 'fixedheight');
+					element.setAttributeNS('', 'headerTopMargin', learningObject.attr('glossaryHeaderTopMargin')?? '20');
+					element.setAttributeNS('', 'bannerCollapse', learningObject.attr('glossaryBannerCollapse')?? 'true');
+					element.setAttributeNS('', 'bannerFixedHeight', learningObject.attr('glossaryBannerFixedHeight')?? 'false');
+					element.setAttributeNS('', 'bannnerHeight', learningObject.attr('glossaryBannerHeight')?? '20');
+					element.setAttributeNS('', 'bannerFullScrolldownInfo', learningObject.attr('glossaryBannerFullScrolldownInfo')?? 'true');
+					element.setAttributeNS('', 'bannerFullScrolldownText', learningObject.attr('glossaryBannerFullScrolldownText')?? '');
 				}
 
 				for (var i=0; i<charList.length; i++) {
@@ -726,6 +1522,9 @@ function setup() {
 			if ($(this).attr('pageLink') != undefined && $(this).attr('pageLink') != '') {
 				name = $(this).attr('pageLink');
 			}
+
+			name = XBOOTSTRAP.VARIABLES.replaceVariables(name);
+			name = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(name);
 
 			var $link = $('<li class="" role="none"><a href="javascript:parseContent({ type: \'index\', id: ' + index + ' })"></a></li>').appendTo('#nav');
 			$link.find('a').append(name);
@@ -782,15 +1581,82 @@ function setup() {
 			}
 		});
 
-	// set up print functionality - all this does is add a print button to the toolbar which triggers browser's print dialog
-	if ($(data).find('learningObject').attr('print') == 'true') {
+	// set up print functionality — adds a toolbar button that triggers a clean
+	// print of the current page. CSS isolation lives in custom.css under
+	// `html.printing-bootstrap`. Class management is hooked into native
+	// beforeprint/afterprint so the browser's own Ctrl+P also benefits
+	// (matters in author-support previews where .alertMsg holds plaintext
+	// access codes that must not reach paper).
+	if (!window.__bootstrapPrintListenersRegistered) {
+		window.__bootstrapPrintListenersRegistered = true;
+		window.addEventListener('beforeprint', function () {
+			document.documentElement.classList.add('printing-bootstrap');
+			// Fire-and-forget: native Ctrl+P can't await, but at least the
+			// resolvers start running so the next re-print sees them resolved.
+			prepareMediaForPrint();
+		});
+		window.addEventListener('afterprint', function () {
+			document.documentElement.classList.remove('printing-bootstrap', 'x_print-all', 'x_print-capture');
+			revertPrintColors();
+			// Drop the print-all accumulator; a repeat print re-captures so
+			// the content is always current.
+			$('#printAllContent').remove();
+		});
+	}
 
-		var altTxt = languageData.find("print")[0] != undefined && languageData.find("print")[0].getAttribute('printBtn') != null ? languageData.find("print")[0].getAttribute('printBtn') : "Print page";
+	if ($(data).find('learningObject').attr('print') === 'true' && document.getElementById('printIcon') === null) {
+
+		var printLang = languageData.find('print')[0];
+		var altTxt = printLang !== undefined && printLang.getAttribute('printBtn') !== null
+			? printLang.getAttribute('printBtn')
+			: 'Print page';
 
 		$('<li id="printIcon" role="none"><a href="#" aria-label="' + altTxt + '"><i class="fa fa-print text-white ml-3" aria-hidden="true" title="' + altTxt + '"></i></a></li>')
 			.appendTo('#nav')
-			.click(function() {
-				window.print();
+			.on('click.bootstrapPrint', function (e) {
+				e.preventDefault();
+				const $icon = $(this).find('i');
+				// Ignore repeat clicks while a print is already being prepared.
+				if ($icon.data('printing')) {
+					return;
+				}
+				$icon.data('printing', true);
+				// Show a spinner while warm-up + media prep finish.
+				$icon.removeClass('fa-print').addClass('fa-spinner fa-spin');
+				const restoreIcon = function () {
+					$icon.removeClass('fa-spinner fa-spin').addClass('fa-print');
+					$icon.data('printing', false);
+				};
+				// Capture every project page into #printAllContent; fall back
+				// to single-page printing when the current page sits outside
+				// validPages (e.g. a standalone page).
+				const printAll = $.inArray(currentPage, validPages) > -1;
+				const prepared = printAll
+					? captureAllPagesForPrint()
+					: Promise.all([whenXotWarmupSettled(), prepareMediaForPrint()]);
+				prepared.then(function () {
+					// Add the classes up-front in case the browser doesn't fire
+					// beforeprint synchronously (Safari historically lazy).
+					document.documentElement.classList.add('printing-bootstrap');
+					if (printAll) {
+						document.documentElement.classList.add('x_print-all');
+					}
+					// Defensive fallback if afterprint never fires — the
+					// classes are gated behind @media print so lingering is
+					// harmless, and a missing accumulator remove is a no-op.
+					setTimeout(function () {
+						document.documentElement.classList.remove('printing-bootstrap', 'x_print-all', 'x_print-capture');
+						revertPrintColors();
+						$('#printAllContent').remove();
+					}, 30000);
+					restoreIcon();
+					// Paint the restored icon before the blocking print dialog opens.
+					requestAnimationFrame(function () {
+						requestAnimationFrame(function () {
+							window.print();
+						});
+					});
+				});
 			});
 	}
 
@@ -1233,7 +2099,7 @@ function setup() {
 		headerTextColour: $jumbotron.find('#pageTitle').css('color')
 	};
 
-    // --------------- Optional Navigation Bar properties --------------------
+	// --------------- Optional Navigation Bar properties --------------------
 
 	// page menu collapse/expand button
 	// force the page navigation buttons to hide when menu is collapsed - otherwise keyboard tabs & screen readers can still access them
@@ -1253,7 +2119,7 @@ function setup() {
 	$("#contentTable").attr("aria-label", languageData.find("bootstrapNavigation")[0] != undefined && languageData.find("bootstrapNavigation")[0].getAttribute('sections') != null ? languageData.find("bootstrapNavigation")[0].getAttribute('sections') : "Sections");
 
 	// page menu bar is hidden if optional property says it should be
-    if ($(data).find('learningObject').attr('navbarHide') != undefined && $(data).find('learningObject').attr('navbarHide') != 'false'){
+	if ($(data).find('learningObject').attr('navbarHide') != undefined && $(data).find('learningObject').attr('navbarHide') != 'false'){
 
 		$("#topnav").hide();
 
@@ -1309,11 +2175,18 @@ function setup() {
 				function() { $(this).css('color', navBarText); }
 			);
 		}
+
+
+		var itemCount = $('#nav li').length;
+
+		if (itemCount > 10) {
+			$(".bs-docs-sidenav.affix").css("top", "65px");
+		}
 	}
 
 	// --------------- Optional Footer properties --------------------
 
-    if ($(data).find('learningObject').attr('footerHide') != undefined && $(data).find('learningObject').attr('footerHide') != 'false'){
+	if ($(data).find('learningObject').attr('footerHide') != undefined && $(data).find('learningObject').attr('footerHide') != 'false'){
 
 		$('.footer').remove();
 
@@ -1322,7 +2195,8 @@ function setup() {
 		// add & position custom footer
 		if ($(data).find('learningObject').attr('customFooter') != undefined && $(data).find('learningObject').attr('customFooter') != ''){
 
-			var customFooterContent=$(data).find('learningObject').attr('customFooter');
+			var customFooterContent = XBOOTSTRAP.VARIABLES.replaceVariables($(data).find('learningObject').attr('customFooter'));
+			customFooterContent = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(customFooterContent);
 
 			if ($(data).find('learningObject').attr('footerPos') == 'below') {
 				$('.footer .container .row-fluid').append('<div id="customFooter">'+customFooterContent+'</div>');
@@ -1345,7 +2219,6 @@ function setup() {
 		// populate wcag logo and link and/or hide it
 		$(".wcagLink").removeClass("hidden");
 
-		// ** update logo image to wcag 2.2 after new accessibility statement is live
 		if ($(data).find('learningObject').attr('wcagHide') == 'true'){
 			$('.wcagLink').remove();
 		} else {
@@ -1449,7 +2322,8 @@ function x_insertGlossaryText(node) {
 
 	if (glossary.length > 0) {
 		for (var k=0, len=glossary.length; k<len; k++) {
-			var regExp = new RegExp('(^|[\\s\(>]|&nbsp;)(' + glossary[k].word + ')([\\s\\.,!?:;\)<]|$|&nbsp;)', 'i');
+			var term = glossary[k].word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			var regExp = new RegExp('(^|[\\s\(>]|&nbsp;)(' + term + ')([\\s\\.,!?:;\)<]|$|&nbsp;)', 'i');
 			tempText = tempText.replace(regExp, '$1{|{'+k+'::$2}|}$3');
 		}
 		for (var k=0, len=glossary.length; k<len; k++) {
@@ -1505,11 +2379,11 @@ function x_navigateToPage(force, pageInfo) { // pageInfo = {type, ID}
 		if ($.inArray(pageInfo.ID, links) == 0) {
 			tempPageIndex = validPages[0];
 
-		// last valid page
+			// last valid page
 		} else if ($.inArray(pageInfo.ID, links) == 1) {
 			tempPageIndex = validPages[validPages.length-1];
 
-		// previous valid page
+			// previous valid page
 		} else if ($.inArray(pageInfo.ID, links) == 2) {
 			// if it's a standalone page or the first page in the project then there is no previous page to navigate to
 			var currentIndex = $.inArray(currentPage, validPages);
@@ -1517,7 +2391,7 @@ function x_navigateToPage(force, pageInfo) { // pageInfo = {type, ID}
 				tempPageIndex = validPages[currentIndex-1];
 			}
 
-		// next valid page
+			// next valid page
 		} else {
 			// if it's a standalone page or the last page in the project then there is no next page to navigate to
 			var currentIndex = $.inArray(currentPage, validPages);
@@ -1531,7 +2405,7 @@ function x_navigateToPage(force, pageInfo) { // pageInfo = {type, ID}
 		}
 		this.x_CheckBanner(tempPageIndex);
 
-	// Then try to look them up by ID
+		// Then try to look them up by ID
 	} else {
 		var found = false;
 
@@ -1650,7 +2524,7 @@ function x_CheckBanner(index){
 			// Add fullscreen info in clickableWrapper
 			// Get text from bannerFullScrolldownText property or fall back to use languageData string
 			const label = $(data).find('page').eq(index).attr('bannerFullScrolldownText') != undefined && $(data).find('page').eq(index).attr('bannerFullScrolldownText') != '' ? $(data).find('page').eq(index).attr('bannerFullScrolldownText') :
-			(languageData.find("fullScreenBannerInfo")[0] != undefined && languageData.find("fullScreenBannerInfo")[0].getAttribute('label') != null ? languageData.find("fullScreenBannerInfo")[0].getAttribute('label') : 'Scroll down for more information...');
+				(languageData.find("fullScreenBannerInfo")[0] != undefined && languageData.find("fullScreenBannerInfo")[0].getAttribute('label') != null ? languageData.find("fullScreenBannerInfo")[0].getAttribute('label') : 'Scroll down for more information...');
 			setTimeout(function () {
 				if ($(".arrow").length) {
 					return false;
@@ -1777,7 +2651,7 @@ function parseContent(pageRef, sectionNum, contentNum, addHistory) {
 					pageIndex = $pageIndex;
 					found = true;
 					if (sectionNum == undefined) {
-						sectionNum = index + 1;
+						sectionNum = index + 0;
 					}
 					pageLinkType = false;
 					pageRefType = 'id';
@@ -1894,9 +2768,13 @@ function parseContent(pageRef, sectionNum, contentNum, addHistory) {
 			currentPage = pageIndex;
 			this.x_CheckBanner(currentPage);
 
-			//set the main page title and subtitle
-			$('#pageTitle').html(page.attr('name'));
-			$(document).prop('title', $('<p>' + page.attr('name') +' - ' + $(data).find('learningObject').attr('name') + '</p>').text());
+			// set the main page title and subtitle
+			var pageTitle = XBOOTSTRAP.VARIABLES.replaceVariables(page.attr('name'));
+			pageTitle = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(pageTitle);
+
+			$('#pageTitle').html(pageTitle);
+
+			$(document).prop('title', $('<p>' + pageTitle +' - ' + $(data).find('learningObject').attr('name') + '</p>').text());
 			if ($(".jumbotron").length > 0) {
 				// header bar can be hidden on standalone pages
 				if (standAlonePage && page.attr('headerHide') == 'true') {
@@ -1907,24 +2785,24 @@ function parseContent(pageRef, sectionNum, contentNum, addHistory) {
 					$(".jumbotron").show();
 				}
 			}
-            // let height=-1;
-            if ($(data).find('learningObject').attr('fixedheader') == 'true')
-            {
-                fixedheader = true;
+			// let height=-1;
+			if ($(data).find('learningObject').attr('fixedheader') == 'true')
+			{
+				fixedheader = true;
 
-                //sectie menu onder menu balk en menu balk sticky
+				//sectie menu onder menu balk en menu balk sticky
 				if ($("#pageLinks").length > 0) {
 					// nav bar is set to be below header
 					$("#pageLinks").addClass("stickyTop");
 				} else {
 					$(".navbar-fixed-top").addClass("stickyTop");
 				}
-            }
-            else
-            {
-            $(".navbar-fixed-top").css("position", "static");
-                // fixedheight = false;
-            }
+			}
+			else
+			{
+				$(".navbar-fixed-top").css("position", "static");
+				// fixedheight = false;
+			}
 			// nav bar can be hidden on standalone pages
 			if (standAlonePage && page.attr('navbarHide') == 'hidden') {
 				$("#topnav").hide();
@@ -1952,7 +2830,10 @@ function parseContent(pageRef, sectionNum, contentNum, addHistory) {
 
 			var extraTitle = authorSupport == true && page.attr('hidePageInfo') != undefined && page.attr('hidePageInfo') != '' ? ' <span class="alertMsg">' + page.attr('hidePageInfo') + '</span>' : '';
 
-			$('#pageSubTitle').html( page.attr('subtitle') + extraTitle);
+			let pageSubtitle = XBOOTSTRAP.VARIABLES.replaceVariables(page.attr('subtitle'));
+			pageSubtitle = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(pageSubtitle);
+
+			$('#pageSubTitle').html(pageSubtitle + extraTitle);
 
 			$('#overview').removeClass('hide');// show the header
 			$('#topnav').removeClass('hide');// show the topnavbar
@@ -1973,7 +2854,7 @@ function parseContent(pageRef, sectionNum, contentNum, addHistory) {
 				loadPage(page, pageHash, sectionNum, contentNum, pageIndex, standAlonePage);
 			}
 
-		// Page is a stand alone page opening in a new window
+			// Page is a stand alone page opening in a new window
 		} else {
 			if (pageLinkType) {
 				window.open(window.location.href.split('#')[0] + '#' + pageHash + (sectionNum != undefined ? 'section' + sectionNum : ''));
@@ -2048,6 +2929,9 @@ function loadPage(page, pageHash, sectionNum, contentNum, pageIndex, standAloneP
 					tocName = tocName.html();
 				}
 
+				tocName = XBOOTSTRAP.VARIABLES.replaceVariables(tocName);
+				tocName = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(tocName);
+
 				var $link = $('<li' + (sectionVisibleIndex==0?' aria-current="location" class="active" ':'') +'><a href="#' + sectionId + '"></a></li>').appendTo('#toc');
 				$link.find('a').append(tocName);
 
@@ -2062,9 +2946,12 @@ function loadPage(page, pageHash, sectionNum, contentNum, pageIndex, standAloneP
 			}
 
 			// add the section header
+			let sectionTitleTxt = XBOOTSTRAP.VARIABLES.replaceVariables($(this).attr('name'));
+			sectionTitleTxt = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(sectionTitleTxt);
+
 			var extraTitle = authorSupport == true && $(this).attr('hidePageInfo') != undefined && $(this).attr('hidePageInfo') != '' ? ' <span class="alertMsg">' + $(this).attr('hidePageInfo') + '</span>' : '',
 				links = $(this).attr('links') != undefined && $(this).attr('links') != "none" ? '<ol class="sectionSubLinks ' + $(this).attr('links') + '" aria-label="' + (languageData.find("bootstrapNavigation")[0] != undefined && languageData.find("bootstrapNavigation")[0].getAttribute('subSections') != null ? languageData.find("bootstrapNavigation")[0].getAttribute('subSections') : "Sub-sections") + '"></ol>' : '',
-				subHeadings = $(this).attr('name') != "" && ($(this).attr('menu') != 'menu' && $(this).attr('menu') != 'neither') ? '<h2 id="' + sectionId + '_title" class="sectionTitle">' + $(this).attr('name') + '</h2>' : '';
+				subHeadings = $(this).attr('name') != "" && ($(this).attr('menu') != 'menu' && $(this).attr('menu') != 'neither') ? '<h2 id="' + sectionId + '_title" class="sectionTitle">' + sectionTitleTxt + '</h2>' : '';
 
 			var pageHeader = subHeadings + extraTitle + links != '' ? '<div class="page-header">' + subHeadings + extraTitle + links + '</div>' : '';
 			var section = $('<section id="' + sectionId + '" ' + (subHeadings != "" ? 'aria-labelledby="' + sectionId + '_title"' : '' ) + '>' + pageHeader + '</section>');
@@ -2141,28 +3028,28 @@ function loadPage(page, pageHash, sectionNum, contentNum, pageIndex, standAloneP
 		var topBtnRoundHoverColour=$(data).find('learningObject').attr('topBtnRoundHoverColour');
 		var topBtnRoundIconColour=$(data).find('learningObject').attr('topBtnRoundIconColour');
 		if(topBtnRoundColour != '0x' && topBtnRoundColour != 'undefined') {
-            //change the background colour
+			//change the background colour
 			$(".top-round").css('background-color', formatColour(topBtnRoundColour));
-        }
-        if(topBtnRoundHoverColour != '0x' && topBtnRoundHoverColour != 'undefined') {
-            //change the hover background colour
+		}
+		if(topBtnRoundHoverColour != '0x' && topBtnRoundHoverColour != 'undefined') {
+			//change the hover background colour
 			$(".top-round").hover(function() {
-            $(this).css("background-color",formatColour(topBtnRoundHoverColour))
-            }, function(){
-                $(this).css("background-color", formatColour(topBtnRoundColour));
-                });
-            //also change the focus background colour
+				$(this).css("background-color",formatColour(topBtnRoundHoverColour))
+			}, function(){
+				$(this).css("background-color", formatColour(topBtnRoundColour));
+			});
+			//also change the focus background colour
 			$(".top-round").focus(function() {
-            $(this).css("background-color",formatColour(topBtnRoundHoverColour));
-                });
+				$(this).css("background-color",formatColour(topBtnRoundHoverColour));
+			});
 			$(".top-round").blur(function() {
-                $(this).css("background-color",formatColour(topBtnRoundColour));
-            });
-        }
-            //change the icon colour
-        if(topBtnRoundIconColour != '0x' && topBtnRoundIconColour != 'undefined') {
+				$(this).css("background-color",formatColour(topBtnRoundColour));
+			});
+		}
+		//change the icon colour
+		if(topBtnRoundIconColour != '0x' && topBtnRoundIconColour != 'undefined') {
 			$(".top-round").css('color', formatColour(topBtnRoundIconColour));
-        }
+		}
 	}
 	//if alternating sections enabled add classes
 	if ($(data).find('learningObject').attr('alternatingSections') =='true'){
@@ -2206,11 +3093,13 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 
 			var sectionInfo = $(thisSection).attr('customLinkID') != undefined && $(thisSection).attr('customLinkID') != '' ? $(thisSection).attr('customLinkID') : pageHash + 'section' + (sectionIndex+1);
 
-//only show section titles based on the hide/show conditions
+			//only show section titles based on the hide/show conditions
+			let contentTitleTxt = XBOOTSTRAP.VARIABLES.replaceVariables($(this).attr('name'));
+			contentTitleTxt = XBOOTSTRAP.GLOBALVARS.replaceGlobalVars(contentTitleTxt);
 			var hideContent = checkIfHidden($(this).attr('hideContent'), $(this).attr('hideOnDate'), $(this).attr('hideOnTime'), $(this).attr('hideUntilDate'), $(this).attr('hideUntilTime'), 'Content');
 			if (hideContent[0] == false || hideContent[0] == undefined || authorSupport == true) {
 				if ($(this).attr('showTitle') !== false) {
-					section.append('<h3 id="' + sectionInfo + 'content' + (itemIndex + 1) + '" class="contentTitle">' + $(this).attr('name') + '</h3>');
+					section.append('<h3 id="' + sectionInfo + 'content' + (itemIndex + 1) + '" class="contentTitle">' + contentTitleTxt + '</h3>');
 				}
 			}
 		}
@@ -2220,8 +3109,8 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 			if (hideContent[0] == false || hideContent[0] == undefined || authorSupport == true) {
 				section.append($(this).text()[0] == '<' ? $(this).text() : '<p>' + $(this).text() + '</p>');
 				if(authorSupport == true){
-				var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
-				section.append(hideContentMessage);
+					var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
+					section.append(hideContentMessage);
 				}
 			}
 		}
@@ -2336,14 +3225,7 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 					var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 					section.append(hideContentMessage);
 				}
-				const $audio = $('<audio src="' + $(this).attr('url') + '" type="audio/mp3" controls="controls" preload="none" width="100%"></audio>');
-				section.append($audio);
-				$audio.wrap('<p></p>');
-
-				// there's a transcript - store the transcript text so the transcript button can be set up when player had loaded
-				if ($(this).attr('transcript') != undefined && $(this).attr('transcript') != '') {
-					$audio.data("transcript", $(this).attr('transcript'));
-				}
+				renderAudioNode(section, $(this));
 				section.append(hideContentMessage);
 			}
 		}
@@ -2356,12 +3238,7 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 					section.append(hideContentMessage);
 				}
 				section.append(hideContentMessage);
-				var videoInfo = setUpVideo($(this).attr('url'), $(this).attr('iframeRatio'), pageIndex + '_' + sectionIndex + '_' + itemIndex);
-				section.append('<p>' + videoInfo[0] + '</p>');
-
-				if (videoInfo[1] != undefined) {
-					section.find('.vidHolder').last().data('iframeRatio', videoInfo[1]);
-				}
+				renderVideoNode(section, $(this), pageIndex + '_' + sectionIndex + '_' + itemIndex);
 			}
 		}
 
@@ -2372,8 +3249,7 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 					var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 					section.append(hideContentMessage);
 				}
-				section.append('<object id="pdfDoc"' + new Date().getTime() + ' data="' + $(this).attr('url') + '" type="application/pdf" width="100%" height="600"><param name="src" value="' + $(this).attr('url') + '"></object>');
-				section.append('<a class="pdfLink" href="' + $(this).attr('url') + '" target="_blank">' + ($(this).attr('openPDF') == "" || $(this).attr('openPDF') == undefined ? "Open PDF in new tab" : $(this).attr('openPDF')) + '</a>');
+				renderPdfNode(section, $(this));
 				section.append(hideContentMessage);
 			}
 		}
@@ -2385,7 +3261,7 @@ function loadSection(thisSection, section, sectionIndex, page, pageHash, pageInd
 					var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 					section.append(hideContentMessage);
 				}
-				section.append(loadXotContent($(this)));
+				renderXotNode(section, $(this));
 				section.append(hideContentMessage);
 			}
 		}
@@ -2490,6 +3366,15 @@ function updateContent($section) {
 function afterLoadPage(sectionNum, contentNum, pageIndex, standAlonePage) {
 	XBOOTSTRAP.VARIABLES.handleSubmitButton();
 
+	//enable scrollReveal if optional property set
+	if ($(data).find('learningObject').attr('scrollRevealSections') =='true'){
+		document.body.classList.add("scrollRevealEnabled");
+		scrollRevealInit();
+	}
+	else{
+		document.body.classList.remove("scrollRevealEnabled");
+	}
+
 	if (sectionNum != undefined) {
 
 		if (contentNum != undefined && !$.isNumeric(contentNum)) {
@@ -2591,28 +3476,28 @@ function passwordPage(page, pageHash, sectionNum, contentNum, pageIndex, standAl
 }
 
 function passwordSection(thisSection, $section, sectionIndex, page, pageHash, pageIndex, pswds) {
-	
+
 	if ($(thisSection).attr('passwordPass') != 'true') {
-		
+
 		if (authorSupport == true) {
-			
+
 			$(thisSection).attr('passwordPass', true);
-			
+
 			loadSection(thisSection, $section, sectionIndex, page, pageHash, pageIndex, pswds);
-			
+
 		} else {
-		
+
 			$section.find('.sectionSubLinks').hide();
 			$section.append('<div class="pswdBlock"><div class="pswdInfo"></div><div class="pswdInput"></div><div class="pswdError" aria-live="assertive"></div></div>');
 			$section.find('.pswdInfo').append($(thisSection).attr('passwordInfo'));
 			$section.find('.pswdError').data("error", $(thisSection).attr('passwordError'));
 			$section.find('.pswdInput').append('<input type="text" class="sectionPswd" aria-label="' + (languageData.find("password")[0] != undefined && languageData.find("password")[0].getAttribute('label') != null ? languageData.find("password")[0].getAttribute('label') : 'Password') + '"><button class="sectionPswdBtn btn btn-primary">' + ($(thisSection).attr('passwordSubmit') != undefined && $(thisSection).attr('passwordSubmit') != '' ? $(thisSection).attr('passwordSubmit') : 'Submit') + '</button>');
-			
+
 			$section.find('.sectionPswdBtn')
 				.button()
 				.on('click', function() {
 					var pswdEntered = $(thisSection).attr('passwordCase') != 'true' ? $section.find('.sectionPswd').val().toLowerCase() : $section.find('.sectionPswd').val();
-					
+
 					if ($.inArray(pswdEntered, pswds) >= 0) {
 						// correct password - remember this so it doesn't need to be re-entered on return to page
 						$(thisSection).attr('passwordPass', true);
@@ -2620,12 +3505,12 @@ function passwordSection(thisSection, $section, sectionIndex, page, pageHash, pa
 						$section.find('.sectionSubLinks').show();
 						loadSection(thisSection, $section, sectionIndex, page, pageHash, pageIndex);
 						updateContent($section);
-						
+
 					} else {
 						$section.find('.pswdError').html($section.find('.pswdError').data('error'));
 					}
 				});
-			
+
 			$section.find('.sectionPswd').keypress(function (e) {
 				if (e.which == 13) {
 					$section.find('.sectionPswdBtn').click();
@@ -2634,7 +3519,7 @@ function passwordSection(thisSection, $section, sectionIndex, page, pageHash, pa
 				}
 			});
 		}
-		
+
 	} else {
 		loadSection(thisSection, $section, sectionIndex, page, pageHash, pageIndex);
 	}
@@ -2714,15 +3599,15 @@ function updateMenu(listID) {
 	if (!$.isNumeric(listID)) {
 		listID = 1;
 	}
-    var navUL = document.getElementById("toc");
-    navLists = navUL.getElementsByTagName('li');
-    for (i=0; i<navLists.length; i++) {
-        if (i == listID-1) {
-            navLists[i].className = "active";
+	var navUL = document.getElementById("toc");
+	navLists = navUL.getElementsByTagName('li');
+	for (i=0; i<navLists.length; i++) {
+		if (i == listID-1) {
+			navLists[i].className = "active";
 		} else {
-            navLists[i].className = "";
-        }
-    }
+			navLists[i].className = "";
+		}
+	}
 }
 
 // jump to specified section of current page
@@ -2911,7 +3796,7 @@ function makeNav(node,section,type, sectionIndex, itemIndex){
 		var i = index;
 
 		$(this).children().each( function(x, value){
-			
+
 			if ($(this).attr('name') != '' && $(this).attr('name') != undefined && ($(this).attr('showTitle') == 'true' || $(this).attr('showTitleFix') == 'true')) {
 				pane.append('<h3>' + $(this).attr('name') + '</h3>');
 			}
@@ -2933,31 +3818,15 @@ function makeNav(node,section,type, sectionIndex, itemIndex){
 			}
 
 			if (this.nodeName == 'audio'){
-
-				const $audio = $('<audio src="' + $(this).attr('url') + '" type="audio/mp3" controls="controls" preload="none" width="100%"></audio>');
-				pane.append($audio);
-				$audio.wrap('<p></p>');
-
-				// there's a transcript - store the transcript text so the transcript button can be set up when player had loaded
-				if ($(this).attr('transcript') != undefined && $(this).attr('transcript') != '') {
-					$audio.data("transcript", $(this).attr('transcript'));
-				}
-
+				renderAudioNode(pane, $(this));
 			}
 
 			if (this.nodeName == 'video'){
-				var videoInfo = setUpVideo($(this).attr('url'), $(this).attr('iframeRatio'), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + "_" + x);
-				pane.append('<p>' + videoInfo[0] + '</p>');
-
-				if (videoInfo[1] != undefined) {
-					pane.find('.vidHolder').last().data('iframeRatio', videoInfo[1]);
+				const $vidHolder = renderVideoNode(pane, $(this), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + '_' + x);
+				video.push($vidHolder.find('video'));
+				if ($vidHolder.hasClass('iframe')) {
+					video.push($vidHolder);
 				}
-
-				video.push(pane.find('.vidHolder').last().find('video'));
-				if (pane.find('.vidHolder').last().hasClass('iframe')) {
-					video.push(pane.find('.vidHolder').last());
-				}
-
 			}
 
 			if (this.nodeName == 'link'){
@@ -3002,15 +3871,12 @@ function makeNav(node,section,type, sectionIndex, itemIndex){
 			}
 
 			if (this.nodeName == 'pdf'){
-
-				pane.append('<object id="pdfDoc"' + new Date().getTime() + ' data="' + $(this).attr('url') + '#page=1&view=fitH" type="application/pdf" width="100%" height="600"><param name="src" value="' + $(this).attr('url') + '#page=1&view=fitH"></object>');
-				pane.append('<a class="pdfLink" href="' + $(this).attr('url') + '" target="_blank">' + ($(this).attr('openPDF') == "" || $(this).attr('openPDF') == undefined ? "Open PDF in new tab" : $(this).attr('openPDF')) + '</a>');
-				pdf.push(pane.find('object'));
-
+				const $object = renderPdfNode(pane, $(this), '#page=1&view=fitH');
+				pdf.push($object);
 			}
 
 			if (this.nodeName == 'xot'){
-				pane.append(loadXotContent($(this)));
+				renderXotNode(pane, $(this));
 			}
 
 		});
@@ -3080,7 +3946,15 @@ function makeNav(node,section,type, sectionIndex, itemIndex){
 			iframeInit($(this));
 		});
 
+		// Pre-render XOT embeds in inactive panes so they don't print blank.
+		warmUpHiddenXotEmbeds(tabDiv, content.width());
+
 	}, 0);
+
+	// Drop warm-up styling when the user opens a pane.
+	tabDiv.on('shown.bs.tab', function () {
+		tabDiv.find('.tab-pane').css({ display: '', position: '', left: '', top: '', width: '', visibility: '' });
+	});
 
 }
 
@@ -3159,7 +4033,7 @@ function makeAccordion(node,section, sectionIndex, itemIndex){
 		var inner = $('<div class="accordion-inner" tabindex="0">');
 
 		$(this).children().each( function(i, value){
-			
+
 			// there was a bug in versions before 3.12 which meant audio & video on accordion always showed title & other content never did (regardless of whether show titles ticked or not)
 			// fix here for new content added to accordions - it doesn't fix for old content as then titles may unexpectedly appear / disappear after upgrade without the author editing
 			if ($(this).attr('name') != '' && $(this).attr('name') != undefined && (($(this).attr('showTitle') == 'true' && (this.nodeName == 'audio' || this.nodeName == 'video')) || $(this).attr('showTitleFix') == 'true' || ($(this).attr('showTitleFix') == undefined && (this.nodeName == 'audio' || this.nodeName == 'video')))) {
@@ -3195,14 +4069,7 @@ function makeAccordion(node,section, sectionIndex, itemIndex){
 			if (this.nodeName == 'audio'){
 				var hideContent = checkHiddenContent($(this), 'Content');
 				if (hideContent[0] == false || hideContent[0] == undefined || authorSupport == true) {
-					const $audio = $('<audio src="' + $(this).attr('url') + '" type="audio/mp3" controls="controls" preload="none" width="100%"></audio>');
-					inner.append($audio);
-					$audio.wrap('<p></p>');
-
-					// there's a transcript - store the transcript text so the transcript button can be set up when player had loaded
-					if ($(this).attr('transcript') != undefined && $(this).attr('transcript') != '') {
-						$audio.data("transcript", $(this).attr('transcript'));
-					}
+					renderAudioNode(inner, $(this));
 					if(authorSupport == true){
 						var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 						inner.append(hideContentMessage);
@@ -3217,11 +4084,7 @@ function makeAccordion(node,section, sectionIndex, itemIndex){
 						var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 						inner.append(hideContentMessage);
 					}
-					var videoInfo = setUpVideo($(this).attr('url'), $(this).attr('iframeRatio'), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + "_" + i);
-					inner.append('<p>' + videoInfo[0] + '</p>');
-					if (videoInfo[1] != undefined) {
-						inner.find('.vidHolder').last().data('iframeRatio', videoInfo[1]);
-					}
+					renderVideoNode(inner, $(this), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + '_' + i);
 				}
 			}
 
@@ -3270,8 +4133,7 @@ function makeAccordion(node,section, sectionIndex, itemIndex){
 			if (this.nodeName == 'pdf'){
 				var hideContent = checkHiddenContent($(this), 'Content');
 				if (hideContent[0] == false || hideContent[0] == undefined || authorSupport == true) {
-					inner.append('<object id="pdfDoc"' + new Date().getTime() + ' data="' + $(this).attr('url') + '" type="application/pdf" width="100%" height="600"><param name="src" value="' + $(this).attr('url') + '"></object>');
-					inner.append('<a class="pdfLink" href="' + $(this).attr('url') + '" target="_blank">' + ($(this).attr('openPDF') == "" || $(this).attr('openPDF') == undefined ? "Open PDF in new tab" : $(this).attr('openPDF')) + '</a>');
+					renderPdfNode(inner, $(this));
 					if(authorSupport == true){
 						var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
 						inner.append(hideContentMessage);
@@ -3282,7 +4144,7 @@ function makeAccordion(node,section, sectionIndex, itemIndex){
 			if (this.nodeName == 'xot') {
 				var hideContent = checkHiddenContent($(this), 'Content');
 				if (hideContent[0] == false || hideContent[0] == undefined || authorSupport == true) {
-					inner.append(loadXotContent($(this)));
+					renderXotNode(inner, $(this));
 				}
 				if(authorSupport == true){
 					var hideContentMessage = `<span class="alertMsg">${hideContent?.[1] ?? ''}</span>`;
@@ -3315,7 +4177,7 @@ function makeCarousel(node, section, sectionIndex, itemIndex){
 	var itemIndex = itemIndex;
 
 	var carDiv = $('<div id="car' + sectionIndex + '_' + itemIndex + '" class="navigator carousel slide" data-interval="false" aria-roledescription="' + (languageData.find("carousel")[0] != undefined && languageData.find("carousel")[0].getAttribute('label') != null ? languageData.find("carousel")[0].getAttribute('label') : 'Carousel') + '"/>');
-	
+
 	if (node.attr('autoPlay') == 'true') {
 		carDiv = $('<div id="car' + sectionIndex + '_' + itemIndex + '" class="navigator carousel slide"/>');
 		if ($.isNumeric(node.attr('delaySecs')) && node.attr('delaySecs') != '4') {
@@ -3352,7 +4214,7 @@ function makeCarousel(node, section, sectionIndex, itemIndex){
 		indicators.append(indicator);
 
 		$(this).children().each( function(i, value){
-			
+
 			// there was a bug in versions before 3.12 which meant audio & video on carousel always showed title & other content never did (regardless of whether show titles ticked or not)
 			// fix here for new content added to carousel - it doesn't fix for old content as then titles may unexpectedly appear / disappear after upgrade without the author editing
 			if ($(this).attr('name') != '' && $(this).attr('name') != undefined && (($(this).attr('showTitle') == 'true' && (this.nodeName == 'audio' || this.nodeName == 'video')) || $(this).attr('showTitleFix') == 'true' || ($(this).attr('showTitleFix') == undefined && (this.nodeName == 'audio' || this.nodeName == 'video')))) {
@@ -3372,26 +4234,12 @@ function makeCarousel(node, section, sectionIndex, itemIndex){
 			}
 
 			if (this.nodeName == 'audio'){
-
-				const $audio = $('<audio src="' + $(this).attr('url') + '" type="audio/mp3" controls="controls" preload="none" width="100%"></audio>');
-				pane.append($audio);
-				$audio.wrap('<p></p>');
-
-				// there's a transcript - store the transcript text so the transcript button can be set up when player had loaded
-				if ($(this).attr('transcript') != undefined && $(this).attr('transcript') != '') {
-					$audio.data("transcript", $(this).attr('transcript'));
-				}
+				renderAudioNode(pane, $(this));
 			}
 
 			if (this.nodeName == 'video'){
-				var videoInfo = setUpVideo($(this).attr('url'), $(this).attr('iframeRatio'), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + '_' + i);
-				pane.append('<p>' + videoInfo[0] + '</p>');
-
-				if (videoInfo[1] != undefined) {
-					pane.find('.vidHolder').last().data('iframeRatio', videoInfo[1]);
-				}
-
-				video.push(pane.find('.vidHolder').last());
+				const $vidHolder = renderVideoNode(pane, $(this), currentPage + '_' + sectionIndex + '_' + itemIndex + '_' + index + '_' + i);
+				video.push($vidHolder);
 			}
 
 			if (this.nodeName == 'link'){
@@ -3437,13 +4285,11 @@ function makeCarousel(node, section, sectionIndex, itemIndex){
 			}
 
 			if (this.nodeName == 'pdf'){
-				pane.append('<object id="pdfDoc"' + new Date().getTime() + ' data="' + $(this).attr('url') + '" type="application/pdf" width="100%" height="600"><param name="src" value="' + $(this).attr('url') + '"></object>');
-				pane.append('<a class="pdfLink" href="' + $(this).attr('url') + '" target="_blank">' + ($(this).attr('openPDF') == "" || $(this).attr('openPDF') == undefined ? "Open PDF in new tab" : $(this).attr('openPDF')) + '</a>');
-
+				renderPdfNode(pane, $(this));
 			}
 
 			if (this.nodeName == 'xot'){
-				pane.append(loadXotContent($(this)));
+				renderXotNode(pane, $(this));
 			}
 
 		});
@@ -3575,7 +4421,14 @@ function loadXotContent($this) {
 
 	// xot project can be embedded, link to or both
 	if ($this.attr('showEmbed') != 'false' || $this.attr('showLink') != 'true')	{
-		html += warning + '<iframe width="' + xotWidth + '" height="' + xotHeight + '" src="' + xotLink + separator + 'x_embed=true' + '" frameborder="0" style="float:left; position:relative; top:0px; left:0px; z-index:0;"></iframe>';
+		const iframeHtml = '<iframe class="xot-frame" width="' + xotWidth + '" height="' + xotHeight + '" src="' + xotLink + separator + 'x_embed=true' + '" frameborder="0" style="float:left; position:relative; top:0px; left:0px; z-index:0;"></iframe>';
+		// Wrap the iframe in a link so the rendered page is clickable in a saved PDF.
+		const frameLink = displayUrl($this.attr('link'));
+		if (frameLink !== '') {
+			html += warning + '<a class="xot-frame-link" href="' + frameLink + '" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">' + iframeHtml + '</a>';
+		} else {
+			html += warning + iframeHtml;
+		}
 	}
 
 	if ($this.attr('showLink') == 'true') {
@@ -3589,7 +4442,7 @@ function loadXotContent($this) {
 			linkWarning = "";
 		}
 		const linkText = $this.attr('linkText') != undefined && $this.attr('linkText') != "" ? $this.attr('linkText') : $this.attr('link');
-		html += "<a href='" + xotLink + "' " + target + ">" + linkText + linkWarning + "</a>";
+		html += "<a class='xot-link' href='" + xotLink + "' " + target + ">" + linkText + linkWarning + "</a>";
 	}
 	return html;
 
@@ -3772,13 +4625,13 @@ function setUpVideo(url, iframeRatio, id) {
 
 		// remove width & height attributes from iframe
 		var iframe = $(url)
-						.removeAttr('width')
-						.removeAttr('height')
-						.prop('outerHTML');
+			.removeAttr('width')
+			.removeAttr('height')
+			.prop('outerHTML');
 
 		return ['<div class="vidHolder iframe">' + iframe + '</div>', getAspectRatio(iframeRatio)];
 
-	// mp4 / youtube / vimeo
+		// mp4 / youtube / vimeo
 	} else {
 		return ['<div class="vidHolder"><video src="' + url + '" id="player' + id + '" preload="metadata" style="max-width: 100%" width="100%" height="100%"></video></div>', getAspectRatio(iframeRatio)];
 	}
@@ -3862,17 +4715,17 @@ function checkDecimalSeparator(value, forcePeriod) {
 
 // function returns correct phrase from language file or uses fallback if no matches / no language file
 function getLangInfo(node, attribute, fallBack) {
-    var string = fallBack;
-    if (node != undefined && node != null) {
-        if (attribute == false) {
-            string = node.childNodes[0].nodeValue;
-        } else {
+	var string = fallBack;
+	if (node != undefined && node != null) {
+		if (attribute == false) {
+			string = node.childNodes[0].nodeValue;
+		} else {
 			if (node.getAttribute(attribute) != undefined && node.getAttribute(attribute) != null) {
 				string = node.getAttribute(attribute);
 			}
-        }
-    }
-    return string;
+		}
+	}
+	return string;
 }
 
 
@@ -3882,7 +4735,7 @@ function getLangInfo(node, attribute, fallBack) {
 
 var XBOOTSTRAP = (function ($, parent) { var self = parent.VARIABLES = {};
 
-    // Declare local variables
+	// Declare local variables
 	var	variables = [],
 		variableInfo = [],
 		variableErrors = [],
@@ -3890,643 +4743,647 @@ var XBOOTSTRAP = (function ($, parent) { var self = parent.VARIABLES = {};
 		dynamicID = 1,
 		varsChanged = false,
 
-	// function starts the calculation of variables set by author via the variables optional property
-	init = function (variableData) {
+		// function starts the calculation of variables set by author via the variables optional property
+		init = function (variableData) {
 
-		// clears arrays if they have previously been calculated
-		variables.splice(0, variables.length);
-		variableInfo.splice(0, variableInfo.length);
-		variableErrors.splice(0, variableErrors.length);
+			// clears arrays if they have previously been calculated
+			variables.splice(0, variables.length);
+			variableInfo.splice(0, variableInfo.length);
+			variableErrors.splice(0, variableErrors.length);
 
-		var i, j, k, temp, thisVar,
-			toCalc = [];
+			var i, j, k, temp, thisVar,
+				toCalc = [];
 
-		variableInfo = variableData.split("||");
+			variableInfo = variableData.split("||");
 
-		// get array of data for all uniquely named variables & sort them so empty strings etc. become undefined
-		for (i=0; i<variableInfo.length; i++) {
-			var temp = variableInfo[i].split("|");
-			thisVar = {name:$.trim(temp[0]), data:temp.slice(1), requires:[]}; // data = [fixed value, [random], min, max, step, decimal place, significant figure, trailing zero, [exclude], default]
-			if (thisVar.name != "" && variableInfo.filter(function(a){ return a.name == thisVar.name }).length == 0) {
-				for (j=0; j<thisVar.data.length; j++) {
-					if (j == 1 || j == 8) { // convert data (random/exclude) to array
-						thisVar.data.splice(j, 1, thisVar.data[j].split(","));
-						for (k=0; k<thisVar.data[j].length; k++) {
-							temp = $.trim(thisVar.data[j][k]);
-							if (temp === "") {
-								thisVar.data[j].splice(k, 1);
-								k--;
-							} else {
-								thisVar.data[j].splice(k, 1, temp);
+			// get array of data for all uniquely named variables & sort them so empty strings etc. become undefined
+			for (i=0; i<variableInfo.length; i++) {
+				var temp = variableInfo[i].split("|");
+				thisVar = {name:$.trim(temp[0]), data:temp.slice(1), requires:[]}; // data = [fixed value, [random], min, max, step, decimal place, significant figure, trailing zero, [exclude], default]
+				if (thisVar.name != "" && variableInfo.filter(function(a){ return a.name == thisVar.name }).length == 0) {
+					for (j=0; j<thisVar.data.length; j++) {
+						if (j == 1 || j == 8) { // convert data (random/exclude) to array
+							thisVar.data.splice(j, 1, thisVar.data[j].split(","));
+							for (k=0; k<thisVar.data[j].length; k++) {
+								temp = $.trim(thisVar.data[j][k]);
+								if (temp === "") {
+									thisVar.data[j].splice(k, 1);
+									k--;
+								} else {
+									thisVar.data[j].splice(k, 1, temp);
+								}
 							}
+						} else {
+							temp = $.trim(thisVar.data[j]);
+							if (temp === "") {
+								temp = undefined;
+							}
+							thisVar.data.splice(j, 1, temp);
 						}
-					} else {
-						temp = $.trim(thisVar.data[j]);
-						if (temp === "") {
-							temp = undefined;
+					}
+
+					variableInfo.splice(i, 1, thisVar);
+					toCalc.push(i);
+
+				} else {
+					variableInfo.splice(i, 1);
+					i--;
+				}
+			}
+
+			calcVariables(toCalc);
+		},
+
+		// Check if we have any variables to deal with
+		exist = function () {
+			return variables.length > 0;
+		},
+
+		calcVariables = function (toCalc) {
+			var lastLength, checkDefault,
+				thisVar, i;
+
+			// goes through all variables and attempts to calculate their value
+			// may loop several times if variables require other variable values to be ready before calculating their value
+			// stops when no. var values calculated is no longer increasing - either all done or some vars can't be calculated (circular calculations or referencing non-existant vars)
+			while (toCalc.length > 0 && (toCalc.length != lastLength || checkDefault == true)) {
+				lastLength = toCalc.length;
+
+				for (i=0; i<toCalc.length; i++) {
+					thisVar = calcVar(variableInfo[toCalc[i]], false, checkDefault);
+					if (thisVar.ok == true) {
+						thisVar.requiredBy = [];
+						variables.push(thisVar);
+						toCalc.splice(i,1);
+						i--;
+						if (thisVar.default == true) {
+							checkDefault = false;
 						}
-						thisVar.data.splice(j, 1, temp);
+					} else if (thisVar.ok == false) {
+						variableErrors.push(thisVar);
+						toCalc.splice(i,1);
+						i--;
+					}
+
+					if (i + 1 == toCalc.length && toCalc.length == lastLength) {
+						checkDefault = checkDefault == true ? false : true;
 					}
 				}
-
-				variableInfo.splice(i, 1, thisVar);
-				toCalc.push(i);
-
-			} else {
-				variableInfo.splice(i, 1);
-				i--;
 			}
-		}
-
-		calcVariables(toCalc);
-	},
-
-	// Check if we have any variables to deal with
-	exist = function () {
-		return variables.length > 0;
-	},
-
-	calcVariables = function (toCalc) {
-		var lastLength, checkDefault,
-			thisVar, i;
-
-		// goes through all variables and attempts to calculate their value
-		// may loop several times if variables require other variable values to be ready before calculating their value
-		// stops when no. var values calculated is no longer increasing - either all done or some vars can't be calculated (circular calculations or referencing non-existant vars)
-		while (toCalc.length > 0 && (toCalc.length != lastLength || checkDefault == true)) {
-			lastLength = toCalc.length;
 
 			for (i=0; i<toCalc.length; i++) {
-				thisVar = calcVar(variableInfo[toCalc[i]], false, checkDefault);
-				if (thisVar.ok == true) {
-					thisVar.requiredBy = [];
-					variables.push(thisVar);
-					toCalc.splice(i,1);
-					i--;
-					if (thisVar.default == true) {
-						checkDefault = false;
-					}
-				} else if (thisVar.ok == false) {
-					variableErrors.push(thisVar);
-					toCalc.splice(i,1);
-					i--;
-				}
+				thisVar = variableInfo[toCalc[i]];
+				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "undef", "References an undefined variable");
+				variableErrors.push(thisVar);
+				toCalc.splice(i,1);
+				i--;
+			}
 
-				if (i + 1 == toCalc.length && toCalc.length == lastLength) {
-					checkDefault = checkDefault == true ? false : true;
+			if (authorSupport == true && (variables.length > 0 || variableErrors.length > 0)) {
+				$('#overview .titles').prepend('<span class="varMsg">' + '<a onclick="XBOOTSTRAP.VARIABLES.showVariables()" href="javascript:void(0)" class="alertMsg">' + getLangInfo(languageData.find("authorVars")[0], "label", "View variable data") + '</a></span>');
+			}
+		},
+
+		// function calculates the value of any author set variables
+		calcVar = function (thisVar, recalc, checkDefault) {
+			thisVar.ok = undefined;
+
+			// calculate min / max / step values
+			var data = {min:thisVar.data[2], max:thisVar.data[3], step:thisVar.data[4]},
+				exclude = [], index;
+
+			for (var key in data) {
+				if (Object.prototype.hasOwnProperty.call(data, key)) {
+					// check for use of other variables & keep track of which are required
+					if (data[key] != undefined && ((thisVar.data[0] == undefined && thisVar.data[1].length == 0) || key != "step")) {
+						var info = getVarValues(data[key], thisVar.name);
+						data[key] = info[0];
+						if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
+
+						thisVar.ok = info[2];
+						if (thisVar.ok != true) { // a variable needed doesn't exist / hasn't been calculated yet
+							break;
+						} else {
+							data[key] = Number(data[key]);
+						}
+					}
 				}
 			}
-		}
 
-		for (i=0; i<toCalc.length; i++) {
-			thisVar = variableInfo[toCalc[i]];
-			thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "undef", "References an undefined variable");
-			variableErrors.push(thisVar);
-			toCalc.splice(i,1);
-			i--;
-		}
-
-		if (authorSupport == true && (variables.length > 0 || variableErrors.length > 0)) {
-			$('#overview .titles').prepend('<span class="varMsg">' + '<a onclick="XBOOTSTRAP.VARIABLES.showVariables()" href="javascript:void(0)" class="alertMsg">' + getLangInfo(languageData.find("authorVars")[0], "label", "View variable data") + '</a></span>');
-		}
-	},
-
-	// function calculates the value of any author set variables
-	calcVar = function (thisVar, recalc, checkDefault) {
-		thisVar.ok = undefined;
-
-		// calculate min / max / step values
-		var data = {min:thisVar.data[2], max:thisVar.data[3], step:thisVar.data[4]},
-			exclude = [], index;
-
-		for (var key in data) {
-			if (Object.prototype.hasOwnProperty.call(data, key)) {
+			// calculate exclude values
+			if ((thisVar.ok == true || thisVar.ok == undefined) && thisVar.data[8].length > 0) {
+				exclude = thisVar.data[8].slice();
 				// check for use of other variables & keep track of which are required
-				if (data[key] != undefined && ((thisVar.data[0] == undefined && thisVar.data[1].length == 0) || key != "step")) {
-					var info = getVarValues(data[key], thisVar.name);
-					data[key] = info[0];
+				for (var i=0; i<exclude.length; i++) {
+					var info = getVarValues(exclude[i], thisVar.name);
+					exclude.splice(i, 1, info[0]);
 					if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
 
 					thisVar.ok = info[2];
-					if (thisVar.ok != true) { // a variable needed doesn't exist / hasn't been calculated yet
+					if (info[2] != true) {  // a variable needed doesn't exist / hasn't been calculated yet
 						break;
-					} else {
-						data[key] = Number(data[key]);
-					}
-				}
-			}
-		}
 
-		// calculate exclude values
-		if ((thisVar.ok == true || thisVar.ok == undefined) && thisVar.data[8].length > 0) {
-			exclude = thisVar.data[8].slice();
-			// check for use of other variables & keep track of which are required
-			for (var i=0; i<exclude.length; i++) {
-				var info = getVarValues(exclude[i], thisVar.name);
-				exclude.splice(i, 1, info[0]);
-				if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
-
-				thisVar.ok = info[2];
-				if (info[2] != true) {  // a variable needed doesn't exist / hasn't been calculated yet
-					break;
-
-				} else if (typeof exclude[i] === "string" && exclude[i].indexOf("&&") != -1) {
-					// it's a range e.g. -2<&&<2 or -2<=&&<=2
-					var temp = exclude[i].split("&&").filter(function (a) { return a.indexOf("<") > -1 || a.indexOf(">") > -1; });
-					if (temp.length == 2) {
-						temp.splice(0, 1, temp[0] + "[" + thisVar.name + "]");
-						temp.splice(1, 1, "[" + thisVar.name + "]" + temp[1]);
-						exclude.splice(i, 1, temp);
-					}
-				}
-			}
-		}
-
-		// no missing dependancies so far
-		if (thisVar.ok == true || thisVar.ok == undefined) {
-
-			if (data.min != undefined && data.max != undefined && data.min > data.max) {
-				// fail because min > max
-				thisVar.ok = false;
-				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "minMax", "min > max") + " (" + data.min + " > " + data.max + ")";
-
-			} else if (thisVar.data[0] != undefined || thisVar.data[1].length > 0) {
-				if (thisVar.data[0] != undefined) {
-					// FIXED VALUE
-					thisVar.type = "fixed";
-					thisVar.value = thisVar.data[0];
-
-					// check for use of other variables & keep track of which are required
-					var info = getVarValues(thisVar.value, thisVar.name);
-					thisVar.value = info[0];
-					if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
-					thisVar.ok = info[2];
-
-				} else if (thisVar.data[1].length > 0) {
-					// RANDOM FROM LIST
-					thisVar.type = "random";
-
-					index = Math.floor(Math.random()*thisVar.data[1].length);
-					thisVar.value = thisVar.data[1][index];
-
-					// check for use of other variables & keep track of which are required
-					var info = getVarValues(thisVar.value, thisVar.name);
-					thisVar.value = info[0];
-					if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
-					thisVar.ok = info[2];
-
-				}
-
-				if (thisVar.ok == true) {
-					if (data.min != undefined && data.min > thisVar.value) {
-						// fail because value < min
-						if (thisVar.type == "random") {
-							thisVar.ok = "retry";
-						} else {
-							thisVar.ok = false;
+					} else if (typeof exclude[i] === "string" && exclude[i].indexOf("&&") != -1) {
+						// it's a range e.g. -2<&&<2 or -2<=&&<=2
+						var temp = exclude[i].split("&&").filter(function (a) { return a.indexOf("<") > -1 || a.indexOf(">") > -1; });
+						if (temp.length == 2) {
+							temp.splice(0, 1, temp[0] + "[" + thisVar.name + "]");
+							temp.splice(1, 1, "[" + thisVar.name + "]" + temp[1]);
+							exclude.splice(i, 1, temp);
 						}
-						thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "valueMin", "value < min") + " (" + thisVar.value + " < " + data.min + ")";
-
-					} else if (data.max != undefined && data.max < thisVar.value) {
-						// fail because value > max
-						if (thisVar.type == "random") {
-							thisVar.ok = "retry";
-						} else {
-							thisVar.ok = false;
-						}
-						thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "valueMax", "value > max") + " (" + thisVar.value + " > " + data.max + ")";
 					}
-				}
-
-			} else if (data.min != undefined || data.max != undefined) { // from max & min
-				// RANDOM BETWEEN MIN & MAX VALUES
-				thisVar.type = "minMax";
-
-				// uses defaults of min=0 & max=100 if only min or max are set
-				if (data.min == undefined) {
-					data.min  = 0;
-				} else if (data.max == undefined) {
-					data.max = 100;
-				}
-
-				// use default of 1 for step
-				if (data.step == undefined) {
-					data.step = 1;
-				}
-
-				var maxDecimal = Math.max(Math.floor(data.min) === data.min ? 0 : data.min.toString().split(".")[1].length || 0, Math.floor(data.step) === data.step ? 0 : data.step.toString().split(".")[1].length || 0);
-				thisVar.value = Math.floor(Math.random()*(((data.max - data.min) / data.step) + 1)) * data.step + data.min;
-				if (thisVar.value > data.max) { thisVar.value = thisVar.value - data.step; } // can be over max if step doesn't take to exact max number - adjust for this
-				thisVar.value = thisVar.value.toFixed(maxDecimal); // forces correct decimal num - should work without this but occasionally it ends up with e.g. 1.1999999999999.... instead of 1.2
-				thisVar.ok = true;
-
-			} else if (thisVar.type == undefined) {
-				thisVar.ok = false;
-				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "none", "No variable data");
-			}
-		}
-
-		if (thisVar.ok == true && $.isNumeric(Number(thisVar.value))) {
-			// to significant figure
-			if ($.isNumeric(Number(thisVar.data[6]))) {
-				thisVar.value = Number(thisVar.value).toPrecision(Number(thisVar.data[6])).includes('e') ? parseFloat(Number(thisVar.value).toPrecision(Number(thisVar.data[6]))) : Number(thisVar.value).toPrecision(Number(thisVar.data[6]));
-			}
-			// to decimal place
-			if ($.isNumeric(Number(thisVar.data[5]))) {
-				thisVar.value = Number(thisVar.value).toFixed(Number(thisVar.data[5]));
-				if (thisVar.data[7] != "true") {
-					// remove trailing zeros
-					thisVar.value = Number(thisVar.value);
-				}
-			}
-		}
-
-		// check value isn't one that should be excluded
-		if (thisVar.ok == true) {
-			for (var i=0; i<exclude.length; i++) {
-				var clash = false;
-				if (typeof exclude[i] == "number") {
-					if (exclude[i] == thisVar.value) {
-						clash = true;
-					}
-
-				// it's an exclude range
-				} else if (typeof exclude[i] == "object") {
-					for (var j=0; j<exclude[i].length; j++) {
-						exclude[i].splice(j, 1, exclude[i][j].replace("[" + thisVar.name + "]", thisVar.value));
-					}
-					if (eval(exclude[i][0]) && eval(exclude[i][1])) {
-						clash = true;
-					}
-				}
-
-				if (clash == true) {
-					if (thisVar.type == "fixed") {
-						thisVar.ok = false;
-						thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "exclude", "{n} is excluded").replace("{n}", thisVar.value);
-					} else {
-						thisVar.ok = "retry";
-						thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "exclude", "{n} is excluded").replace("{n}", thisVar.value);
-					}
-					break;
 				}
 			}
 
-		} else if (thisVar.ok == false && thisVar.info == undefined) {
-			thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "circular", "Circular variable reference");
-		}
+			// no missing dependancies so far
+			if (thisVar.ok == true || thisVar.ok == undefined) {
 
-		// only retry random if there's a value that hasn't already failed
-		if (thisVar.ok == "retry" && thisVar.type == "random") {
-			thisVar.data[1].splice(index, 1);
-			if (thisVar.data[1].length == 0) {
-				thisVar.ok = false;
-				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "none", "All possible values are excluded or fall outside the min & max range");
-			}
-		}
-
-		// retry multiple times to see if we can get a valid value
-		if (thisVar.ok == "retry") {
-			var attempts = 100;
-
-			if (recalc != true) {
-				var counter = 0;
-				do {
-					thisVar = calcVar(thisVar, true);
-					counter++;
-				} while (counter < attempts && thisVar.ok == "retry");
-
-				if (thisVar.ok == "retry") {
+				if (data.min != undefined && data.max != undefined && data.min > data.max) {
+					// fail because min > max
 					thisVar.ok = false;
-					thisVar.info = " " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "none2", "{n} attempts have not returned an accepted value").replace("{n}", attempts);
-				} else if (thisVar.ok == true) {
-					thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "attempts", "{n} attempts to calculate a valid value").replace("{n}", (counter + 1));
+					thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "minMax", "min > max") + " (" + data.min + " > " + data.max + ")";
+
+				} else if (thisVar.data[0] != undefined || thisVar.data[1].length > 0) {
+					if (thisVar.data[0] != undefined) {
+						// FIXED VALUE
+						thisVar.type = "fixed";
+						thisVar.value = thisVar.data[0];
+
+						// check for use of other variables & keep track of which are required
+						var info = getVarValues(thisVar.value, thisVar.name);
+						thisVar.value = info[0];
+						if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
+						thisVar.ok = info[2];
+
+					} else if (thisVar.data[1].length > 0) {
+						// RANDOM FROM LIST
+						thisVar.type = "random";
+
+						index = Math.floor(Math.random()*thisVar.data[1].length);
+						thisVar.value = thisVar.data[1][index];
+
+						// check for use of other variables & keep track of which are required
+						var info = getVarValues(thisVar.value, thisVar.name);
+						thisVar.value = info[0];
+						if (info[1].length > 0) { thisVar.requires = thisVar.requires.concat(info[1].filter(function (item) { return thisVar.requires.indexOf(item) < 0; })); }
+						thisVar.ok = info[2];
+
+					}
+
+					if (thisVar.ok == true) {
+						if (data.min != undefined && data.min > thisVar.value) {
+							// fail because value < min
+							if (thisVar.type == "random") {
+								thisVar.ok = "retry";
+							} else {
+								thisVar.ok = false;
+							}
+							thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "valueMin", "value < min") + " (" + thisVar.value + " < " + data.min + ")";
+
+						} else if (data.max != undefined && data.max < thisVar.value) {
+							// fail because value > max
+							if (thisVar.type == "random") {
+								thisVar.ok = "retry";
+							} else {
+								thisVar.ok = false;
+							}
+							thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "valueMax", "value > max") + " (" + thisVar.value + " > " + data.max + ")";
+						}
+					}
+
+				} else if (data.min != undefined || data.max != undefined) { // from max & min
+					// RANDOM BETWEEN MIN & MAX VALUES
+					thisVar.type = "minMax";
+
+					// uses defaults of min=0 & max=100 if only min or max are set
+					if (data.min == undefined) {
+						data.min  = 0;
+					} else if (data.max == undefined) {
+						data.max = 100;
+					}
+
+					// use default of 1 for step
+					if (data.step == undefined) {
+						data.step = 1;
+					}
+
+					var maxDecimal = Math.max(Math.floor(data.min) === data.min ? 0 : data.min.toString().split(".")[1].length || 0, Math.floor(data.step) === data.step ? 0 : data.step.toString().split(".")[1].length || 0);
+					thisVar.value = Math.floor(Math.random()*(((data.max - data.min) / data.step) + 1)) * data.step + data.min;
+					if (thisVar.value > data.max) { thisVar.value = thisVar.value - data.step; } // can be over max if step doesn't take to exact max number - adjust for this
+					thisVar.value = thisVar.value.toFixed(maxDecimal); // forces correct decimal num - should work without this but occasionally it ends up with e.g. 1.1999999999999.... instead of 1.2
+					thisVar.ok = true;
+
+				} else if (thisVar.type == undefined) {
+					thisVar.ok = false;
+					thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "none", "No variable data");
 				}
 			}
-		}
 
-		// fallback to default
-		if (thisVar.data[9] != undefined && (thisVar.ok == false || checkDefault == true)) {
-			try {
-				var sum = eval(thisVar.data[9]);
-				thisVar.value = sum;
-			} catch (e) {
-				thisVar.value = thisVar.data[9];
+			if (thisVar.ok == true && $.isNumeric(Number(thisVar.value))) {
+				// to significant figure
+				if ($.isNumeric(Number(thisVar.data[6]))) {
+					thisVar.value = Number(thisVar.value).toPrecision(Number(thisVar.data[6])).includes('e') ? parseFloat(Number(thisVar.value).toPrecision(Number(thisVar.data[6]))) : Number(thisVar.value).toPrecision(Number(thisVar.data[6]));
+				}
+				// to decimal place
+				if ($.isNumeric(Number(thisVar.data[5]))) {
+					thisVar.value = Number(thisVar.value).toFixed(Number(thisVar.data[5]));
+					if (thisVar.data[7] != "true") {
+						// remove trailing zeros
+						thisVar.value = Number(thisVar.value);
+					}
+				}
 			}
-			thisVar.requiredBy = [];
-			thisVar.default = true;
-			thisVar.ok = true;
-			thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "default", "Fallback to default value");
-		}
 
-		return thisVar;
-	},
+			// check value isn't one that should be excluded
+			if (thisVar.ok == true) {
+				for (var i=0; i<exclude.length; i++) {
+					var clash = false;
+					if (typeof exclude[i] == "number") {
+						if (exclude[i] == thisVar.value) {
+							clash = true;
+						}
 
-	// function updates a variable update
-	setVariable = function (name, value) {
-		var dependants;
+						// it's an exclude range
+					} else if (typeof exclude[i] == "object") {
+						for (var j=0; j<exclude[i].length; j++) {
+							exclude[i].splice(j, 1, exclude[i][j].replace("[" + thisVar.name + "]", thisVar.value));
+						}
+						if (eval(exclude[i][0]) && eval(exclude[i][1])) {
+							clash = true;
+						}
+					}
 
-		for (var i=0; i<variables.length; i++) {
-			if (variables[i].name == name) {
-				variables[i].value = checkDecimalSeparator(value, true);
-				dependants = variables[i].requiredBy;
-				break;
-			}
-		}
-
-		return dependants;
-	},
-
-	// function updates all variables on screen with the current value
-	updateVariable = function () {
-
-		if (varsChanged == true) {
-
-			for (var i=0; i<$('.x_var').length; i++) {
-
-				var $thisVarSpan = $($('.x_var')[i]),
-					classes = $thisVarSpan.attr('class').split(' '),
-					varName;
-
-				for (var j=0; j<classes.length; j++) {
-					if (classes[j].indexOf('x_var_') == 0) {
-						varName = classes[j].substring(6);
+					if (clash == true) {
+						if (thisVar.type == "fixed") {
+							thisVar.ok = false;
+							thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "exclude", "{n} is excluded").replace("{n}", thisVar.value);
+						} else {
+							thisVar.ok = "retry";
+							thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "invalid", "Invalid value") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "exclude", "{n} is excluded").replace("{n}", thisVar.value);
+						}
 						break;
 					}
 				}
 
-				if (varName != '') {
-					for (var j=0; j<variables.length; j++) {
-						if (variables[j].name == varName) {
-							$thisVarSpan.html(checkDecimalSeparator(variables[j].value));
+			} else if (thisVar.ok == false && thisVar.info == undefined) {
+				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("error")[0], "unable", "Unable to calculate") + ": " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "circular", "Circular variable reference");
+			}
+
+			// only retry random if there's a value that hasn't already failed
+			if (thisVar.ok == "retry" && thisVar.type == "random") {
+				thisVar.data[1].splice(index, 1);
+				if (thisVar.data[1].length == 0) {
+					thisVar.ok = false;
+					thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "none", "All possible values are excluded or fall outside the min & max range");
+				}
+			}
+
+			// retry multiple times to see if we can get a valid value
+			if (thisVar.ok == "retry") {
+				var attempts = 100;
+
+				if (recalc != true) {
+					var counter = 0;
+					do {
+						thisVar = calcVar(thisVar, true);
+						counter++;
+					} while (counter < attempts && thisVar.ok == "retry");
+
+					if (thisVar.ok == "retry") {
+						thisVar.ok = false;
+						thisVar.info = " " + getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "none2", "{n} attempts have not returned an accepted value").replace("{n}", attempts);
+					} else if (thisVar.ok == true) {
+						thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "attempts", "{n} attempts to calculate a valid value").replace("{n}", (counter + 1));
+					}
+				}
+			}
+
+			// fallback to default
+			if (thisVar.data[9] != undefined && (thisVar.ok == false || checkDefault == true)) {
+				try {
+					var sum = eval(thisVar.data[9]);
+					thisVar.value = sum;
+				} catch (e) {
+					thisVar.value = thisVar.data[9];
+				}
+				thisVar.requiredBy = [];
+				thisVar.default = true;
+				thisVar.ok = true;
+				thisVar.info = getLangInfo(languageData.find("authorVarsInfo").find("info")[0], "default", "Fallback to default value");
+			}
+
+			return thisVar;
+		},
+
+		// function updates a variable update
+		setVariable = function (name, value) {
+			var dependants;
+
+			for (var i=0; i<variables.length; i++) {
+				if (variables[i].name == name) {
+					variables[i].value = checkDecimalSeparator(value, true);
+					dependants = variables[i].requiredBy;
+					break;
+				}
+			}
+
+			return dependants;
+		},
+
+		// function updates all variables on screen with the current value
+		updateVariable = function () {
+
+			if (varsChanged == true) {
+
+				for (var i=0; i<$('.x_var').length; i++) {
+
+					var $thisVarSpan = $($('.x_var')[i]),
+						classes = $thisVarSpan.attr('class').split(' '),
+						varName;
+
+					for (var j=0; j<classes.length; j++) {
+						if (classes[j].indexOf('x_var_') == 0) {
+							varName = classes[j].substring(6);
 							break;
 						}
 					}
+
+					if (varName != '') {
+						for (var j=0; j<variables.length; j++) {
+							if (variables[j].name == varName) {
+								$thisVarSpan.html(checkDecimalSeparator(variables[j].value));
+								break;
+							}
+						}
+					}
 				}
 			}
-		}
-	},
+		},
 
-	// function gets values of other variables needed for calculation and evals the value when everything's ready
-	getVarValues = function (thisValue, thisName) {
-		var requires = [];
+		// function gets values of other variables needed for calculation and evals the value when everything's ready
+		getVarValues = function (thisValue, thisName) {
+			var requires = [];
 
-		if (thisValue.indexOf("[" + thisName + "]") != -1) {
-			return [thisValue, requires, false];
-		}
+			if (thisValue.indexOf("[" + thisName + "]") != -1) {
+				return [thisValue, requires, false];
+			}
 
-		if (String(thisValue).indexOf("[") != -1) {
+			if (String(thisValue).indexOf("[") != -1) {
+				for (var i=0; i<variables.length; i++) {
+					if (thisValue.indexOf("[" + variables[i].name + "]") != -1) {
+						// keeps track of what other variables reference this so they can be recalculated together if needed
+						if (variables[i].requiredBy.indexOf(thisName) == -1) {
+							variables[i].requiredBy.push(thisName);
+						}
+						requires.push(variables[i].name);
+
+						RegExp.esc = function(str) {
+							return str.replace(/([.?*+^$[\]\\(){}|-])/g, "\\$1");
+						};
+						var regExp = new RegExp(RegExp.esc("[" + variables[i].name + "]"), "g");
+						thisValue = thisValue.replace(regExp, variables[i].value);
+						if (thisValue.indexOf("[") == -1) { break; }
+					}
+				}
+			}
+
+			try {
+				var sum = eval(thisValue);
+				return [sum, requires, true];
+			} catch (e) {
+				if (thisValue.indexOf("[") == -1) {
+					return [thisValue, requires, true]; // string
+				} else {
+					return [thisValue, requires, "variable"];
+				}
+			}
+		},
+
+		// function displays author set variables in popup when in author support mode
+		showVariables = function () {
+			var varHeadings = ["Name", "Fixed Value", "Random", "Min", "Max", "Step", "DP", "SF", "Trailing Zeros", "Exclude", "Default"];
+			var pageText = '<html><body><style>table, tr, td, th { border: 1px solid black; text-align: left; } th { background-color: LightGray; } table { border-collapse: collapse; min-width: 100%; } th, td { padding: 1em; width: ' + (100/(varHeadings.length+1)) + '%; } .alert { color: red; } td:nth-child(1), td:nth-child(2) { font-weight: bold; } </style><table>',
+				cells, temp, infoTxt;
+
+			for (var i=0; i<varHeadings.length; i++) {
+				pageText += '<th>' + getLangInfo(languageData.find("authorVars").find("item")[i], false, varHeadings[i]) + '</th>';
+				if (i == 0) {
+					pageText += '<th>' + getLangInfo(languageData.find("authorVars").find("item")[varHeadings.length], false, "Value") + '</th>';
+				}
+			}
+
 			for (var i=0; i<variables.length; i++) {
-				if (thisValue.indexOf("[" + variables[i].name + "]") != -1) {
-					// keeps track of what other variables reference this so they can be recalculated together if needed
-					if (variables[i].requiredBy.indexOf(thisName) == -1) {
-						variables[i].requiredBy.push(thisName);
+				cells = "";
+				for (var j=0; j<variables[i].data.length; j++) {
+					temp = variables[i].data[j] === undefined ? "" : variables[i].data[j];
+					cells += '<td>' + temp + '</td>';
+				}
+				infoTxt = variables[i].info == undefined ? "" : '<br/><span class="alert">' + variables[i].info + '</span>';
+				pageText += '<tr><td>' + variables[i].name + '</td><td>' + variables[i].value + infoTxt + '</td>' + cells + '</tr>';
+			}
+
+			for (var i=0; i<variableErrors.length; i++) {
+				cells = "";
+				for (var j=0; j<variableErrors[i].data.length; j++) {
+					temp = variableErrors[i].data[j] === undefined ? "" : variableErrors[i].data[j];
+					cells += '<td>' + temp + '</td>';
+				}
+				pageText += '<tr style="background-color: LightGray;"><td>' + variableErrors[i].name + '</td><td>' + variableErrors[i].info + '</td>' + cells + '</tr>';
+			}
+
+			pageText += '</table></body></html>';
+
+			window.open('','','width=300,height=450').document.write('<p style="font-family:sans-serif; font-size:12px">' + pageText + '</p>');
+		},
+
+		replaceVariables = function (tempText) {
+
+			tempText = tempText.replace(
+				new RegExp('\\[\\{(.*?)\\}(?:\\s|&nbsp;)*(?:(?:\\,(?:\\s|&nbsp;)*?(\\d+?)?))?\\]|<span class="x_var x_dyn_(.*?)">(?:.*?)</span>', 'g'),
+				function (match, contents, round, id) {
+					if (contents) {
+						id = dynamicID++;
+						dynamicCalcs[id] = [contents, round];
 					}
-					requires.push(variables[i].name);
 
-					RegExp.esc = function(str) {
-						return str.replace(/([.?*+^$[\]\\(){}|-])/g, "\\$1");
-					};
-					var regExp = new RegExp(RegExp.esc("[" + variables[i].name + "]"), "g");
-					thisValue = thisValue.replace(regExp, variables[i].value);
-					if (thisValue.indexOf("[") == -1) { break; }
-				}
-			}
-		}
+					var result = variables.reduce(function(accumulator, variable) {
+						// Use the stored numeric format for arithmetic; localize only the result.
+						return accumulator.replace(new RegExp('\\[' + variable.name + '\\]', 'g'), variable.value);
+					}, dynamicCalcs[id][0]);
+					round = dynamicCalcs[id][1];
 
-		try {
-			var sum = eval(thisValue);
-			return [sum, requires, true];
-		} catch (e) {
-			if (thisValue.indexOf("[") == -1) {
-				return [thisValue, requires, true]; // string
-			} else {
-				return [thisValue, requires, "variable"];
-			}
-		}
-	},
-
-	// function displays author set variables in popup when in author support mode
-	showVariables = function () {
-		var varHeadings = ["Name", "Fixed Value", "Random", "Min", "Max", "Step", "DP", "SF", "Trailing Zeros", "Exclude", "Default"];
-		var pageText = '<html><body><style>table, tr, td, th { border: 1px solid black; text-align: left; } th { background-color: LightGray; } table { border-collapse: collapse; min-width: 100%; } th, td { padding: 1em; width: ' + (100/(varHeadings.length+1)) + '%; } .alert { color: red; } td:nth-child(1), td:nth-child(2) { font-weight: bold; } </style><table>',
-			cells, temp, infoTxt;
-
-		for (var i=0; i<varHeadings.length; i++) {
-			pageText += '<th>' + getLangInfo(languageData.find("authorVars").find("item")[i], false, varHeadings[i]) + '</th>';
-			if (i == 0) {
-				pageText += '<th>' + getLangInfo(languageData.find("authorVars").find("item")[varHeadings.length], false, "Value") + '</th>';
-			}
-		}
-
-		for (var i=0; i<variables.length; i++) {
-			cells = "";
-			for (var j=0; j<variables[i].data.length; j++) {
-				temp = variables[i].data[j] === undefined ? "" : variables[i].data[j];
-				cells += '<td>' + temp + '</td>';
-			}
-			infoTxt = variables[i].info == undefined ? "" : '<br/><span class="alert">' + variables[i].info + '</span>';
-			pageText += '<tr><td>' + variables[i].name + '</td><td>' + variables[i].value + infoTxt + '</td>' + cells + '</tr>';
-		}
-
-		for (var i=0; i<variableErrors.length; i++) {
-			cells = "";
-			for (var j=0; j<variableErrors[i].data.length; j++) {
-				temp = variableErrors[i].data[j] === undefined ? "" : variableErrors[i].data[j];
-				cells += '<td>' + temp + '</td>';
-			}
-			pageText += '<tr style="background-color: LightGray;"><td>' + variableErrors[i].name + '</td><td>' + variableErrors[i].info + '</td>' + cells + '</tr>';
-		}
-
-		pageText += '</table></body></html>';
-
-		window.open('','','width=300,height=450').document.write('<p style="font-family:sans-serif; font-size:12px">' + pageText + '</p>');
-	},
-
-	replaceVariables = function (tempText) {
-
-		tempText = tempText.replace(
-			new RegExp('\\[\\{(.*?)\\}(?:\\s|&nbsp;)*(?:(?:\\,(?:\\s|&nbsp;)*?(\\d+?)?))?\\]|<span class="x_var x_dyn_(.*?)">(?:.*?)</span>', 'g'),
-			function (match, contents, round, id) {
-				if (contents) {
-					id = dynamicID++;
-					dynamicCalcs[id] = [contents, round];
-				}
-
-				var result = variables.reduce(function(accumulator, variable) {
-					return accumulator.replace(new RegExp('\\[' + variable.name + '\\]', 'g'), checkDecimalSeparator(variable.value));
-				}, dynamicCalcs[id][0]);
-				round = dynamicCalcs[id][1];
-
-				try {
-					var ev = eval( result );
-					result = Math.round(
-						ev * (round = Math.pow(10, round ? round  : 16))
-					) / round;
-				}
-				catch (e) {}
-
-				$('.x_dyn_' + id).html(checkDecimalSeparator(result));
-				return '<span class="x_var x_dyn_' + id + '">' + result + '</span>';
-			}
-		);
-
-		for (var k=0; k<variables.length; k++) {
-			// if it's first attempt to replace vars on this page look at vars in image, iframe, a & mathjax tags first
-			// these are simply replaced with no surrounding tag so vars can be used as image sources etc.
-			var tags = ['img', '.mathjax', 'iframe', 'a'];
-			
-			for (var p=0; p<tags.length; p++) {
-				var thisTag = tags[p];
-				
-				if (tempText.indexOf('[' + variables[k].name + ']') != -1) {
-					var $tempText = $(tempText).length == 0 ? $('<span>' + tempText + '</span>') : $(tempText);
-					for (var m=0; m<$tempText.find(thisTag).length; m++){
-						var tempTag = $tempText.find(thisTag)[m].outerHTML,
-							regExp2 = new RegExp('\\[' + variables[k].name + '\\]', 'g');
-						tempTag = tempTag.replace(regExp2, checkDecimalSeparator(variables[k].value));
-						$($tempText.find(thisTag)[m]).replaceWith(tempTag);
+					try {
+						var ev = eval( result );
+						result = Math.round(
+							ev * (round = Math.pow(10, round ? round  : 16))
+						) / round;
 					}
-					tempText = $tempText.map(function(){ return this.outerHTML; }).get().join('');
+					catch (e) {}
+
+					result = checkDecimalSeparator(result);
+					$('.x_dyn_' + id).html(result);
+					return '<span class="x_var x_dyn_' + id + '">' + result + '</span>';
+				}
+			);
+
+			for (var k=0; k<variables.length; k++) {
+				// if it's first attempt to replace vars on this page look at vars in image, iframe, a & mathjax tags first
+				// these are simply replaced with no surrounding tag so vars can be used as image sources etc.
+				var tags = ['img', '.mathjax', 'iframe', 'a'];
+
+				for (var p=0; p<tags.length; p++) {
+					var thisTag = tags[p];
+
+					if (tempText.indexOf('[' + variables[k].name + ']') != -1) {
+						// Parse inside a container to retain text nodes and include root tags in find().
+						const $tempText = $('<div>').html(tempText);
+						for (var m=0; m<$tempText.find(thisTag).length; m++){
+							var tempTag = $tempText.find(thisTag)[m].outerHTML,
+								regExp2 = new RegExp('\\[' + variables[k].name + '\\]', 'g');
+							tempTag = tempTag.replace(regExp2, checkDecimalSeparator(variables[k].value));
+							$($tempText.find(thisTag)[m]).replaceWith(tempTag);
+						}
+						tempText = $tempText.html();
+					}
+				}
+
+				// replace with the variable text (this looks at both original variable mark up (e.g. [a]) & the tag it's replaced with as it might be updating a variable value that's already been inserted)
+				var regExp = new RegExp('\\[' + variables[k].name + '\\]|<span class="x_var x_var_' + variables[k].name + '">(.*?)</span>', 'g');
+				tempText = tempText.replace(regExp, '<span class="x_var x_var_' + variables[k].name + '">' + checkDecimalSeparator(variables[k].value) + '</span>');
+
+				// replace with a text input field which the end user can use to set the value of the variable
+				regExp = new RegExp('\\[=' + variables[k].name + '\\]', 'g');
+				tempText = tempText.replace(regExp, '<input type="text" name="' + variables[k].name + '" class="x_varInput">');
+
+				// this format of the text input field has specified a default value
+				regExp = new RegExp('\\[=' + variables[k].name + ':(.*?)\\]', 'g');
+
+				var matches = tempText.match(regExp);
+				if (matches != null) {
+					for (var m=0; m<matches.length; m++) {
+						tempText = tempText.replace(matches[m], '<input type="text" name="' + variables[k].name + '" class="x_varInput" placeholder="' + matches[m].substring(matches[m].indexOf(':')+1, matches[m].length-1) + '">');
+					}
 				}
 			}
 
-			// replace with the variable text (this looks at both original variable mark up (e.g. [a]) & the tag it's replaced with as it might be updating a variable value that's already been inserted)
-			var regExp = new RegExp('\\[' + variables[k].name + '\\]|<span class="x_var x_var_' + variables[k].name + '">(.*?)</span>', 'g');
-			tempText = tempText.replace(regExp, '<span class="x_var x_var_' + variables[k].name + '">' + checkDecimalSeparator(variables[k].value) + '</span>');
+			// replace with a submit button which will submit all the new variable values entered on the page
+			var submitBtnLabel = getLangInfo(languageData.find("submitBtnLabel")[0], "label", "Submit");
+			var regExp = new RegExp('\\[\\+submit\\]', 'g');
+			tempText = tempText.replace(regExp, '<input type="submit" value="' + submitBtnLabel + '" class="x_varSubmit">');
 
-			// replace with a text input field which the end user can use to set the value of the variable
-			regExp = new RegExp('\\[=' + variables[k].name + '\\]', 'g');
-			tempText = tempText.replace(regExp, '<input type="text" name="' + variables[k].name + '" class="x_varInput">');
-
-			// this format of the text input field has specified a default value
-			regExp = new RegExp('\\[=' + variables[k].name + ':(.*?)\\]', 'g');
+			// this format of the submit button has specified a default value
+			regExp = new RegExp('\\[\\+submit:(.*?)\\]', 'g');
 
 			var matches = tempText.match(regExp);
 			if (matches != null) {
 				for (var m=0; m<matches.length; m++) {
-					tempText = tempText.replace(matches[m], '<input type="text" name="' + variables[k].name + '" class="x_varInput" placeholder="' + matches[m].substring(matches[m].indexOf(':')+1, matches[m].length-1) + '">');
+					tempText = tempText.replace(matches[m], '<input type="submit" value="' + matches[m].substring(matches[m].indexOf(':')+1, matches[m].length-1) + '" class="x_varSubmit">');
 				}
 			}
-		}
 
-		// replace with a submit button which will submit all the new variable values entered on the page
-		var submitBtnLabel = getLangInfo(languageData.find("submitBtnLabel")[0], "label", "Submit");
-		var regExp = new RegExp('\\[\\+submit\\]', 'g');
-		tempText = tempText.replace(regExp, '<input type="submit" value="' + submitBtnLabel + '" class="x_varSubmit">');
+			return tempText;
+		},
 
-		// this format of the submit button has specified a default value
-		regExp = new RegExp('\\[\\+submit:(.*?)\\]', 'g');
+		handleSubmitButton = function () {
+			// is there a submit button & at least one variable input?
+			if ($('.x_varSubmit').length > 0 && $('.x_varInput').length > 0) {
+				$('.x_varSubmit').click(function() {
+					var dependants = [],
+						changed = [],
+						i, j, k;
 
-		var matches = tempText.match(regExp);
-		if (matches != null) {
-			for (var m=0; m<matches.length; m++) {
-				tempText = tempText.replace(matches[m], '<input type="submit" value="' + matches[m].substring(matches[m].indexOf(':')+1, matches[m].length-1) + '" class="x_varSubmit">');
-			}
-		}
-
-		return tempText;
-	},
-
-	handleSubmitButton = function () {
-		// is there a submit button & at least one variable input?
-		if ($('.x_varSubmit').length > 0 && $('.x_varInput').length > 0) {
-			$('.x_varSubmit').click(function() {
-				var dependants = [],
-					changed = [],
-					i, j, k;
-
-				// update the variables changed via text fields
-				for (i=0; i<$('.x_varInput').length; i++) {
-					if ($('.x_varInput')[i].value != '') {
-						changed.push($('.x_varInput')[i].name);
-						var temp = setVariable($('.x_varInput')[i].name, $('.x_varInput')[i].value);
-						if (temp.length > 0) {
-							$.merge(dependants, temp);
+					// update the variables changed via text fields
+					for (i=0; i<$('.x_varInput').length; i++) {
+						if ($('.x_varInput')[i].value != '') {
+							changed.push($('.x_varInput')[i].name);
+							var temp = setVariable($('.x_varInput')[i].name, $('.x_varInput')[i].value);
+							if (temp.length > 0) {
+								$.merge(dependants, temp);
+							}
 						}
 					}
-				}
 
-				// as well as updating any variables that have been directly changed there may be dependants of those variables to change too
-				if (dependants.length > 0) {
-					dependants = dependants.filter(function(a){if (!this[a]) {this[a] = 1; return a;}},{});
+					// as well as updating any variables that have been directly changed there may be dependants of those variables to change too
+					if (dependants.length > 0) {
+						dependants = dependants.filter(function(a){if (!this[a]) {this[a] = 1; return a;}},{});
 
-					for (i=0; i<dependants.length; i++) {
-						for (j=0; j<variables.length; j++) {
-							if (dependants[i] == variables[j].name) {
-								for (k=0; k<variables[j].requiredBy.length; k++) {
-									if ($.inArray(variables[j].requiredBy[k], dependants) == -1) {
-										dependants.push(variables[j].requiredBy[k]);
+						for (i=0; i<dependants.length; i++) {
+							for (j=0; j<variables.length; j++) {
+								if (dependants[i] == variables[j].name) {
+									for (k=0; k<variables[j].requiredBy.length; k++) {
+										if ($.inArray(variables[j].requiredBy[k], dependants) == -1) {
+											dependants.push(variables[j].requiredBy[k]);
+										}
 									}
 								}
 							}
 						}
+
+						var toCalc = [];
+						for (i=0; i<variableInfo.length; i++) {
+							if ($.inArray(variableInfo[i].name, dependants) > -1) {
+								changed.push(variableInfo[i].name);
+								toCalc.push(i);
+
+								// clear current variable value
+								for (k=0; k<variables.length; k++) {
+									if (variableInfo[i].name == variables[k].name) {
+										variables.splice(k,1);
+										break;
+									}
+								}
+							}
+						}
+
+						calcVariables(toCalc);
 					}
 
-					var toCalc = [];
-					for (i=0; i<variableInfo.length; i++) {
-						if ($.inArray(variableInfo[i].name, dependants) > -1) {
-							changed.push(variableInfo[i].name);
-							toCalc.push(i);
-
-							// clear current variable value
-							for (k=0; k<variables.length; k++) {
-								if (variableInfo[i].name == variables[k].name) {
-									variables.splice(k,1);
-									break;
+					// should this page be immediately updated to show changes to the variable values?
+					if ($(data).find('page').eq(currentPage).attr('varUpdate') != 'false') {
+						for (i=0; i<variables.length; i++) {
+							for (j=0; j<changed.length; j++) {
+								if (variables[i].name == changed[j]) {
+									$('.x_var_' + variables[i].name).html(checkDecimalSeparator(variables[i].value));
 								}
 							}
 						}
 					}
 
-					calcVariables(toCalc);
-				}
-
-				// should this page be immediately updated to show changes to the variable values?
-				if ($(data).find('page').eq(currentPage).attr('varUpdate') != 'false') {
-					for (i=0; i<variables.length; i++) {
-						for (j=0; j<changed.length; j++) {
-							if (variables[i].name == changed[j]) {
-								$('.x_var_' + variables[i].name).html(checkDecimalSeparator(variables[i].value));
-							}
-						}
+					// submit confirmation message
+					if (changed.length > 0) {
+						varsChanged = true;
+						alert($(data).find('page').eq(currentPage).attr('varConfirm') != undefined && $(data).find('page').eq(currentPage).attr('varConfirm') != '' ? $(data).find('page').eq(currentPage).attr('varConfirm') : getLangInfo(languageData.find("submitConfirmMsg")[0], "label", "Your answers have been submitted"));
 					}
-				}
-
-				// submit confirmation message
-				if (changed.length > 0) {
-					varsChanged = true;
-					alert($(data).find('page').eq(currentPage).attr('varConfirm') != undefined && $(data).find('page').eq(currentPage).attr('varConfirm') != '' ? $(data).find('page').eq(currentPage).attr('varConfirm') : getLangInfo(languageData.find("submitConfirmMsg")[0], "label", "Your answers have been submitted"));
-				}
-			});
-		}
-	};
+				});
+			}
+		};
 
 	// make some public methods
-    self.init = init;
+	self.init = init;
 	self.exist = exist;
 	self.handleSubmitButton = handleSubmitButton;
 	self.replaceVariables = replaceVariables;
 	self.showVariables = showVariables;
 	self.updateVariable = updateVariable;
 
-return parent; })(jQuery, XBOOTSTRAP || {});
+	return parent; })(jQuery, XBOOTSTRAP || {});
 
 
 // _____ GLOBAL VARIABLES _____
 // allows surfacing of any global variables
 
 var XBOOTSTRAP = (function ($, parent) { var self = parent.GLOBALVARS = {};
-
 	var	replaceGlobalVars = function (tempText) {
-		var regExp = new RegExp('\\{(.*?)\\}', 'g');
-
-		var matches = tempText.match(regExp);
-		if (matches != null) {
-			for (var m=0; m<matches.length; m++) {
-				try {
-					tempText = tempText.replace(matches[m], '<span class="x_globalVar">' + eval(matches[m]) + '</span>');
-				} catch (e){}
+		if ($(data).find('learningObject').attr('globalVars') == 'true') {
+			var regExp = new RegExp('\\{(.*?)\\}', 'g');
+			var matches = tempText.match(regExp);
+			if (matches != null) {
+				for (var m = 0; m < matches.length; m++) {
+					try {
+						tempText = tempText.replace(matches[m], '<span class="x_globalVar">' + eval(matches[m]) + '</span>');
+					} catch (e) {
+					}
+				}
 			}
 		}
 
@@ -4536,4 +5393,144 @@ var XBOOTSTRAP = (function ($, parent) { var self = parent.GLOBALVARS = {};
 	// make some public methods
 	self.replaceGlobalVars = replaceGlobalVars;
 
-return parent; })(jQuery, XBOOTSTRAP || {});
+	return parent; })(jQuery, XBOOTSTRAP || {});
+
+//scroll reveal code
+// Global state variables
+var scrollRevealObserver = null;
+var scrollRevealLastScrollY = 0;
+var scrollRevealAlwaysVisibleCount = $(data).find("learningObject").attr("scrollRevealStatic");
+var scrollRevealSuppressRewind = false;
+var scrollRevealTimer = null;
+
+function scrollRevealSuspendRewind(delay = 600) {
+	scrollRevealSuppressRewind = true;
+	clearTimeout(scrollRevealTimer);
+	scrollRevealTimer = setTimeout(() => {
+		scrollRevealSuppressRewind = false;
+	}, delay);
+}
+
+// Initialise ScrollReveal
+function scrollRevealInit() {
+	scrollRevealRefresh();
+}
+
+// Refresh logic
+function scrollRevealRefresh() {
+
+	// Read optional author setting
+	const value = parseInt(
+		$(data).find("learningObject").attr("scrollRevealStatic"),
+		10
+	);
+
+	scrollRevealAlwaysVisibleCount =
+		Number.isInteger(value) && value >= 0
+			? value
+			: 2;
+
+	// Find all reveal sections on the current page
+	const sections = Array.from(
+		document.querySelectorAll("#mainContent section")
+	);
+
+	if (!sections.length) return;
+
+	// Reset state
+	sections.forEach(section => {
+		section.classList.remove("visible");
+	});
+
+	// Sections that should always be visible
+	const alwaysVisible = new Set(
+		sections.slice(0, scrollRevealAlwaysVisibleCount)
+	);
+
+	alwaysVisible.forEach(section =>
+		section.classList.add("visible")
+	);
+
+	// Reset scroll tracking
+	scrollRevealLastScrollY = window.scrollY;
+
+	// Create observer once (optimised)
+	if (!scrollRevealObserver) {
+
+		scrollRevealObserver = new IntersectionObserver((entries) => {
+
+			const scrollingDown = window.scrollY > scrollRevealLastScrollY;
+
+			entries.forEach(entry => {
+
+				// Ignore permanently visible sections
+				if (alwaysVisible.has(entry.target)) return;
+
+				if (entry.isIntersecting) {
+					entry.target.classList.add("visible");
+				} else if (
+					!scrollingDown &&
+					!scrollRevealSuppressRewind
+				) {
+					entry.target.classList.remove("visible");
+				}
+
+			});
+
+			scrollRevealLastScrollY = window.scrollY;
+
+		}, {
+			threshold: 0.15
+		});
+	}
+
+	// Clear previous observed elements
+	scrollRevealObserver.disconnect();
+
+	// Observe sections and reveal any already on screen
+	sections.forEach((section, index) => {
+
+		if (index >= scrollRevealAlwaysVisibleCount) {
+			scrollRevealObserver.observe(section);
+		}
+
+		const rect = section.getBoundingClientRect();
+
+		if (
+			rect.top < window.innerHeight * 0.85 &&
+			rect.bottom > 0
+		) {
+			section.classList.add("visible");
+		}
+
+	});
+}
+// scrollReveal Destroy logic not currently used
+function scrollRevealDestroy() {
+
+	if (scrollRevealObserver) {
+		scrollRevealObserver.disconnect();
+	}
+
+	scrollRevealLastScrollY = 0;
+}
+// =====================================================
+// PAUSE REWIND DURING NAVIGATOR CHANGES
+// =====================================================
+
+$(document).on(
+	"show.bs.collapse",
+	".collapse",
+	function () {
+		scrollRevealSuspendRewind();
+	}
+);
+
+$(document).on(
+	"show.bs.tab show.bs.pill",
+	"[data-toggle='tab'], [data-toggle='pill']",
+	function () {
+		scrollRevealSuspendRewind();
+	}
+);
+

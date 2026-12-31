@@ -9,7 +9,7 @@
  * compliance with the License. You may obtain a copy of the License at:
  *
  * http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -234,7 +234,7 @@ h3.contentTitle {
     }
 
     /* --PANELS-------------------------------------------------------------- */
-    .panel {
+    .panel:not(.editorStyle) {
         position: relative;
         margin: 15px 0;
         padding: 39px 19px 14px;
@@ -246,7 +246,7 @@ h3.contentTitle {
         border-radius: 4px;
     }
     /* Echo out a label for the example */
-    .panel:after {
+    .panel:not(.editorStyle):after {
         content: attr(title);
         position: absolute;
         top: -1px;
@@ -345,6 +345,38 @@ h3.contentTitle {
         display: inline;
         margin-right: 10px;
     }
+
+/*scrollReveal css*/
+/* Only fade sections when ScrollReveal is enabled */
+.scrollRevealEnabled #mainContent section {
+    position: relative;
+    opacity: 0.15;
+    transition: opacity 0.6s ease;
+    will-change: opacity;
+}
+
+.scrollRevealEnabled #mainContent section.visible {
+    opacity: 1;
+}
+
+.scrollRevealEnabled #mainContent section::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+            to bottom,
+            rgba(255,255,255,0.95) 0%,
+            rgba(255,255,255,0.6) 20%,
+            rgba(255,255,255,0) 45%
+    );
+    opacity: 1;
+    transition: opacity 0.8s ease;
+}
+
+.scrollRevealEnabled #mainContent section.visible::after {
+    opacity: 0;
+}
 
     /* --LARGE DESKTOP-------------------------------------------------------------- */
     @media (min-width: 1200px) {
@@ -494,10 +526,6 @@ h3.contentTitle {
 
     .vidHolder iframe {
         width: 100%;
-    }
-
-    .vidHolder .mejs-mediaelement {
-        position: relative;
     }
 
     .navigator.carousel .mejs-container.mejs-video .mejs-overlay-play {
@@ -783,6 +811,105 @@ h3.contentTitle {
         clear: both;
     }
 
+    /* CKEditor 5 media embeds need a block width for their responsive iframe wrapper. */
+    figure.media {
+        display: block;
+        width: 100%;
+        min-width: 15em;
+        margin: .9em 0;
+    }
+
+    /* Render CKEditor 5 image styles outside the editor. Keep this in parity
+       with the corresponding rules in Nottingham/common/css/mainStyles.css. */
+    figure.image {
+        display: table;
+        clear: both;
+        text-align: center;
+        margin: .9em auto;
+        min-width: 50px;
+    }
+
+    figure.image img {
+        display: block;
+        margin: 0 auto;
+        max-width: 100%;
+        min-width: 100%;
+        height: auto;
+    }
+
+    figure.image.image_resized {
+        max-width: 100%;
+        display: block;
+        box-sizing: border-box;
+    }
+
+    figure.image.image_resized img {
+        width: 100%;
+    }
+
+    img.image-inline {
+        max-width: 100%;
+    }
+
+    img.image_resized {
+        height: auto;
+    }
+
+    figure.image.image-style-side {
+        float: right;
+        margin-left: 1.5em;
+        max-width: 50%;
+    }
+
+    figure.image.image-style-align-left,
+    figure.image.image-style-align-right {
+        clear: none;
+    }
+
+    figure.image.image-style-align-left {
+        float: left;
+        margin-left: 0;
+        margin-right: 1.5em;
+    }
+
+    figure.image.image-style-align-right {
+        float: right;
+        margin-left: 1.5em;
+        margin-right: 0;
+    }
+
+    figure.image.image-style-align-center {
+        float: none;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    figure.image.image-style-block-align-left {
+        margin-left: 0;
+        margin-right: auto;
+    }
+
+    figure.image.image-style-block-align-right {
+        margin-left: auto;
+        margin-right: 0;
+    }
+
+    img.image-inline.image-style-align-left {
+        float: left;
+        margin-right: .75em;
+    }
+
+    img.image-inline.image-style-align-right {
+        float: right;
+        margin-left: .75em;
+    }
+
+    img.image-inline.image-style-align-center {
+        display: block;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
     figcaption {
         margin-top: .2em;
         margin-bottom: 0;
@@ -792,6 +919,23 @@ h3.contentTitle {
     figcaption:first-child {
         margin-bottom: .2em;
         margin-top: 0;
+    }
+
+    /* CKEditor 5 stores its default font sizes as classes. */
+    .text-tiny {
+        font-size: 0.7em;
+    }
+
+    .text-small {
+        font-size: 0.85em;
+    }
+
+    .text-big {
+        font-size: 1.4em;
+    }
+
+    .text-huge {
+        font-size: 1.8em;
     }
 
     figure {
@@ -925,12 +1069,6 @@ h3.contentTitle {
         }
     }
 
-    @media print {
-        a[href]:after {
-            content: none !important;
-        }
-    }
-
     /* --SCROLL DOWN PROMPT STYLE AND ANIMATION-------------------------------------- */
     /*navigation promt arrow and text*/
     @keyframes x_bounce {
@@ -991,6 +1129,74 @@ h3.contentTitle {
 }
 
 
+/* Media print fallbacks are emitted into the live DOM so the browser print
+ * renderer can see them, but they must never be visible on screen. The
+ * matching reveal rules under `html.printing-bootstrap` live in print.css
+ * (which is media="print"-only, so it can't host these screen-time hides). */
+.audio-print-fallback,
+.video-print-fallback,
+.pdf-print-fallback,
+.xot-print-fallback,
+.media-print-url,
+.x_autocol-print {
+    display: none;
+}
+
+.xot-frame-link {
+    display: contents;
+}
+
+#printAllContent {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    opacity: 0.01;
+    pointer-events: none;
+    z-index: 9999;
+}
+#printAllContent .x_printpage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    opacity: 0.99;
+}
+#printAllContent .tab-pane,
+#printAllContent .tab-content > .tab-pane,
+#printAllContent .carousel-inner > .item,
+#printAllContent .accordion-body,
+#printAllContent .collapse {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+    height: auto;
+}
+
+html.x_print-capture .tab-pane,
+html.x_print-capture .tab-content > .tab-pane,
+html.x_print-capture .carousel-inner > .item,
+html.x_print-capture .accordion-body,
+html.x_print-capture .collapse {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    height: auto !important;
+}
+html.x_print-capture .carousel-control,
+html.x_print-capture .carousel-indicators {
+    display: none !important;
+}
+
 .x_videoContainer {
     width: 100%;
+}
+
+/* Bound the old pixel size while a responsive layout is being recalculated.
+   Otherwise a section's temporary scrollbars can feed back into video sizing. */
+.x_videoContainer .mejs-container:not(.mejs-container-fullscreen) {
+    max-width: 100%;
+}
+
+.x_videoContainer .mejs-mediaelement {
+    overflow: hidden;
 }

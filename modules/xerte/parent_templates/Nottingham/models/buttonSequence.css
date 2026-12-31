@@ -1,0 +1,24 @@
+/* buttonSequence.html */
+	
+	#myPanel {
+		overflow:	auto;
+	}
+	
+	#pageContents #infoBtn {
+		margin:		10px;
+		float:		right;
+	}
+	
+	.infoGroup > p {
+		padding-left:	4px;
+		padding-right:	4px;
+	}
+	
+	.infoGroup {
+		clear: both;
+	}
+	
+	.infoGroup:not(:first-child) {
+		padding-top: 1em;
+	}
+	

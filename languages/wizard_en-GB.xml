@@ -46,8 +46,8 @@
 	<optionalAssistantPropHTML label="Ai features and tools" general="Assistants"/>
 	<chkShowLanguage label="Show Language Options" tooltip="If language options are available, show them."/>
 	<chkShowAdvanced label="Show Advanced Options" tooltip="If advanced options are available, show them."/>
-    <chkShowToolbar label="Show Toolbar" tooltip="Show all the toolbars by default."/>
-    <chkShowGroups label="Expand Groups" tooltip="Expand all optional property groups by default."/>
+    <chkShowToolbar label="Expand Toolbar" tooltip="Expand or collapse all fixed editor toolbars on this page."/>
+	<chkShowGroups label="Expand Groups" tooltip="Expand all optional property groups by default."/>
 	<compMedia tooltip="Import Media"/>
 	<compPreview tooltip="Preview" error="Preview unavailable"/>
 	<compai tooltip="Image Search and Help Tool"/>
@@ -230,6 +230,25 @@
 			<selectFile>Select scene first!</selectFile>
 		</Error>
     </edit360View>
+
+	<synchPoint>
+		<pickerTooltip>Sync point picker</pickerTooltip>
+		<currentTime>Current time</currentTime>
+		<relativeNote>Stored as relative offset</relativeNote>
+		<relativeHint>Choosing a new point will save an absolute time.</relativeHint>
+		<Instructions>
+			<header>Instructions:</header>
+			<play>Play or manually scrub the media to the required position.</play>
+			<set>Click the &#9745; Ok button to set the sync point.</set>
+			<cancel>Click the &#9746; cancel button to cancel without saving.</cancel>
+		</Instructions>
+		<Error>
+			<selectMedia>No media found. Select media before creating sync points.</selectMedia>
+			<invalidMedia>Invalid media source. Select media before creating sync points.</invalidMedia>
+			<loadFailed>There is a problem loading the media player. Create manual sync points instead.</loadFailed>
+		</Error>
+	</synchPoint>
+
 	<fontawesome>
 		<preview>Icon preview</preview>
 		<select>Select Icon</select>
@@ -253,6 +272,9 @@
 		<Info2 label = "Warning: This will add the new table to the current table, are you sure? Please note that there might be duplicate entries after merge."> </Info2>
 		<mergeOld label = "Keep the old table when importing a CSV file:"/>
 	</UploadCSV>>
+	<downloadCSV>
+		<downloadCSVBtn label="Download CSV"/>
+	</downloadCSV>>
 	<imageSelection>
 	    <title>Select every image you wish to keep, then press 'keep'. </title>
 		<keepButtonText>Keep</keepButtonText>
@@ -261,9 +283,12 @@
 		<closeWindowWithSelectionsMsg3>Cancel = don't keep any of them.</closeWindowWithSelectionsMsg3>
 		<imageSavedSuccessMsg>Kept images successfully saved to media folder.</imageSavedSuccessMsg>
 		<deletionError>An error occurred. Please double-check the media folder to confirm the status of your kept images.</deletionError>
+		<retrievalError>An error occurred while retrieving image results. Please try again or use a different service.</retrievalError>
 		<noImagesReturnedMsg>No results could be found for your query. Please verify that the given search terms have been spelled correctly and try again, or attempt the same query with a different service.</noImagesReturnedMsg>
 		<imgEnlargeCornerBtn>Enlarge</imgEnlargeCornerBtn>
 		<imgLoadingText>Loading...</imgLoadingText>
+		<imgCopyrightToClipboardBtn>Copy copyright information to clipboard</imgCopyrightToClipboardBtn>
+		<imgCopyrightToClipboardNotice>Copyright credits copied to clipboard!</imgCopyrightToClipboardNotice>
 	</imageSelection>
 	<vendorApi>
 		<missingKey>The selected vendor has no API key installed. Please contact your system administrator</missingKey>
@@ -297,6 +322,8 @@
 	<assistents>
 		<ImgSearchBtn label="Query"/>
 		<QuickFillBtn label="Quick Fill"/>
+		<QuickFillInline title="Quickly set up a {page}" description="Specify how many items you want and the structure will be created for you." btnlabel="Quick Setup" confirm="The specified nodes will be automatically generated with their default values. Proceed?"/>
+		<QuickFillModal title="Quickly set up {page}" description="Choose how many items you want. You can then fill in and adjust everything yourself." cancel="Cancel" create="Create {page}"/>
 		<GenerateSuggestion btnlabel="Suggest" intructionprompt="Regarding what kind of suggestions I'm looking for, see: "/>
 		<AutoTranslateBtn label="Translate"/>
 		<AIBtn label="Generate"/>
@@ -311,9 +338,43 @@
 			<LLMSyncAlreadySynced>File already synced!</LLMSyncAlreadySynced>
 		</AIGenerationStatus>
 		<quickfill>
-			<QFConfirmRequest>The specified nodes will be automatically generated with their default values. Proceed with request?</QFConfirmRequest>
+			<QFConfirmRequest>The specified items will be generated and populated with default values. Do you want to continue?</QFConfirmRequest>
 			<QFError>Something went wrong. Please try using the quick fill feature again.</QFError>
 		</quickfill>
+		<AIBaseSettingOptions>
+			<ReadingLevel>
+				<BEGINNER_A1 label="Beginner A1"/>
+				<BEGINNER_A2 label="Beginner A2"/>
+				<INTERMEDIATE_B1 label="Intermediate B1"/>
+				<INTERMEDIATE_B2 label="Intermediate B2"/>
+				<ADVANCED_C1 label="Advanced C1"/>
+				<ADVANCED_C2 label="Advanced C2"/>
+			</ReadingLevel>
+
+			<EducationLevel>
+				<MIDDLE_SCHOOL label="Middle School"/>
+				<HIGH_SCHOOL label="High School"/>
+				<VOCATIONAL label="Vocational"/>
+				<BACHELORS label="Bachelors"/>
+				<UNIVERSITY label="University"/>
+				<MASTERS label="Masters"/>
+				<PHD label="PhD"/>
+			</EducationLevel>
+
+			<ToneAndStyle>
+				<FORMAL label="Formal"/>
+				<SEMI_FORMAL label="Semi-formal"/>
+				<INFORMAL label="Informal"/>
+				<ACTIVE label="Active"/>
+				<PASSIVE label="Passive"/>
+				<CUSTOM label="Custom"/>
+			</ToneAndStyle>
+
+			<Common>
+				<CUSTOM label="Custom"/>
+				<NO_OPTIONS_AVAILABLE label="No options available"/>
+			</Common>
+		</AIBaseSettingOptions>
 	</assistents>
 	<lightbox>
 		<settingsButton>Open Settings</settingsButton>

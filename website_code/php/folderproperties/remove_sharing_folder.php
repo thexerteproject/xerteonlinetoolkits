@@ -20,7 +20,8 @@
  
 /**
  * 
- * remove sharing template, removes some one from the list of users sharing the site
+ * Remove a person's or group's access to a folder. If this was their last way
+ * to access it, move any projects they own there back to their own workspace.
  *
  * @author Patrick Lockley
  * @version 1.0
@@ -28,161 +29,97 @@
  */
 
 require_once("../../../config.php");
-require_once "../folder_status.php";
-require_once "../folder_library.php";
-require_once "../group_library.php";
-require_once "../user_library.php";
+require_once __DIR__ . '/../user_library.php';
+require_once __DIR__ . '/../folder_status.php';
 
-if (!isset($_SESSION['toolkits_logon_username']))
-{
-    _debug("Session is invalid or expired");
-    die("Session is invalid or expired");
+$id = sharing_positive_id(isset($_POST['id']) ? $_POST['id'] : null);
+$folder_id = sharing_positive_id(isset($_POST['folder_id']) ? $_POST['folder_id'] : null);
+// Form requests send "true" and "false" strings; JSON requests may send booleans.
+$group_value = array_key_exists('group', $_POST) ? $_POST['group'] : 'false';
+$self_value = array_key_exists('user_deleting_self', $_POST) ? $_POST['user_deleting_self'] : 'false';
+$flags = array(true, 'true', 1, '1', false, 'false', 0, '0');
+if ($folder_id === null || $id === null || !in_array($group_value, $flags, true) || !in_array($self_value, $flags, true)) {
+    http_response_code(400);
+    exit;
 }
-
-$id = $_POST['id'];
-$folder_id = $_POST['folder_id'];
-$group = $_POST['group'];
-
-if(is_numeric($_POST['folder_id'])){
-
-    if(is_user_creator_or_coauthor_folder($_POST['folder_id'])||is_user_permitted("projectadmin")||$_POST['user_deleting_self']=="true"){
-        $prefix = $xerte_toolkits_site->database_table_prefix;
-
-        // Get creator of folder
-        $creator = get_folder_creator($folder_id);
-
-        //remove from folderrights or folder_group_rights
-        if ($group=="false"){
-            $query_to_delete_share = "delete from {$prefix}folderrights where folder_id = ? AND login_id = ?";
-        }else{
-            $query_to_delete_share = "delete from {$prefix}folder_group_rights where folder_id = ? and group_id = ?";
+$group = in_array($group_value, array(true, 'true', 1, '1'), true);
+$self = in_array($self_value, array(true, 'true', 1, '1'), true);
+$prefix = $xerte_toolkits_site->database_table_prefix;
+try {
+    // Work out the moves first and remove access last. A failed move must leave
+    // the share in place, including on older tables that cannot roll back changes.
+    sharing_transaction('folder', $folder_id, function ($db, $folder, $can_rollback) use ($folder_id, $id, $group, $self, $prefix) {
+        // A person may leave their own share; removing anyone else needs management
+        // rights. The permission check also protects the folder owner's entry.
+        if (!can_remove_folder_share($folder_id, $id, $group, $self)) {
+            throw new InvalidArgumentException('No access', 403);
         }
-        $params = array($folder_id, $id);
-        db_query($query_to_delete_share, $params);
-
-
-        // Check whether the user's templates need to be moved out of the folder
-        // 1. Not needed if user is part of a group that still has access to the folder
-        // Get shared groups
-        $shared_groups = get_shared_groups_of_folder($folder_id, true);
-        $shared_users = get_shared_users_of_folder($folder_id, true);
-        if ($group !== "false")
-        {
-            // Remove the group from the list of shared groups
-            $shared_groups = array_diff($shared_groups, array($id));
-        }else{
-            // Remove the user from the list of shared users
-            $shared_users = array_diff($shared_users, array($id));
+        $table = $prefix . ($group ? 'folder_group_rights' : 'folderrights');
+        $column = $group ? 'group_id' : 'login_id';
+        // Find everyone who still has access, either directly or through a group.
+        // Compare numeric IDs as numbers because PDO may return them as strings.
+        $shared_groups = array_map('intval', sharing_query($db, "select group_id from {$prefix}folder_group_rights where folder_id=?", array($folder_id))->fetchAll(PDO::FETCH_COLUMN));
+        $shared_users = array_map('intval', sharing_query($db, "select login_id from {$prefix}folderrights where folder_id=?", array($folder_id))->fetchAll(PDO::FETCH_COLUMN));
+        // The share is still present while planning; exclude the entry being removed.
+        if ($group) $shared_groups = array_diff($shared_groups, array($id));
+        else $shared_users = array_diff($shared_users, array($id));
+        $remaining_users = array();
+        foreach ($shared_groups as $group_id) {
+            $members = sharing_query($db, "select login_id from {$prefix}user_group_members where group_id=?", array($group_id))->fetchAll(PDO::FETCH_COLUMN);
+            $remaining_users = array_merge($remaining_users, array_map('intval', $members));
         }
 
+        // A group removal can affect several people; an individual removal affects one.
+        $removed_users = $group
+            ? array_map('intval', sharing_query($db, "select login_id from {$prefix}user_group_members where group_id=?", array($id))->fetchAll(PDO::FETCH_COLUMN))
+            : array($id);
 
-        $users = array();
-        foreach($shared_groups as $shared_group) {
-            $users = array_merge($users, get_users_from_group($shared_group));
-        }
-
-        // Check if we want to remove group
-        if ($group !== "false")
-        {
-            // Get users from group
-            $removeusers = get_users_from_group($id);
-        }
-        else
-        {
-            // Add user to array
-            $removeusers[] = $id;
-        }
-
-        // For all users in $removeusers, move the projects to the root of the respective workspace
-        $query_to_change_folder = "";
-        $changeParams = array();
-        foreach($removeusers as $user_id) {
-            if (in_array($user_id, $users, true) === false && in_array($user_id, $shared_users, true) === false) {
-                // User is not in the list of shared users
-                // User is not in a shared group
-
-                // Place all items that are not shared anymore in the user's private folder
-                // - 1. Templates owned by the user
-                // - 2. Folders owned by the user
-                // - 3. Templates owned by anyone else then the user and stored in folders from 2.
-                //
-                // Step 1. Templates owned by the user (that is being unshared)
-                $workspaceId = get_user_root_folder_id_by_id($user_id);
-                $foldersToCheck = get_all_subfolders_of_folder_for_user($folder_id, $creator);
-
-                array_push($changeParams, $workspaceId);
-                array_push($changeParams, $user_id);
-
-                $query_to_change_folder .= "UPDATE {$prefix}templaterights SET folder = ? where user_id = ? and role = 'creator' and folder in (";
-                $first = true;
-                foreach ($foldersToCheck as $folder) {
-                    if (!$first) {
-                        $query_to_change_folder .= ", ";
-                    }
-                    $first = false;
-                    $query_to_change_folder .= "?";
-                    array_push($changeParams, $folder);
+        // Check the shared folder itself and its descendants. Remember visited
+        // folders so a repeated folder entry cannot send us round the same path again.
+        $folders = array($folder_id);
+        $seen = array($folder_id => true);
+        for ($i = 0; $i < count($folders); $i++) {
+            $children = sharing_query($db, "select folder_id from {$prefix}folderrights where folder_parent=? and login_id=?", array($folders[$i], $folder['login_id']))->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($children as $child) {
+                $child = sharing_positive_id($child);
+                if ($child === null) throw new InvalidArgumentException('Folder structure needs review before removing this share', 409);
+                if (!isset($seen[$child])) {
+                    $seen[$child] = true;
+                    $folders[] = $child;
                 }
-
-                $query_to_change_folder .= ");";
             }
         }
-        if ($query_to_change_folder !== "") {
-            db_query($query_to_change_folder, $changeParams);
+        $placeholders = implode(',', array_fill(0, count($folders), '?'));
+        $moves = array();
+        foreach ($removed_users as $user_id) {
+            // Another share still gives this person access, so leave their projects here.
+            if (in_array($user_id, $remaining_users, true) || in_array($user_id, $shared_users, true)) continue;
+
+            // A workspace root is only needed if this person owns a project to move.
+            // Group members who have no projects here can still be removed without one.
+            $owned = sharing_query($db, "select template_id from {$prefix}templaterights where user_id=? and role='creator' and folder in ($placeholders) LIMIT 1", array_merge(array($user_id), $folders))->fetchColumn();
+            if ($owned === false) continue;
+            $root = sharing_query($db, "select folder_id from {$prefix}folderdetails where login_id=? and folder_parent=0 and folder_name!=?", array($user_id, 'recyclebin'))->fetchColumn();
+            if (sharing_positive_id($root) === null) throw new InvalidArgumentException('Recipient workspace is missing; share was not removed', 409);
+            $moves[] = array($root, $user_id);
         }
-
-        /*
-
-        // Step 2. Folders owned by the user (that is being unshared)
-        // Do not only update the folders, but get the ids of the folders as well, we will use those again in step 3.
-        $getParams = array($id);
-        $changeParams = array($workspaceId, $id);
-
-        $query_to_get_folders = "SELECT folder_id FROM {$prefix}folderrights where login_id = ? and role='creator' and folder_parent in (";
-        $query_to_change_folders = "UPDATE {$prefix}folderrights SET folder_parent = ? where login_id = ? and role='creator' and folder_parent in (";
-        $first = true;
-        foreach ($foldersToCheck as $folder){
-            if(!$first){
-                $query_to_get_folder .= ", ";
-                $query_to_change_folder .= ", ";
+        $moved = false;
+        try {
+            // Move only projects this person owns. Other collaborators' projects stay put.
+            foreach ($moves as $move) {
+                $changed = sharing_query($db, "update {$prefix}templaterights set folder=? where user_id=? and role='creator' and folder in ($placeholders)", array_merge($move, $folders));
+                $moved = $moved || $changed->rowCount() > 0;
             }
-            $query_to_get_folder .= "?";
-            $query_to_change_folder .= "?";
-            array_push($getParams, $folder);
-            array_push($changeParams, $folder);
-        }
-        $query_to_get_folders .= ")";
-        $query_to_change_folders .= ")";
-        $folders = db_query($query_to_get_folders, $getParams);
-        db_query($query_to_change_folders, $changeParams);
-
-        // Step 3. Templates owned by anyone else then the user and stored in folders from 2 need to be moved to the workspace of the owner
-        $getParams = array($id);
-        $query_to_get_templates = "SELECT template_id, user_id FROM {$prefix}templaterights where user_id != ? and role='creator' and folder in (";
-        $first = true;
-        foreach ($folders as $folder){
-            if(!$first){
-                $query_to_get_templates .= ", ";
+            $removed = sharing_query($db, "delete from $table where folder_id=? and $column=? and role!='creator'", array($folder_id, $id));
+            if ($removed->rowCount() < 1) throw new InvalidArgumentException('Share changed or is protected; reload before retrying', 409);
+        } catch (Throwable $e) {
+            if (!$can_rollback && $moved) {
+                throw new RuntimeException('Share removal did not complete. Some owned projects were moved to their workspace.', 500, $e);
             }
-            $query_to_get_templates .= "?";
-            array_push($getParams, $folder);
+            throw $e;
         }
-        $query_to_get_templates .= ")";
-
-        $templates = db_query($query_to_get_templates, $getParams);
-        // Step 3b for each user, move templates to the root folder of that user
-        $changeParams = array();
-        $query_to_change_folder = "";
-        foreach ($templates as $template)
-        {
-            $workspaceId = get_user_root_folder_by_id($template['user_id']);
-            $query_to_change_folder .= "UPDATE {$prefix}templaterights SET folder = ? where template_id = ? and user_id = ?;";
-            $changeParams[] = $workspaceId;
-            $changeParams[] = $template['template_id'];
-            $changeParams[] = $template['user_id'];
-        }
-        db_query($query_to_change_folder, $params);
-
-        */
-    }
+    });
+} catch (InvalidArgumentException | RuntimeException $e) {
+    http_response_code($e->getCode());
+    echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
 }

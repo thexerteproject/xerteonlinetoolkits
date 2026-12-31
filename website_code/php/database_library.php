@@ -184,3 +184,96 @@ function db_query_one($sql, $params = array())
 
     return null;
 }
+
+/** Use the same connection so every query belongs to the same database transaction. */
+function sharing_query(PDO $db, $sql, array $params = array())
+{
+    try {
+        $statement = $db->prepare($sql);
+        if (!$statement || !$statement->execute($params)) {
+            throw new RuntimeException('Unable to complete the database operation', 500);
+        }
+        return $statement;
+    } catch (PDOException $e) {
+        throw new RuntimeException('Unable to complete the database operation', 500, $e);
+    }
+}
+
+/**
+ * Use a transaction when the existing tables support rollback. Do not change
+ * the installation's storage engine. Callers can undo file changes and any
+ * non-transactional writes through the failure callback.
+ */
+function sharing_transaction($kind, $id, callable $change, $on_failure = null)
+{
+    global $xerte_toolkits_site;
+    if (empty($_SESSION['toolkits_logon_id'])) {
+        throw new InvalidArgumentException('No access', 403);
+    }
+    $db = database_connect();
+    if (!$db instanceof PDO) {
+        throw new RuntimeException('Unable to connect to the database', 500);
+    }
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $prefix = $xerte_toolkits_site->database_table_prefix;
+    $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    $can_rollback = true;
+    if ($mysql) {
+        $tables = array_map(function ($table) use ($prefix) { return $prefix . $table; },
+            array('templatedetails', 'templaterights', 'template_group_rights', 'folderdetails', 'folderrights', 'folder_group_rights'));
+        $count = sharing_query($db, "select count(*) from information_schema.TABLES where TABLE_SCHEMA=DATABASE() and ENGINE='InnoDB' and TABLE_NAME IN (?,?,?,?,?,?)", $tables)->fetchColumn();
+        $can_rollback = (int) $count === count($tables);
+    }
+    $table = $prefix . ($kind === 'folder' ? 'folderdetails' : 'templatedetails');
+    $key = $kind === 'folder' ? 'folder_id' : 'template_id';
+    $lock_name = null;
+    if ($mysql && !$can_rollback) {
+        // Older tables may not provide row locks. Keep two sharing requests for
+        // this item from writing at once without changing the table's engine.
+        $database = sharing_query($db, 'select DATABASE()')->fetchColumn();
+        $lock_name = 'xerte_share_' . md5($database . ':' . $prefix . ':' . $kind . ':' . $id);
+        if ((int) sharing_query($db, 'select GET_LOCK(?, 10)', array($lock_name))->fetchColumn() !== 1) {
+            throw new RuntimeException('This item is being changed; please retry', 409);
+        }
+    }
+    try {
+        if ($can_rollback && !$db->beginTransaction()) throw new RuntimeException('Unable to start the database operation', 500);
+    } catch (PDOException $e) {
+        throw new RuntimeException('Unable to start the database operation', 500, $e);
+    }
+    try {
+        $resource = sharing_query($db, "select * from $table where $key = ?" . ($mysql && $can_rollback ? ' FOR UPDATE' : ''), array($id))->fetch(PDO::FETCH_ASSOC);
+        if (!$resource) {
+            throw new InvalidArgumentException('Resource not found', 404);
+        }
+        $result = $change($db, $resource, $can_rollback);
+        if ($can_rollback && !$db->commit()) {
+            throw new RuntimeException('Unable to save the database operation', 500);
+        }
+        return $result;
+    } catch (Throwable $e) {
+        if ($can_rollback) {
+            // A lost connection can leave us unsure whether the save succeeded.
+            // Do not undo files based on an unconfirmed database rollback.
+            try {
+                $rolled_back = $db->inTransaction() && $db->rollBack();
+            } catch (PDOException $rollback_error) {
+                throw new RuntimeException('Operation outcome could not be confirmed; check project state before retrying', 500, $rollback_error);
+            }
+            if (!$rolled_back) {
+                throw new RuntimeException('Operation outcome could not be confirmed; check project state before retrying', 500, $e);
+            }
+        }
+        if ($on_failure !== null) {
+            $on_failure($db, $can_rollback);
+        }
+        if ($e instanceof PDOException) throw new RuntimeException('Unable to complete the database operation', 500, $e);
+        throw $e;
+    } finally {
+        if ($lock_name !== null) {
+            // Closing the connection also releases the lock if the connection failed.
+            try { sharing_query($db, 'select RELEASE_LOCK(?)', array($lock_name)); }
+            catch (RuntimeException $e) { _debug('Unable to release sharing lock; connection will close'); }
+        }
+    }
+}

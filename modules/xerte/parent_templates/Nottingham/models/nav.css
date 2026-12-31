@@ -1,0 +1,169 @@
+/* navigator.html */
+	
+	#pageContents.tab #paneHolder, #pageContents.tab #paneHolder .navChild, #pageContents.button #infoHolder, #pageContents.slide #infoHolder {
+		overflow-y: auto;
+		overflow-x: hidden;
+	}
+	
+	#pageContents .navMedia {
+		text-align: center;
+	}
+	
+	#pageContents .navMedia.video, #pageContents .navMedia.audio, #pageContents iframe.navMedia {
+		width: 100%;
+		margin-top: 0.5em;
+		margin-bottom: 0.5em;
+		box-sizing: border-box;
+	}
+	
+	#pageContents iframe.navMedia {
+		width: 98%;
+		margin-top: 0.5em;
+		margin-bottom: 0.5em;
+	}
+	
+	#pageContents .navMedia img {
+		max-width: 100%;
+		margin-top: 0.5em;
+		margin-bottom: 0.5em;
+	}
+	
+	#pageContents .navMedia:first-child img, #pageContents .navMedia.video:first-child, #pageContents .navMedia.audio:first-child, #pageContents iframe.navMedia:first-child {
+		margin-top: 0;
+	}
+	
+	#pageContents:not(.col) .navMedia:last-child img, #pageContents:not(.col) .navMedia.video:last-child, #pageContents:not(.col) .navMedia.audio:last-child , #pageContents:not(.col) iframe.navMedia:last-child  {
+		margin-bottom: 0;
+	}
+	
+	
+	/* __buttons__ */
+	
+	#pageContents.button #btnHolder {
+		margin-bottom: 5px;
+		text-align: center;
+	}
+	
+	#pageContents.button #btnHolder.bottom {
+		margin-bottom: 0px;
+		margin-top: 5px;
+	}
+	
+	#pageContents.button .navChildTitle {
+		margin-left: 5px;
+		margin-bottom: 5px;
+	}
+	
+	#pageContents.button .navChildTitle:first-child {
+		margin-left: 0;
+	}
+	
+	#pageContents.button #btnHolder.bottom .navChildTitle {
+		margin-bottom: 0px;
+		margin-top: 5px;
+	}
+	
+	#pageContents.button button.selected {
+		background-color: white;
+		background-image: none;
+	}
+	
+	
+	/* __columns__ */
+
+	#pageContents.col #textHolder + #navHolder,
+	#pageContents.col #textHolder + .textTopHolder,
+	#pageContents.col .textTopHolder + #navHolder,
+	#pageContents.col #navHolder + .textBottomHolder {
+		margin-top: 1.5em;
+	}
+
+	#x_mainHolder:not(.x_mobile) #pageContents.col #navHolder {
+		display: grid;
+		gap: 2em;
+		max-width: 100%;
+	}
+
+	#x_mainHolder:not(.x_mobile) #pageContents.col #navHolder .column {
+		box-sizing: border-box;
+	}
+
+	#x_mainHolder.x_mobile #pageContents.col #navHolder {
+		/* on mobiles always show columns as rows instead */
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+	}
+
+	#x_mainHolder.x_verticalCentrePanel:not(.x_noVerticalCentre):not(.x_noVerticalCentrePanel) #x_pageHolder:not(.x_scrolling) #navHolder .column,
+	#x_pageHolder.x_verticalCentrePanel:not(.x_scrolling) #navHolder .column {
+		display: flex;
+		justify-content: safe center;
+		flex-direction: column;
+	}
+
+
+	/* __slides__ */
+	
+	#pageContents.slide .navChildTitle {
+		padding: 0 4px;
+		margin-bottom: 10px;
+	}
+	
+	#pageContents.slide #btns {
+		float: right;
+	}
+	
+	#pageContents.slide #slideTxt {
+		float: left;
+		font-weight: bold;
+		padding-top: 0.7em;
+	}
+	
+	#pageContents.slide .clearBoth {
+		clear: both;
+	}
+	
+	#pageContents.slide #btnHolder {
+		border-top: 1px solid #ccc;
+		padding-top: 0.5em;
+		margin-top: 0.5em;
+	}
+		
+	#pageContents.slide #btnHolder.top {
+		border-top: 0px;
+		border-bottom: 1px solid #ccc;
+		padding: 0 0 10px;
+		margin: 0 0 10px;
+	}
+	
+	#pageContents.slide #prevBtn {
+		margin-right: 5px;
+	}
+	
+	
+	/* __tabs__ */
+	
+	#tabHolder.ui-widget-header {
+		border: none;
+	}
+	
+	#tabHolder .navChildTitle.ui-tabs-active {
+		border-bottom: 1px solid white !important;
+	}
+
+
+	/* __accordion__ */
+	#pageContents.acc .navChildTitle:focus,
+	#pageContents.acc .navChild:focus {
+		outline: auto; /* ensures the browser focus is shown - the jquery ui css removes this */
+	}
+
+	@media (max-width: 480px) {
+		#pageContents.tab #infoHolder,
+		#pageContents.tab #paneHolder,
+		#pageContents.tab #paneHolder .navChild {
+			height: auto !important;
+		}
+	}
+	

@@ -1,0 +1,13 @@
+	/* menu.html */
+	
+	#textHolder #pageImg {
+		max-width: 80%;
+	}
+
+	#textHolder #pageImg + p {
+		margin-top: 1em;
+	}
+
+	#tocMenuPage #panel.panel {
+		overflow:	auto;
+	}

@@ -33,6 +33,7 @@ _load_language_file("/website_code/php/folderproperties/sharing_status_folder.in
 _load_language_file("/folderproperties.inc");
 include "../url_library.php";
 include "../user_library.php";
+require_once __DIR__ . '/../properties/properties_library.php';
 
 echo "<h2 class=\"header\">" . FOLDERPROPERTIES_TAB_SHARED . "</h2>";
 
@@ -132,7 +133,7 @@ foreach($query_sharing_rows_group as $row) {
 		
     } else {
 		
-		echo ' - ' . $row['role'];
+		echo ' - ' . htmlspecialchars(sharing_summary_role_label($row['role']), ENT_QUOTES, 'UTF-8');
 	}
 	
 	echo "</li>";
@@ -157,12 +158,12 @@ foreach($query_sharing_rows as $row) {
 
         } else {
 			
-			echo ' - ' . $row['role'];
+			echo ' - ' . htmlspecialchars(sharing_summary_role_label($row['role']), ENT_QUOTES, 'UTF-8');
 		}
 
     }
     else {
-		echo " - " . $row['role'];
+		echo ' - ' . htmlspecialchars(sharing_summary_role_label($row['role']), ENT_QUOTES, 'UTF-8');
     }
 	
 	echo "</li>";

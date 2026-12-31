@@ -1,0 +1,24 @@
+/* chart.html */
+
+	#infoHolder .panelContent.panel {
+		overflow:	auto;
+	}
+
+	#infoHolder table {
+		margin-left:	auto;
+		margin-right:	auto;
+	}
+
+	#infoHolder table tr:first-child,
+	#infoHolder table tr td:first-child {
+		text-align:	center;
+	}
+
+	#infoHolder table tr {
+		text-align:	right;
+	}
+
+	#chartHolder {
+		display: block;
+	}
+

@@ -24,8 +24,50 @@ var EDITOR = (function ($, parent) {
     // Create the tree object and refer locally to it as 'my'
     var my = parent.tree = {},
         toolbox = parent.toolbox,
-        defaultLanguage = false,
+        // Initialize defaults from user preferences if available
+        defaultLanguage = (function() {
+            if (typeof user_preferences !== 'undefined' && user_preferences && typeof user_has_preferences !== 'undefined' && user_has_preferences) {
+                var editorShowLanguage = user_preferences.editor_show_language;
+                return (editorShowLanguage !== undefined && editorShowLanguage !== null &&
+                       editorShowLanguage !== false && editorShowLanguage !== 'false' &&
+                       editorShowLanguage !== 0 && editorShowLanguage !== '0');
+            }
+            return false;
+        })(),
         defaultAdvanced = false,
+        defaultToolbar = (function() {
+            if (typeof user_preferences !== 'undefined' && user_preferences) {
+                var value = user_preferences.editor_fixed_toolbar_expanded;
+                return value !== undefined && value !== null && value !== false && value !== 'false' && value !== 0 && value !== '0';
+            }
+            return false;
+        })(),
+        fixedToolbarMode = (function() {
+            if (typeof user_preferences !== 'undefined' && user_preferences) {
+                var value = user_preferences.editor_fixed_toolbar;
+                return value !== undefined && value !== null && value !== false && value !== 'false' && value !== 0 && value !== '0';
+            }
+            return false;
+        })(),
+        // Store group defaults for later use
+        defaultExpandGroups = (function() {
+            if (typeof user_preferences !== 'undefined' && user_preferences && typeof user_has_preferences !== 'undefined' && user_has_preferences) {
+                var editorExpandGroups = user_preferences.editor_expand_groups;
+                return (editorExpandGroups !== undefined && editorExpandGroups !== null &&
+                       editorExpandGroups !== false && editorExpandGroups !== 'false' &&
+                       editorExpandGroups !== 0 && editorExpandGroups !== '0');
+            }
+            return false;
+        })(),
+        defaultExpandTree = (function() {
+            if (typeof user_preferences !== 'undefined' && user_preferences && typeof user_has_preferences !== 'undefined' && user_has_preferences) {
+                var editorExpandTree = user_preferences.editor_expand_tree;
+                return (editorExpandTree !== undefined && editorExpandTree !== null &&
+                       editorExpandTree !== false && editorExpandTree !== 'false' &&
+                       editorExpandTree !== 0 && editorExpandTree !== '0');
+            }
+            return false;
+        })()
 
 
     // Called once document is ready
@@ -43,11 +85,12 @@ var EDITOR = (function ($, parent) {
     {
         var now = new Date().getTime();
         setTimeout(function(){
+            var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
             $.ajax({
                 type: "GET",
-                url: "website_code/php/keepalive.php" + "?t=" + now,
+                url: apiBase + "?route=session/keepalive&t=" + now,
                 dataType: "json",
-                success: function (data) {
+                success: function (resp) {
                     keepalive();
                 }
             })
@@ -55,8 +98,9 @@ var EDITOR = (function ($, parent) {
     },
 
     unloadFunction = function() {
-        //save my data
-        savepreviewasync(false);
+        // Browsers block synchronous XHR during close/refresh. The lightbox
+        // saves synchronously before removing its iframe, outside this event.
+        savepreviewasync(true);
         bunload();
 
     },
@@ -280,18 +324,33 @@ var EDITOR = (function ($, parent) {
 
         // Advanced and language checkboxes
         var checkboxes = $('<div />').attr('id', 'parameter_checkboxes');
-        $([
+        var parameterCheckboxes = [
             {name:language.chkShowLanguage.$label, tooltip: language.chkShowLanguage.$tooltip, id:'language_cb', disabled: true, click:showLanguage},
             {name:language.chkShowAdvanced.$label, tooltip: language.chkShowAdvanced.$tooltip, id:'advanced_cb', disabled: true, click:showAdvanced},
-            {name:language.chkShowToolbar.$label, tooltip: language.chkShowToolbar.$tooltip, id:'toolbar_cb', disabled: false, click:showToolbar},
             {name:language.chkShowGroups.$label, tooltip: language.chkShowGroups.$tooltip, id:'groups_cb', disabled: false, click:expandGroups}
-        ]).each(function(index, value) {
+        ];
+        if (fixedToolbarMode) {
+            parameterCheckboxes.splice(2, 0, {name:language.chkShowToolbar.$label, tooltip: language.chkShowToolbar.$tooltip, id:'toolbar_cb', disabled: false, click:showToolbar});
+        }
+        $(parameterCheckboxes).each(function(index, value) {
             var checkbox = $('<input>')
                 .attr('id', value.id)
                 .attr('type',  'checkbox')
                 .attr('title', value.tooltip)
                 .prop('disabled', value.disabled)
-                .on('change', value.click)
+                .on('change', value.click);
+
+            // Initialize checkbox state from defaults set at module level
+            if (value.id === 'language_cb') {
+                checkbox.prop('checked', defaultLanguage);
+            } else if (value.id === 'toolbar_cb') {
+                checkbox.prop('checked', defaultToolbar);
+            } else if (value.id === 'groups_cb') {
+                checkbox.prop('checked', defaultExpandGroups);
+            } else {
+                // Default to false for other checkboxes
+                checkbox.prop('checked', false);
+            }
 
             checkboxes.append(checkbox);
             var span = $('<label>')
@@ -302,10 +361,48 @@ var EDITOR = (function ($, parent) {
             checkboxes.append(span);
         });
         $('#checkbox_holder').append(checkboxes);
+
+        // Now trigger the handlers to apply the initial state
+        // Use setTimeout to ensure checkboxes are in DOM and handlers are attached, and after any code that might reset them
+        setTimeout(function() {
+            // Always trigger handlers to apply the state (they read the checkbox state)
+            var languageCb = $('#language_cb');
+            if (languageCb.length) {
+                // Re-apply preference in case it was reset by other code
+                languageCb.prop('checked', defaultLanguage);
+                showLanguage();
+            }
+
+            var groupsCb = $('#groups_cb');
+            if (groupsCb.length) {
+                // Re-apply preference in case it was reset
+                groupsCb.prop('checked', defaultExpandGroups);
+                expandGroups();
+            }
+
+            var toolbarCb = $('#toolbar_cb');
+            if (toolbarCb.length) {
+                toolbarCb.prop('checked', defaultToolbar);
+                showToolbar();
+            }
+
+            var expandTreeCb = $('#expand_tree');
+            if (expandTreeCb.length) {
+                // Re-apply preference in case it was reset
+                expandTreeCb.prop('checked', defaultExpandTree);
+                expandTree();
+            }
+        }, 500);
     },
 
 
     build_json = function (node_id) {
+        // Preview, publish and save all serialize from lo_data. Commit pending
+        // Source edits through the normal change handlers before copying it.
+        if (node_id === 'treeroot' && window.XerteCKEditor5Facade &&
+            typeof window.XerteCKEditor5Facade.syncSourceData === 'function') {
+            window.XerteCKEditor5Facade.syncSourceData();
+        }
         var tree = $.jstree.reference("#treeview");
         var node = tree.get_node(node_id, false);
         var obj = {};
@@ -333,7 +430,7 @@ var EDITOR = (function ($, parent) {
         // ***************** TEMPORARY ****************
 
         var json = build_json("treeroot");
-        var clickevent = e || window.event;
+        var clickevent = e || window.event || {};
         var urlparam = "";
         if (clickevent.shiftKey)
         {
@@ -343,10 +440,12 @@ var EDITOR = (function ($, parent) {
                 urlparam = '&linkID='+id;
             }
         }
-        var new_tab = clickevent.ctrlKey;
-        upload_url ??= "editor/upload.php";
+        var previewOpenMode = getPreviewOpenModePreference(clickevent);
+        // Reserve the tab during the click so saving asynchronously does not block it.
+        var previewTab = previewOpenMode === '_blank' ? window.open('', '_blank') : null;
+        var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
         var ajax_call = $.ajax({
-                url: upload_url,
+                url: apiBase + "?route=learning-objects/save",
                 data: {
                     fileupdate: 0, //0= preview->preview.xml
                     filename: previewxmlurl,
@@ -369,15 +468,17 @@ var EDITOR = (function ($, parent) {
             // We would also launch the preview window from here
             preview_url ??= "preview.php?template_id="
             $('#loader').hide();
-            if (new_tab)
-            {
-                window.open(preview_url + template_id + urlparam, "_blank");
-            }
-            else {
-                window.open(preview_url + template_id + urlparam, "previewwindow" + template_id, "height=" + template_height + ", width=" + template_width + ", resizable=yes, scrollbars=1");
+            var url = preview_url + template_id + urlparam;
+            if (previewTab && !previewTab.closed) {
+                previewTab.location = url;
+            } else {
+                openPreviewWindow(url, "previewwindow" + template_id, "height=" + template_height + ", width=" + template_width + ", resizable=yes, scrollbars=1", previewOpenMode);
             }
         })
         .fail(function(data, status, error) {
+            if (previewTab && !previewTab.closed) {
+                previewTab.close();
+            }
             $('#loader').hide();
 			// alert from play button click
 			var sessionError = language.Alert.sessionError;
@@ -392,9 +493,9 @@ var EDITOR = (function ($, parent) {
     		return;
     	}
         var json = build_json("treeroot");
-        upload_url ??= "editor/upload.php";
+        var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
         var ajax_call = $.ajax({
-                url: upload_url,
+                url: apiBase + "?route=learning-objects/save",
                 data: {
                     fileupdate: 1, // 1=publish -> data.xml
                     filename: dataxmlurl,
@@ -465,9 +566,9 @@ var EDITOR = (function ($, parent) {
     		return;
     	}
         var json = build_json("treeroot");
-        upload_url ??= "editor/upload.php";
+        var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
         var ajax_call = $.ajax({
-                url: upload_url,
+                url: apiBase + "?route=learning-objects/save",
                 data: {
                     fileupdate: 0, // 1=publish -> data.xml
                     filename: previewxmlurl,
@@ -479,7 +580,7 @@ var EDITOR = (function ($, parent) {
                 dataType: "json",
                 type: "POST",
                 cache:false,
-                async:true
+                async:async
             })
             .done(function() {
                     $('#loader').hide();
@@ -561,9 +662,40 @@ var EDITOR = (function ($, parent) {
         }
     },
 
-
     showToolbar = function(){
-        parent.toolbox.showToolBar($('#toolbar_cb').prop('checked'));
+        defaultToolbar = $('#toolbar_cb').prop('checked');
+        if (typeof window.setXerteCke5FixedToolbarExpanded === 'function') {
+            window.setXerteCke5FixedToolbarExpanded(defaultToolbar);
+        }
+    },
+
+    setFixedToolbarMode = function(enabled){
+        fixedToolbarMode = !!enabled;
+        var checkbox = $('#toolbar_cb');
+        if (!fixedToolbarMode) {
+            checkbox.remove();
+            $('#toolbar_cb_span').remove();
+        } else if (!checkbox.length) {
+            checkbox = $('<input>')
+                .attr('id', 'toolbar_cb')
+                .attr('type', 'checkbox')
+                .attr('title', language.chkShowToolbar.$tooltip)
+                .prop('checked', defaultToolbar)
+                .on('change', showToolbar);
+            var label = $('<label>')
+                .attr('id', 'toolbar_cb_span')
+                .attr('for', 'toolbar_cb')
+                .addClass('enabled')
+                .append(language.chkShowToolbar.$label);
+            var groupsCheckbox = $('#groups_cb');
+            checkbox.insertBefore(groupsCheckbox);
+            label.insertBefore(groupsCheckbox);
+        }
+    },
+
+    setFixedToolbarExpandedDefault = function(expanded){
+        defaultToolbar = !!expanded;
+        $('#toolbar_cb').prop('checked', defaultToolbar);
     },
 
     expandGroups = function(){
@@ -763,12 +895,25 @@ var EDITOR = (function ($, parent) {
 
     // Refresh the page when a new node is selected
     buildPage = function (key, scrollPos, scrollToId, expandedGroups) {
-        // Cleanup all current CKEDITOR instances!
-        for(name in CKEDITOR.instances)
-        {
-            CKEDITOR.instances[name].destroy(true);
+        // Cleanup all current CKEDITOR instances. CKEditor 5 destroy is async; wait before
+        // replacing #mainPanel or a late callback can clear __xerteCke5Instances for reused ids (e.g. textarea_1).
+        var destroyPromises = [];
+        var ckeIds = [];
+        for (var ckeName in CKEDITOR.instances) {
+            if (CKEDITOR.instances.hasOwnProperty(ckeName)) {
+                ckeIds.push(ckeName);
+            }
         }
-
+        for (var ci = 0; ci < ckeIds.length; ci++) {
+            var ckeInst = CKEDITOR.instances[ckeIds[ci]];
+            if (ckeInst && typeof ckeInst.destroy === 'function') {
+                var ckeDestroy = ckeInst.destroy(true);
+                if (ckeDestroy && typeof ckeDestroy.then === 'function') {
+                    destroyPromises.push(ckeDestroy);
+                }
+            }
+        }
+        var runBuildPageBody = function () {
         var attributes = lo_data[key]['attributes'];
 
         // Get the node name
@@ -859,6 +1004,12 @@ var EDITOR = (function ($, parent) {
                 toolbox.displayParameter('#mainPanel .wizard', node_options['name'], attribute_name, node_options['name'][0].value.defaultValue, key);
             }
         }
+
+        // Inline Quick Fill panel — resolve from node_options.all (never mutated by getGroups)
+        if (key !== 'treeroot') {
+            toolbox.showInlineQFGroup(key, node_name, menu_options);
+        }
+
         if (advanced_mode || key!='treeroot' || !simple_lo_page) {
 			
 			function getGroups(options) {
@@ -1079,7 +1230,8 @@ var EDITOR = (function ($, parent) {
                         button.attr('title', sorted_options['optional'][i].value.tooltip);
                     }
                     // If group, see if any of the individual items have a tooltip
-                    if (sorted_options['optional'][i].value.type == 'group') {
+                    // 19/03/26 agreed to turn this off as the compiled tooltips can get confusing quickly
+                    /*if (sorted_options['optional'][i].value.type == 'group') {
                         var tooltip_txt = "";
                         for (var j = 0; j < sorted_options['optional'][i].value.children.length; j++) {
                             if (sorted_options['optional'][i].value.children[j].value.tooltip) {
@@ -1097,7 +1249,7 @@ var EDITOR = (function ($, parent) {
                                 button.attr('title', tooltip_txt);
                             }
                         }
-                    }
+                    }*/
                     button.append(label);
 
 
@@ -1135,22 +1287,31 @@ var EDITOR = (function ($, parent) {
                 }
             }
 
+            //Used to make layout optional properties panel top-level title dynamic, since it switches depending on which table(s) are present
+            var optionaltitle = language.optionalPropHTML ? language.optionalPropHTML.$label : "Optional Properties";
+            var assistantTitle = language.optionalAssistantPropHTML && language.optionalAssistantPropHTML.$general ? language.optionalAssistantPropHTML.$general : "Assistants";
+
             if (tableLightbox.find("tr").length > 0) {
-                var tablerow = $('<tr>')
-                    .append('<td class="optPropTitle">' + (language.optionalAssistantPropHTML && language.optionalAssistantPropHTML.$general ? language.optionalAssistantPropHTML.$general : "Assistants") + '</td>');
-                //tableLightbox.prepend(tablerow);
+                $("#optional_title").html(assistantTitle);
                 html.append(tableLightbox);
+            } else {
+                $("#optional_title").html(optionaltitle);
             }
 
             if (table.find("tr").length > 0) {
-                var optionaltitlerow = $('<tr>')
-                    .append('<td class="optMainTitle">' + (language.optionalPropHTML ? language.optionalPropHTML.$label : "Optional Properties") + '</td>');
-                if (menu_options.menu != undefined) {
-                    var tablerow = $('<tr>')
-                        .append('<td class="optPropTitle">' + menu_options.menuItem + '</td>');
-                    table.prepend(tablerow);
+                if (tableLightbox.find("tr").length > 0) {
+                    var optionaltitlerow = $('<tr>')
+                        .append('<td class="optMainTitle">' + (language.optionalPropHTML ? language.optionalPropHTML.$label : "Optional Properties") + '</td>');
+
+                    if (menu_options.menu != undefined) {
+                        var tablerow = $('<tr>')
+                            .append('<td class="optPropTitle">' + menu_options.menuItem + '</td>');
+                        table.prepend(tablerow);
+                    }
+
+                    table.prepend(optionaltitlerow);
                 }
-                table.prepend(optionaltitlerow);
+
                 html.append(table);
             }
 
@@ -1365,6 +1526,7 @@ var EDITOR = (function ($, parent) {
 
         toolbox.convertTextAreas();
         toolbox.convertTextInputs();
+        toolbox.sizeInlineQFPanel($('#mainPanel .qf-inline-row'));
         toolbox.convertColorPickers();
 		toolbox.convertIconPickers();
         toolbox.convertDataGrids();
@@ -1418,6 +1580,12 @@ var EDITOR = (function ($, parent) {
 				$(this).parents('.wizardattribute')[0].remove();
 			}
 		});
+        };
+        if (destroyPromises.length) {
+            Promise.all(destroyPromises).then(runBuildPageBody, runBuildPageBody);
+        } else {
+            runBuildPageBody();
+        }
     },
 
 	groupSetUp = function(group, attributes, node_options, key) {
@@ -1737,8 +1905,7 @@ var EDITOR = (function ($, parent) {
                     },
                     success: function(data) {
                         try {
-                            xml_to_xerte_content(data, aiSettings['key'], 'last', tree, parent);
-                            alert(`${language.vendorApi.generationComplete}`);
+                            xml_to_xerte_content(data, aiSettings['key'], 'last', tree, parent, 'ai');
                             $.featherlight.close();
                         } catch (error) {
                             console.log('Error occurred in success callback:', error);
@@ -1825,18 +1992,25 @@ var EDITOR = (function ($, parent) {
                 var tree = $.jstree.reference("#treeview");
                 // Show wait icon
                 $('body').css("cursor", "wait");
-                console.log("Start Quick Fill process, please wait...");
+                // Debug: console.log("Start Quick Fill process, please wait...");
+                var apiBase = (typeof rest_api_url !== 'undefined' && rest_api_url) ? rest_api_url : 'website_code/api/v1/index.php';
                 $.ajax({
-                    url: "editor/quickfill/quickfillAPI.php",
+                    url: apiBase + "?route=editor/quickfill",
                     type: "POST",
+                    dataType: "json",
                     data: {
                         type: node_type,
                         parameters: parameters,
                     },
-                    success: function(data) {
+                    success: function(resp) {
+                        var payload = (resp && resp.ok === true && resp.data) ? resp.data : resp;
                         try {
-                            xml_to_xerte_content(data, event.data.key, 'last', tree, parent);
+                            // xml_to_xerte_content still has the legacy Quick Fill setup/contract:
+                            // a JSON string containing { status, result }. jQuery has
+                            // already decoded the REST response, so re-encode its payload.
+                            xml_to_xerte_content(JSON.stringify(payload), event.data.key, 'last', tree, parent, 'quickfill');
                             $.featherlight.close();
+                            resolve(payload);
                         } catch (error) {
                             console.log('Error occurred in success callback:', error);
                             reject(error);
@@ -1845,6 +2019,7 @@ var EDITOR = (function ($, parent) {
                     error: function(jqXHR, textStatus, errorThrown) {
                         // Handle any errors from the AJAX request and reject the promise
                         console.error("AJAX request failed:", textStatus, errorThrown);
+                        $('body').css("cursor", "default");
                         reject(new Error(`AJAX error: ${textStatus}`)); // Reject with an error
                     }
                 });
@@ -1912,7 +2087,11 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
             success: function(data_json) {
 								image_preview.find(".img_search_loading").remove();
 								let header = $("<h1>" + language.imageSelection.title + "</h1>");
-								image_data = JSON.parse(data_json);
+								image_data = typeof data_json === "string" ? JSON.parse(data_json) : data_json;
+								if (image_data.status === "error") {
+									image_preview.text(language.imageSelection.retrievalError || "An error occurred while retrieving image results.");
+									return;
+								}
 								image_preview.append(header);
 								let image_preview_images = $("<div class=\"image_preview_images\"></div>");
 								image_preview.append(image_preview_images);
@@ -1982,7 +2161,8 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
                                     let container = $('<div class="img_search_container"></div>');
                                     image_preview_images.append(container);
                                     container.append(select_input).append(label);
-                                    // Enlarge button. Prevent the label/checkbox from toggling on click
+
+                                    //Button to enlarge the image
                                     let enlarge_button = $(
                                         '<button title="' + language.imageSelection.imgEnlargeCornerBtn + '" type="button" class="enlarge_button">' +
                                         '<i class="fa fa-lg fa-search xerte-icon"></i>' +
@@ -1993,6 +2173,29 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
                                         $.featherlight({image:image_url});
                                     });
 
+                                    //Button to copy the credits/copyright information for a specific image
+                                    let copy_credits_button = $(
+                                        '<button title="'+ language.imageSelection.imgCopyrightToClipboardBtn +'" type="button" class="copy_credits_button">' +
+                                        '<i class="fa fa-copyright xerte-icon"></i>' +
+                                        '</button>'
+                                    ).on("click", function (e) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+
+                                        navigator.clipboard.writeText(image_data.credits[i]).then(function () {
+                                            let copied_notice = $('<span class="copied_notice">'+ language.imageSelection.imgCopyrightToClipboardNotice +'</span>');
+
+                                            frame.append(copied_notice);
+
+                                            setTimeout(function () {
+                                                copied_notice.fadeOut(200, function () {
+                                                    $(this).remove();
+                                                });
+                                            }, 1500);
+                                        });
+                                    });
+
+                                    frame.append(copy_credits_button);
                                     frame.append(enlarge_button);
 
 										image.on("load", function () {
@@ -2012,12 +2215,12 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
             error: function(xhr, status, error) {
                 console.error("Error retrieving image results:", error);
 								image_preview.find(".img_search_loading").remove();
-								image_preview.text("an error occurred");
+								image_preview.text(language.imageSelection.retrievalError || "An error occurred while retrieving image results.");
             },
             complete: function() {
                 // This function runs after the AJAX request completes (whether success or error)
                 $('body').css("cursor", "default");
-                console.log("Image API request completed.");
+                // Debug: console.log("Image API request completed.");
             }
         });
         },
@@ -2039,7 +2242,17 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
                         mesg = mesg.substr(0, pos) + max + mesg.substr(pos + 3, mesg.length);
                         pos = mesg.indexOf("{i}");
                         mesg = mesg.substr(0, pos) + wizard_data[newNode]['menu_options'].menuItem + mesg.substr(pos + 3, mesg.length);
-                        alert(mesg);
+                        // ensure the alert only shows once (quick fill can otherwise trigger multiple alerts)
+                        if (!validateInsert._shown) {
+                            validateInsert._shown = {};
+                        }
+                        if (!validateInsert._shown[mesg]) {
+                            validateInsert._shown[mesg] = true;
+                            alert(mesg);
+                            setTimeout(function () {
+                                delete validateInsert._shown[mesg];
+                            }, 0);
+                        }
                         return false;
                     }
                 }
@@ -2104,6 +2317,16 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
                 allChildPages.splice($.inArray("chapter", allChildPages), 1);
             } else if (page_name == "chapter" && allChildPages.length > 0) {
                 lchildren = allChildPages;
+            }
+
+            // some pages have changed the type of nested nodes that are used
+            // ensure the old versions are still accepted so that pages can still be fully duplicated
+            if ($.inArray("flexhotspot", lchildren) > -1 && $.inArray("hotspot", lchildren) === -1) {
+                // pages that now use 'flexhotspot' should also allow 'hotspot'
+                lchildren.push("hotspot");
+            } else if ($.inArray("nestedColumnPage", lchildren) > -1 && $.inArray("nestedPage", lchildren) === -1) {
+                // column page that now uses 'nestedColumnPage' should also allow 'nestedPage'
+                lchildren.push("nestedPage");
             }
 
             return {
@@ -2254,7 +2477,13 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
         $('.ui-layout-west .footer').append(buttons);
 
         // add a checkbox that expands / collapses all pages / nested items in the tree
-        $('<span id="tree_checks"><input id="expand_tree" type="checkbox" title="' + language.chkExpandTree.$tooltip + '"><label id="expand_tree_label" for="expand_tree" class="enabled">' + language.chkExpandTree.$label + '</label></span>').prependTo(buttons);
+        var expandTreeCheckbox = $('<input id="expand_tree" type="checkbox" title="' + language.chkExpandTree.$tooltip + '">');
+        // Initialize checkbox state from defaultExpandTree
+        expandTreeCheckbox.prop('checked', defaultExpandTree);
+
+        var expandTreeLabel = $('<label id="expand_tree_label" for="expand_tree" class="enabled">' + language.chkExpandTree.$label + '</label>');
+        $('<span id="tree_checks"></span>').append(expandTreeCheckbox).append(expandTreeLabel).prependTo(buttons);
+
         $('#expand_tree').on("change", function() {
             expandTree();
         });
@@ -2265,12 +2494,13 @@ img_search_and_help = function(query, api, url, interpretPrompt, overrideSetting
     my.generate_lo_key = generate_lo_key;
     my.getSelectedNodeKeys = getSelectedNodeKeys;
     my.showNodeData = showNodeData;
+    my.setFixedToolbarMode = setFixedToolbarMode;
+    my.setFixedToolbarExpandedDefault = setFixedToolbarExpandedDefault;
     my.addNode = addNode;
     my.getParent = getParent;
     my.refresh_workspaceMerge = refresh_workspaceMerge;
     my.build_json = build_json;
     my.savepreviewasync = savepreviewasync;
-
 
     return parent;
 

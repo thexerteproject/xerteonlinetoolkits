@@ -41,13 +41,31 @@ DashboardState.prototype.clear = function () {
 DashboardState.prototype.getStatements = function (q, one, callback, force_xapi=false) {
   if (this.info.lrs.db && callback != null && !force_xapi)
   {
-    this.getStatementsFromDB(q, one).then(() => callback());
+    this.getStatementsFromDB(q, one).then(
+      () => callback(),
+      (error) => this.failStatements(callback, error)
+    );
   }
   else if (this.info.lrs.aggregate && !force_xapi) {
     this.getStatementsAggregate(q, one, callback);
   } else {
     this.getStatementsxAPI(q, one, callback);
   }
+};
+
+DashboardState.prototype.failStatements = function (callback, error) {
+  var message = XAPI_DASHBOARD_DATA_RETRIEVE_ERROR;
+  if (error && error.responseText) {
+    try {
+      var response = JSON.parse(error.responseText);
+      if (response.error && response.error.message) message = response.error.message;
+    } catch (ignored) {}
+  } else if (error && error.message) {
+    message = error.message;
+  }
+  this.rawData = [];
+  this.rawDatamap = [];
+  if (typeof callback === "function") callback(new Error(message));
 };
 
 DashboardState.prototype.httpGetStatements = async function(url, query)
@@ -68,7 +86,7 @@ DashboardState.prototype.httpGetStatements = async function(url, query)
   }
   catch (error) {
     console.log(error);
-    return null;
+    throw error;
   }
 }
 
@@ -100,10 +118,13 @@ DashboardState.prototype.getStatementsFromDB = async function(q, one)
 
   let query = 'statements=1&realtime=1&query=' + JSON.stringify(search) + '&limit=' + limit + '&offset=0';
   this.clear();
-  $this = this;
+  var $this = this;
   do
   {
     const response = await this.httpGetStatements(this.info.lrs.lrsendpoint, query);
+    if (!response || !Array.isArray(response.statements)) {
+      throw new Error(XAPI_DASHBOARD_DATA_INVALID_RESPONSE);
+    }
     $this.rawData = [...$this.rawData, ...response.statements];
     $('#loader_text').html(
         XAPI_DASHBOARD_DATA_RETRIEVE_DATA + " " + Math.round(($this.rawData.length * 100) / response.nrrecords) + "%"
@@ -170,9 +191,13 @@ DashboardState.prototype.getStatementsxAPI = function (q, one, callback) {
     }
     var limit = search['limit'];
     this.clear();
-    $this = this;
+    var $this = this;
     ADL.XAPIWrapper.getStatements(search, null,
         function getmorestatements(err, res, body) {
+            if (err != null || !body || !Array.isArray(body.statements)) {
+                $this.failStatements(callback, res && res.responseText ? res : err || res);
+                return;
+            }
             for (x = 0; x < body.statements.length; x++) {
                 var statement = body.statements[x];
                 if ($this.info.role == "Teacher") {
@@ -223,11 +248,6 @@ DashboardState.prototype.getStatementsxAPI = function (q, one, callback) {
           body.statements[x].actor;
         }
         $this.rawData.push(statement);
-      }
-      if (err !== null) {
-        console.log("Failed to query statements: " + err);
-        // TODO: do something with error, didn't get statements
-        return;
       }
       if (body.more && body.more !== "") {
         ADL.XAPIWrapper.getStatements(null, body.more, getmorestatements);
@@ -546,8 +566,15 @@ DashboardState.prototype.fetchData = function (
       Authorization: "Basic " + auth,
     },
     success: function (data) {
+      var rawData;
+      try {
+        rawData = JSON.parse(data.replace(/&46;/g, "."));
+        if (!Array.isArray(rawData)) throw new Error(XAPI_DASHBOARD_DATA_INVALID_AGGREGATE_RESPONSE);
+      } catch (error) {
+        $this.failStatements(orgcallback, new Error(XAPI_DASHBOARD_DATA_INVALID_AGGREGATE_RESPONSE));
+        return;
+      }
       if (currperiod + 1 < periods.length) {
-        var rawData = JSON.parse(data.replace(/&46;/g, "."));
         for (var i = 0; i < rawData.length; i++) {
           $this.rawData.push(rawData[i].statement);
         }
@@ -567,7 +594,6 @@ DashboardState.prototype.fetchData = function (
           label
         );
       } else {
-        var rawData = JSON.parse(data.replace(/&46;/g, "."));
         for (var i = 0; i < rawData.length; i++) {
           $this.rawData.push(rawData[i].statement);
         }
@@ -583,6 +609,9 @@ DashboardState.prototype.fetchData = function (
           }, 0);
         }
       }
+    },
+    error: function (xhr) {
+      $this.failStatements(orgcallback, xhr);
     },
   });
 };
