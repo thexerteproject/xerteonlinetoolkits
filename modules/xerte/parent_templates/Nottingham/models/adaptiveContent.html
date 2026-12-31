@@ -2573,15 +2573,6 @@
                     ).append("<li>" + txt + "</li>");
                 }
             }
-            else
-            {
-                if (interaction.getAttribute("showScore") == "true") {
-                    var txt = noAnswerLabelText;
-                    $(
-                            `#${escapeUrl(url, type, interactionIndex)}-stats${currentPeriod}`
-                    ).append("<li>" + txt + "</li>");
-                }
-            }
             if (interaction.getAttribute("showNrOfParticipants") == "true") {
                 if (interaction.getAttribute("countParticipants") === "session" || interaction.getAttribute("countParticipants") === null) {
                     const nrSessions = getNrParticipants(statements, "session");
@@ -3502,12 +3493,6 @@
                 Math.round(interaction.score * 10) / 10
               ) +
               "</p></div>";
-          }
-          else if (interaction.score < 0) {
-            scoretext =
-              "<div class='score'><p>" +
-               noScoreLabelText +
-               "</p></div>";
           }
           else if (interaction.score < 0) {
             scoretext =
