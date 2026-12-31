@@ -2153,6 +2153,8 @@ function XTInitialise(category) {
                 //alert("Failed LRS setup. Error: " + ex);
                 state.mode = "none";
             }
+            // Do nothing further, parent.state is already initialised!
+            return;
         }
     } catch (e) {
         // Do nothing
