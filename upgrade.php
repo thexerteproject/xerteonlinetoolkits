@@ -231,7 +231,8 @@ function _do_cleanup()
         'webctlink.php',
         'setup/*',
         'modules/xerte/parent_templates/Nottingham/common_html5/',
-        'modules/xerte/parent_templates/Nottingham/models_html5/'
+        'modules/xerte/parent_templates/Nottingham/models_html5/',
+        'tests/*'
     );
 
     foreach ($filelist as $file)
