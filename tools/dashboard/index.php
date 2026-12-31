@@ -21,6 +21,7 @@ $tsugi_disable_xerte_session = true;
 require_once(dirname(__FILE__) . "/../../config.php");
 require_once($xerte_toolkits_site->tsugi_dir . "/config.php");
 require_once(dirname(__FILE__) . "/../../website_code/php/xAPI/xAPI_library.php");
+require_once(dirname(__FILE__) . "/../../website_code/php/lti/lti_library.php");
 require_once(dirname(__FILE__) . "/../../website_code/php/properties/properties_library.php");
 ini_set('display_errors', 0);
 error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT);
@@ -69,7 +70,7 @@ if(is_numeric($id) || $id == null) {
             // Convert list of students to array
             for ($i = 0; $i < count($nrps->members); $i++) {
                 $u = new stdClass();
-                if ($nrps->members[$i]->status == 'Active' && in_array('Learner', $nrps->members[$i]->roles))
+                if ($nrps->members[$i]->status == 'Active' && ltiHasRole('Learner', $nrps->members[$i]->roles) >= 0)
                 {
                     $u->name = $nrps->members[$i]->name;
                     $u->role = $nrps->members[$i]->roles[0];
@@ -159,7 +160,7 @@ if(is_numeric($id) || $id == null) {
             'lrssecret' => $row['tsugi_xapi_secret'],
         );
     }
-    $lrs = CheckLearningLocker($lrs);
+    $lrs = CheckLearningLocker($lrs, true);
     _debug("LRS: " . print_r($lrs, true));
 
     $_SESSION['XAPI_PROXY'] = $lrs;

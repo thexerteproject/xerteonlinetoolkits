@@ -21,6 +21,7 @@ $tsugi_disable_xerte_session = true;
 require_once(dirname(__FILE__) . "/config.php");
 require_once($xerte_toolkits_site->tsugi_dir . "/config.php");
 require_once(dirname(__FILE__) . "/website_code/php/xAPI/xAPI_library.php");
+require_once(dirname(__FILE__) . "/website_code/php/lti/lti_library.php");
 
 ini_set('display_errors', 0);
 error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT);
@@ -36,6 +37,7 @@ global $lti_enabled;
 global $xerte_toolkits_site;
 global $x_embed;
 global $x_embed_activated;
+
 
 _debug("SERVER: " . print_r($_SERVER, true));
 _debug("LTI launch request: " . print_r($_POST, true));
@@ -73,8 +75,8 @@ if(is_numeric($id) || $id == null)
 	    _debug('LTI 1.3 names and roles result: ' . print_r($nrps, true));
         $xerte_toolkits_site->lti_users = array();
         foreach ($nrps->members as $i => $member){
-            if ($member->status == 'Active' && in_array('Learner', $member->roles))
-            $xerte_toolkits_site->lti_users[] = sha1('mailto:'.$member->email);
+            if ($member->status == 'Active' && ltiHasRole('Learner', $member->roles) >= 0)
+                $xerte_toolkits_site->lti_users[] = sha1('mailto:'.$member->email);
         }
     }
 

@@ -63,7 +63,7 @@
 
   <hiddenSection label="Deze sectie is verborgen in live projecten" hidden="Deze sectie is op dit moment verborgen in live projecten" shown="Deze sectie is op dit moment zichtbaar in live projecten" until="Verberg tot" from="Verberg vanaf"/>
 
-  <hiddenContent label="Deze content is verborgen in live projecten" hidden="Deze content is op dit mometn verborgen in live projecten" shown="Deze content is op dit moment zichtbaar in live projecten" until="Verberg tot" from="Verberg vanaf"/>
+  <hiddenContent label="Deze content is verborgen in live projecten" hidden="Deze content is op dit moment verborgen in live projecten" shown="Deze content is op dit moment zichtbaar in live projecten" until="Verberg tot" from="Verberg vanaf"/>
 
   <tick label="Markeer"/>
   
